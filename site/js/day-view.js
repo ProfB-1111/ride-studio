@@ -56,6 +56,8 @@ function clearDayDrawing() {
   window.tracker.teleportObjs = [];
   (window.tracker.dayLines || []).forEach((l) => l.line.setMap(null));
   (window.tracker.dayDots || []).forEach((m) => m.setMap(null));
+  (window.tracker.campObjs || []).forEach((o) => o.marker.setMap(null));
+  window.tracker.campObjs = [];
   window.tracker.dayLines = [];
   window.tracker.dayDots = [];
 }
@@ -74,7 +76,80 @@ function drawDays() {
     });
   });
   drawTeleports(map);
+  drawCamps(map);
   applyFocus();
+}
+
+// ---------- camps: where tracking was turned off for the day ----------
+// A tent goes where "Tracking turned off from device" was sent, and only if it
+// is the day's last word: turning tracking back on and moving off takes the
+// tent away until the next "off" that day (a message sent from the same spot
+// doesn't). Nights are numbered in order.
+
+const CAMP_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#2f5d3a" stroke="#ffffff" stroke-width="2"/><path d="M5 17.5 12 6l7 11.5z" fill="#f4b942" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 9.5 9.6 17.5h4.8z" fill="#2f5d3a"/></svg>';
+const CAMP_URL = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(CAMP_SVG)}`;
+const CAMP_STAY_M = 300; // later pings this close still count as "at camp"
+let campWindow = null;
+
+function campsOf(days) {
+  const out = [];
+  days.forEach((day) => {
+    const pings = day.pings || [];
+    let off = -1;
+    pings.forEach((p, i) => { if (isTrackingOffEvent(p)) off = i; });
+    if (off < 0) return;
+    const at = pings[off].geometry.coordinates;
+    const near = (p) => {
+      const c = p.geometry.coordinates, k = Math.cos((at[1] * Math.PI) / 180);
+      return Math.hypot((c[0] - at[0]) * 111320 * k, (c[1] - at[1]) * 110540) <= CAMP_STAY_M;
+    };
+    if (pings.slice(off + 1).some((p) => !near(p) || /turned on/i.test(p.properties.event || ""))) return;
+    out.push({ day, ping: pings[off] });
+  });
+  out.forEach((c, i) => (c.night = i + 1));
+  return out;
+}
+
+function campContent(c) {
+  const wrap = document.createElement("div");
+  wrap.className = "teleport-info";
+  const h = document.createElement("div");
+  h.className = "teleport-title";
+  h.textContent = `Camp · night ${c.night}`;
+  const ms = Date.parse(c.ping.properties.timestamp), tz = c.ping.properties.tz;
+  const p1 = document.createElement("div");
+  p1.textContent = `${dayLabel(c.day.key)} · tracking off at ${Geo.clock(ms, tz)} ${Geo.tzLabel(ms, tz)}`;
+  wrap.append(h, p1);
+  if (Number.isFinite(c.ping.properties.elevation)) {
+    const p2 = document.createElement("div");
+    p2.className = "teleport-note";
+    p2.textContent = `Elevation ${Units.fmtElev(c.ping.properties.elevation)}`;
+    wrap.appendChild(p2);
+  }
+  return wrap;
+}
+
+function drawCamps(map) {
+  const camps = campsOf(window.tracker.days);
+  window.tracker.camps = camps;
+  const legend = document.getElementById("legend-camp");
+  if (legend) legend.hidden = !camps.length;
+  camps.forEach((c) => {
+    const [lon, lat] = c.ping.geometry.coordinates;
+    const marker = new google.maps.Marker({
+      position: { lat, lng: lon },
+      map,
+      zIndex: 17,
+      title: `Camp, night ${c.night}`,
+      icon: { url: CAMP_URL, scaledSize: new google.maps.Size(30, 30), anchor: new google.maps.Point(15, 15) },
+    });
+    marker.addListener("click", () => {
+      if (!campWindow) campWindow = new google.maps.InfoWindow({ maxWidth: 260 });
+      campWindow.setContent(campContent(c));
+      campWindow.open({ map, anchor: marker });
+    });
+    window.tracker.campObjs.push({ marker, day: c.day.key });
+  });
 }
 
 // ---------- teleports (car / bus / train between two stretches of riding) ----------
@@ -159,6 +234,8 @@ function applyFocus() {
       zIndex: (isFocus ? 6 : 3) + (casing ? 0 : 1),
     });
   });
+
+  (window.tracker.campObjs || []).forEach(({ marker, day }) => marker.setOpacity?.(!focus || day === focus ? 1 : 0.4));
 
   (window.tracker.teleportObjs || []).forEach(({ obj, t }) => {
     const on = !focus || t.fromKey === focus || t.toKey === focus;
