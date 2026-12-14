@@ -24,6 +24,6 @@ Free. GitHub Pages, Cloudflare Workers and Garmin MapShare are free for this. Ma
 
 ## What's where (for the curious)
 
-- `site/settings.js`: the one setting on the website side (your Worker's address)
+- `site/settings.js`: the website-side settings (your Worker's address, and your MapShare name for the backup link)
 - `worker/worker.js`: the small backend that runs on Cloudflare; its settings (MapShare name, keys, admin password) live in Cloudflare
 - Map data © OpenStreetMap contributors; terrain map © OpenTopoMap (CC-BY-SA); weather and elevation from Open-Meteo

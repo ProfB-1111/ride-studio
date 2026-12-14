@@ -88,9 +88,10 @@
     $("v-mapshare").textContent = mapshareName($("mapshare").value) || "(fill in step 2)";
     $("v-gkey").textContent = ($("gkey").value || "").trim() || "(fill in step 3)";
     $("settings-out").textContent =
-      `// Your tracker's one setting: the address of your Cloudflare Worker.\n` +
-      `// The setup page (setup.html) writes this line for you to paste in.\n` +
-      `window.TRACKER_SETTINGS = {\n  workerUrl: "${workerUrl().replace(/"/g, "")}",\n};\n`;
+      `// Your tracker's settings: the address of your Cloudflare Worker, and your\n` +
+      `// MapShare name (used for the "Garmin MapShare" backup link on your map).\n` +
+      `// The setup page (setup.html) writes this for you to paste in.\n` +
+      `window.TRACKER_SETTINGS = {\n  workerUrl: "${workerUrl().replace(/"/g, "")}",\n  mapshareId: "${mapshareName($("mapshare").value).replace(/"/g, "")}",\n};\n`;
     remember();
   }
 

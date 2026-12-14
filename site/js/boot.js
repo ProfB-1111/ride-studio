@@ -1,9 +1,9 @@
 /**
  * boot.js — loads this tracker's settings before anything else.
  *
- * settings.js holds just the Worker address. Everything else (Google keys,
- * MapShare name) is set in Cloudflare and read here from the Worker's
- * /config. Then the map library is loaded (Google Maps if a Google Maps key
+ * settings.js holds the Worker address (plus the MapShare name, used only
+ * for the backup link). Everything else (Google keys, MapShare name) is set
+ * in Cloudflare and read here from the Worker's /config. Then the map library is loaded (Google Maps if a Google Maps key
  * is set, free maps otherwise) and `callback` runs.
  * window.trackerReady resolves to the settings (or with .problem set).
  */
@@ -23,22 +23,32 @@
 
   window.driveKey = () => BOOT.googleDriveKey || BOOT.googleMapsKey || "";
 
+  // The "Garmin MapShare" backup link on the map page. Its name comes from the
+  // Worker, or from settings.js when the Worker can't be reached, so the backup
+  // still works exactly when this site is having trouble.
+  function setMapShareLinks() {
+    const id = BOOT.mapshareId || String(window.TRACKER_SETTINGS?.mapshareId || "").trim();
+    const apply = () => document.querySelectorAll("[data-mapshare-link]").forEach((a) => {
+      if (id) a.href = `https://share.garmin.com/${encodeURIComponent(id)}`;
+      else a.hidden = true;
+    });
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", apply);
+    else apply();
+  }
+
   window.trackerReady = (async () => {
     BOOT.workerUrl = String(window.TRACKER_SETTINGS?.workerUrl || "").trim().replace(/\/+$/, "");
     if (!BOOT.workerUrl) {
       BOOT.problem = "no-worker";
-      return BOOT;
+    } else {
+      try {
+        const res = await fetch(`${BOOT.workerUrl}/config`, { cache: "no-store" });
+        Object.assign(BOOT, await res.json());
+      } catch (e) {
+        BOOT.problem = "worker-unreachable";
+      }
     }
-    try {
-      const res = await fetch(`${BOOT.workerUrl}/config`, { cache: "no-store" });
-      Object.assign(BOOT, await res.json());
-    } catch (e) {
-      BOOT.problem = "worker-unreachable";
-    }
-    document.querySelectorAll("[data-mapshare-link]").forEach((a) => {
-      if (BOOT.mapshareId) a.href = `https://share.garmin.com/${encodeURIComponent(BOOT.mapshareId)}`;
-      else a.hidden = true;
-    });
+    setMapShareLinks();
     return BOOT;
   })();
 

@@ -25,7 +25,7 @@ I'm following a setup page on my own site (`setup.html`) with numbered steps 1 t
    - admin (password protected): `.../site/admin.html`
    - photo album: `.../site/album.html`
    - setup guide: `.../site/setup.html`
-4. **The one website setting.** The file `site/settings.js` in my repository holds only the Worker's address. The setup page writes the text for me; I paste it into GitHub's editor and commit.
+4. **The website settings.** The file `site/settings.js` in my repository holds the Worker's address and my MapShare name (used only for the "Garmin MapShare" backup link on my map). The setup page writes the text for me; I paste it into GitHub's editor and commit.
 5. **Google (for photos, and optionally the map).** Photos come from a Google Drive folder shared as "Anyone with the link". Reading it needs a Google Cloud API key with the Google Drive API enabled, restricted to my website (`https://<username>.github.io/*`). No card is needed for this.
 6. **The map.** I choose one:
    - **Free map** (default): OpenStreetMap / OpenTopoMap. No key, no card.
@@ -42,7 +42,7 @@ These are typed exactly as shown, capitals and underscores included.
 | same | `ADMIN_PASSWORD` | Secret | a password I make up for my admin page |
 | same | `GOOGLE_DRIVE_KEY` | Text | my Google key (free map; photos only) |
 | same | `GOOGLE_MAPS_KEY` | Text | my Google key (only if I chose Google Maps; then `GOOGLE_DRIVE_KEY` isn't needed) |
-| GitHub repository | `site/settings.js` | file | `workerUrl: "https://<worker name>.<account>.workers.dev"` |
+| GitHub repository | `site/settings.js` | file | `workerUrl: "https://<worker name>.<account>.workers.dev"` and `mapshareId: "<my MapShare name>"` (the setup page writes both) |
 
 After changing anything in Cloudflare, the Worker must be **deployed** again for it to take effect. After committing `settings.js`, GitHub Pages takes about a minute to update.
 
