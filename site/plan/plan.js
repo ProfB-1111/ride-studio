@@ -81,9 +81,15 @@
   function chainRoute(features, name, role, start) {
     const days = Progress.build([], features, () => [], [], start);
     const route = days.route;
+    // Own copies of the coordinates: their elevations get smoothed below.
+    const lines = route.lines.map((l) => ({ ...l, coords: l.coords.map((c) => c.slice()) }));
     const pts = [];
-    route.lines.forEach((l) => l.coords.forEach((c, i) => pts.push({ m: l.offset + l.cum[i], lon: c[0], lat: c[1], e: Number.isFinite(c[2]) ? c[2] : null })));
-    return { name, role, lines: route.lines, totalM: route.totalM, pts, hasEle: pts.some((p) => p.e != null) };
+    lines.forEach((l) => l.coords.forEach((c, i) => pts.push({ m: l.offset + l.cum[i], lon: c[0], lat: c[1], e: Number.isFinite(c[2]) ? c[2] : null, c })));
+    // Draw a smoothed profile (noisy elevation data looks like a saw blade);
+    // eRaw keeps the original for climb / descent, which smooths on its own.
+    const sm = Geo.smoothElevations(pts.map((p) => ({ d: p.m, e: p.e })));
+    pts.forEach((p, i) => { p.eRaw = p.e; if (sm[i] != null) { p.e = sm[i]; p.c[2] = sm[i]; } delete p.c; });
+    return { name, role, lines, totalM: route.totalM, pts, hasEle: pts.some((p) => p.e != null) };
   }
 
   // The same route ridden the other way: distances run from the far end.
@@ -162,8 +168,9 @@
     const pts = [pointAt(route, m0), ...inner, pointAt(route, m1)].filter((p) => p.e != null);
     let hi = -Infinity, lo = Infinity;
     pts.forEach((p) => { hi = Math.max(hi, p.e); lo = Math.min(lo, p.e); });
-    // Smoothed, so noisy elevation (DEM spikes, jitter) doesn't add up to phantom climbing.
-    const { up, down } = Geo.climbStats(pts.map((p) => ({ d: p.m, e: p.e })));
+    // From the original elevations, smoothed inside climbStats, so noisy
+    // data (DEM spikes, jitter) doesn't add up to phantom climbing.
+    const { up, down } = Geo.climbStats(pts.map((p) => ({ d: p.m, e: p.eRaw ?? p.e })));
     return { dist: m1 - m0, up, down, hi, lo, hasEle: pts.length > 1, m0, m1 };
   }
 
@@ -188,6 +195,11 @@
     S.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     S.map.addControl(new maplibregl.ScaleControl({ unit: Units.metric ? "metric" : "imperial" }), "bottom-left");
     S.map.on("click", onMapClick);
+    // Pointer cursor over route lines (desktop): they can be tapped.
+    ["routes-main", "routes-alt"].forEach((id) => {
+      S.map.on("mouseenter", id, () => (S.map.getCanvas().style.cursor = "pointer"));
+      S.map.on("mouseleave", id, () => (S.map.getCanvas().style.cursor = ""));
+    });
     S.map.on("moveend", viewFromMap);
     S.map.on("style.load", addOverlays);
   }
@@ -290,14 +302,28 @@
     return { data: new Uint8Array() };
   }
 
+  // Tap on the chosen route: set A / B. Tap on another route line (main or
+  // alternate): switch to that route. The chosen route wins when both are close.
   function onMapClick(e) {
-    const r = S.routes[S.routeIdx];
-    if (!r) return;
-    const sn = snap(r, e.lngLat.lng, e.lngLat.lat);
-    if (!sn) return;
-    const px = S.map.project([sn.lon, sn.lat]);
-    if (Math.hypot(px.x - e.point.x, px.y - e.point.y) > TAP_PX) return toast("Tap closer to the route");
-    placePoint(sn.m);
+    const near = (idx) => {
+      const sn = snap(S.routes[idx], e.lngLat.lng, e.lngLat.lat);
+      if (!sn) return null;
+      const px = S.map.project([sn.lon, sn.lat]);
+      return { idx, sn, px: Math.hypot(px.x - e.point.x, px.y - e.point.y) };
+    };
+    const cur = S.routes[S.routeIdx] ? near(S.routeIdx) : null;
+    if (cur && cur.px <= TAP_PX) return placePoint(cur.sn.m);
+    let best = null;
+    S.routes.forEach((r, idx) => {
+      if (idx === S.routeIdx || r.role === "part") return;   // single main files aren't drawn unless chosen
+      const h = near(idx);
+      if (h && h.px <= TAP_PX && (!best || h.px < best.px)) best = h;
+    });
+    if (best) {
+      selectRoute(best.idx);
+      return toast(`Switched to ${S.routes[best.idx].label}. Tap it again to set points.`);
+    }
+    if (cur) toast("Tap closer to the route");
   }
 
   // First tap sets A, the second B; after that the nearer of the two moves.

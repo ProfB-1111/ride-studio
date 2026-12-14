@@ -335,41 +335,46 @@
     };
   }
 
-  // Climb and descent along a line, robust to noisy elevation data (DEM
-  // spikes where a route hugs a cliff or the sea, GPS jitter, dense points).
-  // pts: [{d: metres along the line, e: metres}]. Resample every 20 m, take a
-  // 5-sample median (kills single spikes), a ~140 m moving average (kills
-  // jitter), then count only rises/falls of 4 m or more. Real climbs keep
-  // their size; sawtooth noise stops adding up.
-  function climbStats(pts) {
+  // Elevation along a line is often noisy (DEM spikes where a route hugs a
+  // cliff or the sea, GPS jitter, dense points). smoothGrid resamples it every
+  // 20 m, takes a 5-sample median (kills single spikes) and a ~140 m moving
+  // average (kills jitter). pts: [{d: metres along the line, e: metres}].
+  function cleanPts(pts) {
     let run = -Infinity;   // distances must not go backwards (pings can)
-    const p = (pts || []).filter((q) => Number.isFinite(q.e) && Number.isFinite(q.d)).map((q) => ({ d: (run = Math.max(run, q.d)), e: q.e }));
-    if (p.length < 2) return { up: 0, down: 0 };
+    return (pts || []).filter((q) => Number.isFinite(q.e) && Number.isFinite(q.d)).map((q) => ({ d: (run = Math.max(run, q.d)), e: q.e }));
+  }
+  function smoothGrid(p) {
     const d0 = p[0].d, span = p[p.length - 1].d - d0;
-    const STEP = Math.max(20, span / 20000), BAND = 4;
-    let es;
-    if (span < STEP * 6) es = p.map((q) => q.e);           // too short to smooth
-    else {
-      const n = Math.floor(span / STEP) + 1, grid = new Array(n);
-      for (let k = 0, j = 0; k < n; k++) {
-        const d = d0 + k * STEP;
-        while (j < p.length - 2 && p[j + 1].d < d) j++;
-        const a = p[j], b = p[j + 1], t = b.d > a.d ? Math.min(1, Math.max(0, (d - a.d) / (b.d - a.d))) : 0;
-        grid[k] = a.e + (b.e - a.e) * t;
-      }
-      grid.push(p[p.length - 1].e);
-      const med = grid.map((_, k) => {
-        const w = grid.slice(Math.max(0, k - 2), k + 3).sort((x, y) => x - y);
-        return w[w.length >> 1];
-      });
-      const R = Math.round(70 / STEP) || 1;
-      let sum = 0; const pre = [0];
-      med.forEach((v) => pre.push((sum += v)));
-      es = med.map((_, k) => {
-        const lo = Math.max(0, k - R), hi = Math.min(med.length - 1, k + R);
-        return (pre[hi + 1] - pre[lo]) / (hi - lo + 1);
-      });
+    const STEP = Math.max(20, span / 20000);
+    if (span < STEP * 6) return null;                      // too short to smooth
+    const n = Math.floor(span / STEP) + 1, grid = new Array(n);
+    for (let k = 0, j = 0; k < n; k++) {
+      const d = d0 + k * STEP;
+      while (j < p.length - 2 && p[j + 1].d < d) j++;
+      const a = p[j], b = p[j + 1], t = b.d > a.d ? Math.min(1, Math.max(0, (d - a.d) / (b.d - a.d))) : 0;
+      grid[k] = a.e + (b.e - a.e) * t;
     }
+    grid.push(p[p.length - 1].e);
+    const med = grid.map((_, k) => {
+      const w = grid.slice(Math.max(0, k - 2), k + 3).sort((x, y) => x - y);
+      return w[w.length >> 1];
+    });
+    const R = Math.round(70 / STEP) || 1;
+    let sum = 0; const pre = [0];
+    med.forEach((v) => pre.push((sum += v)));
+    const es = med.map((_, k) => {
+      const lo = Math.max(0, k - R), hi = Math.min(med.length - 1, k + R);
+      return (pre[hi + 1] - pre[lo]) / (hi - lo + 1);
+    });
+    return { d0, STEP, es, dEnd: p[p.length - 1].d };
+  }
+
+  // Climb and descent: smoothed, then only rises/falls of 4 m or more count.
+  // Real climbs keep their size; sawtooth noise stops adding up.
+  function climbStats(pts) {
+    const p = cleanPts(pts);
+    if (p.length < 2) return { up: 0, down: 0 };
+    const g = smoothGrid(p), es = g ? g.es : p.map((q) => q.e), BAND = 4;
     let up = 0, down = 0, ref = es[0];
     for (let k = 1; k < es.length; k++) {
       const d = es[k] - ref;
@@ -377,6 +382,23 @@
       else if (d <= -BAND) { down -= d; ref = es[k]; }
     }
     return { up, down };
+  }
+
+  // Smoothed elevation at each input point (for drawing profiles); null where
+  // the input had none. Input order and length are kept.
+  function smoothElevations(pts) {
+    const p = cleanPts(pts);
+    const g = p.length >= 2 ? smoothGrid(p) : null;
+    if (!g) return (pts || []).map((q) => (Number.isFinite(q.e) ? q.e : null));
+    const last = g.es.length - 1;
+    return pts.map((q) => {
+      if (!Number.isFinite(q.e) || !Number.isFinite(q.d)) return null;
+      const x = (q.d - g.d0) / g.STEP;
+      if (x <= 0) return g.es[0];
+      if (x >= last - 1) return g.es[last - 1] + (g.es[last] - g.es[last - 1]) * Math.min(1, Math.max(0, (q.d - (g.d0 + (last - 1) * g.STEP)) / Math.max(1e-6, g.dEnd - (g.d0 + (last - 1) * g.STEP))));
+      const k = Math.floor(x), t = x - k;
+      return g.es[k] + (g.es[k + 1] - g.es[k]) * t;
+    });
   }
 
   // Same, for [lon, lat, ele] coordinates (distance worked out here).
@@ -393,5 +415,5 @@
     return climbStats(pts);
   }
 
-  window.Geo = { climbStats, climbOfCoords, startFinishIcons, parseRoute, parseTrack, simplify, hasElevation, tzAt, dateKey, clock, clockBoth, tzLabel, zonedToUtc, ROUTE_COLORS, routeLineOptions };
+  window.Geo = { climbStats, climbOfCoords, smoothElevations, startFinishIcons, parseRoute, parseTrack, simplify, hasElevation, tzAt, dateKey, clock, clockBoth, tzLabel, zonedToUtc, ROUTE_COLORS, routeLineOptions };
 })();

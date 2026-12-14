@@ -50,6 +50,9 @@
         }),
       );
       if (P.future.length < 2) P.future = [];
+      // Smoothed for drawing (noisy elevation data looks like a saw blade); eRaw for climb.
+      const sm = Geo.smoothElevations(P.future.map((p) => ({ d: p.m, e: p.e })));
+      P.future.forEach((p, i) => { p.eRaw = p.e; if (sm[i] != null) p.e = sm[i]; });
     }
 
     const elevated = P.trk.filter((p) => p.e != null);
@@ -274,7 +277,7 @@
     P.scale = { x0, x1, W };
 
     // stats for what's in view
-    const { up, down } = Geo.climbStats(visible.map((p) => ({ d: p.m, e: p.e })));
+    const { up, down } = Geo.climbStats(visible.map((p) => ({ d: p.m, e: p.eRaw ?? p.e })));
     $("profile-stats").textContent = `In view: ${Units.fmtDist(x1 - x0)} · ↑ ${Units.fmtElev(up)} · ↓ ${Units.fmtElev(down)}`;
   }
 
