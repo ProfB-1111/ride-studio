@@ -463,6 +463,35 @@
       p.textContent = "No routes yet. Add one or more GPX/KML files; each starts as a main route.";
       list.appendChild(p);
     }
+    // Main and alternate routes each in a fold-out section. Open/closed is
+    // remembered per ride on this device; at first a section with more than
+    // three routes starts closed.
+    const groups = {};
+    [["main", "Main routes"], ["alt", "Alternate routes"]].forEach(([role, label]) => {
+      const items = routes.filter((r) => (r.role === "main") === (role === "main"));
+      if (!items.length) return;
+      const key = `admin.routesOpen.${state.ride.id}.${role}`;
+      const d = document.createElement("details");
+      d.className = "route-group";
+      const saved = store.get(key);
+      d.open = saved ? saved === "1" : items.length <= 3;
+      if (items.some((r) => r.id === preview.highlight)) d.open = true;
+      const s = document.createElement("summary");
+      const sw = document.createElement("span");
+      sw.className = "swatch";
+      sw.style.background = role === "main" ? Geo.ROUTE_COLORS.main : Geo.ROUTE_COLORS.alt;
+      const t = document.createElement("b");
+      t.textContent = label;
+      const hidden = items.filter((r) => r.visible === false).length;
+      const meta = document.createElement("span");
+      meta.className = "muted";
+      meta.textContent = `${items.length} file${items.length > 1 ? "s" : ""}${hidden ? ` · ${hidden} hidden` : ""}`;
+      s.append(sw, t, meta);
+      d.addEventListener("toggle", () => store.set(key, d.open ? "1" : "0"));
+      d.appendChild(s);
+      list.appendChild(d);
+      groups[role] = d;
+    });
     routes.forEach((r) => {
       const box = document.createElement("div");
       box.className = "route" + (preview.highlight === r.id ? " hl" : "");
@@ -523,7 +552,7 @@
       }
 
       box.append(top, ctl);
-      list.appendChild(box);
+      groups[r.role === "main" ? "main" : "alt"].appendChild(box);
     });
   }
 

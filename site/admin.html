@@ -61,6 +61,14 @@
   .pill.archived { background: var(--line); color: var(--muted); }
   .banner { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 0.95rem; }
   .sketch { width: 100%; height: 190px; background: #0f1314; border: 1px solid var(--line); border-radius: 10px; display: block; }
+  .route-group { margin-bottom: 10px; border: 1px solid var(--line); border-radius: 12px; }
+  .route-group > summary { display: flex; align-items: center; gap: 10px; padding: 12px; cursor: pointer; list-style: none; min-height: 24px; }
+  .route-group > summary::-webkit-details-marker { display: none; }
+  .route-group > summary::after { content: "▸"; margin-left: auto; color: var(--muted); transition: transform 0.15s; }
+  .route-group[open] > summary::after { transform: rotate(90deg); }
+  .route-group > summary .muted { font-size: 0.88rem; }
+  .route-group[open] > summary { border-bottom: 1px solid var(--line); }
+  .route-group > .route { margin: 10px; }
   .route { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
   .route-top { display: flex; gap: 10px; align-items: center; }
   .swatch { width: 22px; height: 6px; border-radius: 3px; flex-shrink: 0; }
@@ -212,7 +220,7 @@
 <script>window.TRACKER_NO_GATE = true;</script>
 <script src="js/viewkey.js"></script>
 <script src="js/boot.js"></script>
-<script src="js/geo.js?v=202612141222"></script>
-<script src="js/admin.js?v=202612141222"></script>
+<script src="js/geo.js?v=202612141226"></script>
+<script src="js/admin.js?v=202612141226"></script>
 </body>
 </html>
