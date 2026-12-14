@@ -253,8 +253,8 @@
 
   // ---------- route styling (shared by the public map and admin preview) ----------
 
-  // Main routes: deep blue. Alternates: solid green, a little thinner.
-  const ROUTE_COLORS = { main: "#1e4fb4", alt: "#4f9d2a" };
+  // Main routes: deep blue. Alternates: solid brown, a little thinner.
+  const ROUTE_COLORS = { main: "#1e4fb4", alt: "#8b4513" };
 
   // Google Maps Polyline options for a route; opacity < 1 fades it (hidden routes).
   function routeLineOptions(role, opacity = 1) {
