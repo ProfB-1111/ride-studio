@@ -436,24 +436,23 @@
   }
 
   // ---------- routes ----------
-  // "Ride starts at": a main route and which end, or automatic.
-  function renderStartPicker() {
-    const sel = $("start-route");
-    const ride = state.ride;
-    const mains = (ride.routes || []).filter((r) => r.role === "main");
-    sel.textContent = "";
-    sel.append(new Option("Automatic (the loose end farthest from the other routes)", ""));
-    mains.forEach((r) => {
-      sel.append(new Option(`${r.name}: from its start (as drawn)`, `${r.id}|0`));
-      sel.append(new Option(`${r.name}: from its end (ridden backwards)`, `${r.id}|1`));
+  // Where the ride starts: one main route ("Use as the starting route"),
+  // ridden as drawn or backwards (⇄). None ticked = worked out automatically.
+  async function setStart(start) {
+    await busy(null, async () => {
+      // one write: the start time zone may move with the start
+      const body = { start };
+      const next = { ...state.ride, start };
+      if (next.startDate) body.startUtc = startUtcFor(next.startDate, next);
+      state.ride = await api("PUT", `/admin/rides/${state.ride.id}`, body);
+      if (start && !state.ride.start) { toast("Not saved: your Worker doesn't know this setting yet. Paste the new worker.js into Cloudflare and deploy.", true); renderRide(); return; }
+      renderRide();
+      if (!$("preview-wrap").hidden) drawPreview(false);
+      toast(start ? (start.reverse ? "Start set: ridden backwards" : "Start set") : "Start: worked out automatically");
     });
-    const s = ride.start;
-    sel.value = s && mains.some((r) => r.id === s.route) ? `${s.route}|${s.reverse ? 1 : 0}` : "";
-    $("start-row").hidden = !mains.length;
   }
 
   function renderRoutes() {
-    renderStartPicker();
     const list = $("route-list");
     list.textContent = "";
     const routes = state.ride.routes || [];
@@ -541,6 +540,27 @@
       pts.style.fontSize = "0.85rem";
       pts.textContent = `${(r.points || 0).toLocaleString()} pts`;
       ctl.append(mainBox, shownBox, locate, del, pts);
+      let startCtl = null;
+      if (r.role === "main") {
+        const st = state.ride.start;
+        const isStart = !!st && st.route === r.id;
+        startCtl = document.createElement("div");
+        startCtl.className = "start-ctl";
+        startCtl.appendChild(check("Use as the starting route", isStart, (on) => setStart(on ? { route: r.id, reverse: false } : null)));
+        if (isStart) {
+          const flip = document.createElement("button");
+          flip.type = "button";
+          flip.className = "small flip";
+          flip.textContent = "⇄";
+          flip.title = "Ride this route the other way";
+          flip.setAttribute("aria-label", "Ride this route the other way");
+          flip.addEventListener("click", () => setStart({ route: r.id, reverse: !st.reverse }));
+          const note = document.createElement("span");
+          note.className = "start-note";
+          note.textContent = st.reverse ? "Ridden backwards: starts at the file's end" : "Ridden as drawn: starts at the file's start";
+          startCtl.append(flip, note);
+        }
+      }
       if (r.hasEle !== true) {
         const ele = document.createElement("button");
         ele.type = "button";
@@ -552,6 +572,7 @@
       }
 
       box.append(top, ctl);
+      if (startCtl) box.appendChild(startCtl);
       groups[r.role === "main" ? "main" : "alt"].appendChild(box);
     });
   }
@@ -578,21 +599,6 @@
   }
 
   // Several files can be picked at once; each is added as a main route.
-  $("start-route").addEventListener("change", async () => {
-    const v = $("start-route").value;
-    const start = v ? { route: v.split("|")[0], reverse: v.split("|")[1] === "1" } : null;
-    await busy(null, async () => {
-      // one write: the start time zone may move with the start
-      const body = { start };
-      const next = { ...state.ride, start };
-      if (next.startDate) body.startUtc = startUtcFor(next.startDate, next);
-      state.ride = await api("PUT", `/admin/rides/${state.ride.id}`, body);
-      if (v && !state.ride.start) { toast("Not saved: your Worker doesn't know this setting yet. Paste the new worker.js into Cloudflare and deploy.", true); renderRide(); return; }
-      renderRide();
-      toast(v ? "Start set" : "Start: automatic");
-    });
-  });
-
   $("route-file").addEventListener("change", async (e) => {
     const files = [...e.target.files];
     e.target.value = "";
@@ -773,6 +779,8 @@
     if (state.ride !== ride) return;
     preview.lines.forEach((l) => l.setMap(null));
     preview.lines = [];
+    (preview.arrows || []).forEach((m) => m.setMap(null));
+    preview.arrows = [];
     const all = new google.maps.LatLngBounds();
     const hl = new google.maps.LatLngBounds();
     let anyHl = false;
@@ -795,6 +803,7 @@
         });
       });
     });
+    drawArrows(datas);
     const target = anyHl ? hl : all;
     if (fit && !target.isEmpty()) preview.map.fitBounds(target, 24);
     const name = (ride.routes || []).find((r) => r.id === preview.highlight)?.name;
@@ -803,6 +812,32 @@
       : "Tap Locate on a route (or a line on the map) to highlight it in orange. Faded lines are hidden from the public map.";
   }
 
+  // Start (green dot) and finish (checkered flag) of each route file: main
+  // routes the way the ride goes (chained from the chosen start, like the
+  // public map), alternates the way they're drawn.
+  function drawArrows(datas) {
+    const lines = [];
+    const shownMains = datas.filter((d) => d.route.role === "main" && d.geo);
+    if (shownMains.length) {
+      const st = state.ride.start;
+      const sd = st && shownMains.find((d) => d.route.id === st.route);
+      const chain = Progress.build([], shownMains.flatMap((d) => d.geo.features || []), () => [], [], sd ? { features: sd.geo.features, reverse: !!st.reverse } : null).route.lines;
+      chain.forEach((l) => lines.push({ coords: l.coords, faded: false }));
+    }
+    datas.filter((d) => d.route.role !== "main" && d.geo).forEach((d) => (d.geo.features || []).forEach((f) => {
+      const g = f.geometry || {};
+      (g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : []).forEach((c) => lines.push({ coords: c, faded: d.route.visible === false }));
+    }));
+    const icons = Geo.startFinishIcons(0.85);
+    lines.forEach((l) => {
+      if (l.coords.length < 2) return;
+      const at = (c) => ({ lat: c[1], lng: c[0] });
+      preview.arrows.push(
+        new google.maps.Marker({ map: preview.map, position: at(l.coords[0]), clickable: false, zIndex: 5, opacity: l.faded ? 0.5 : 1, title: "Start", icon: icons.start }),
+        new google.maps.Marker({ map: preview.map, position: at(l.coords[l.coords.length - 1]), clickable: false, zIndex: 6, opacity: l.faded ? 0.5 : 1, title: "Finish", icon: icons.finish }),
+      );
+    });
+  }
   // ---------- route sketch (no map tiles: quick on a weak signal) ----------
   const routeCache = new Map();
   function routeData(routes) {

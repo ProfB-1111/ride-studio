@@ -138,11 +138,12 @@
         const line = new google.maps.Polyline({ map: W.map, path: part.map(ll), strokeColor: pc, strokeOpacity: W.sel && !isSel ? 0.55 : 0.95, strokeWeight: isSel ? 5 : 3.5, zIndex: isSel ? 4 : 3 });
         line.addListener("click", (e) => (W.adding ? placePoi(e.latLng) : onLineClick(f, e.latLng)));
         W.objs.push(line);
-        // Start: hollow circle; end: solid.
+        // Start: green dot; finish: checkered flag (shows which way it's drawn).
+        const ic = Geo.startFinishIcons(isSel ? 1 : 0.8);
         [[part[0], false], [part[part.length - 1], true]].forEach(([c, end]) => W.objs.push(new google.maps.Marker({
-          map: W.map, position: ll(c), zIndex: 6, clickable: false,
-          title: `${f.name}${f.parts.length > 1 ? ` (part ${pi + 1})` : ""}: ${end ? "end" : "start"}`,
-          icon: { path: google.maps.SymbolPath.CIRCLE, scale: 6, fillColor: end ? pc : "#ffffff", fillOpacity: 1, strokeColor: pc, strokeWeight: 3 },
+          map: W.map, position: ll(c), zIndex: end ? 7 : 6, clickable: false, opacity: W.sel && !isSel ? 0.6 : 1,
+          title: `${f.name}${f.parts.length > 1 ? ` (part ${pi + 1})` : ""}: ${end ? "finish" : "start"}`,
+          icon: end ? ic.finish : ic.start,
         })));
       });
     });

@@ -10,6 +10,7 @@
  *   Geo.clock(utcMs, tz)            "6:42 PM" in that timezone
  *   Geo.tzLabel(utcMs, tz)          "MDT", "PDT", "NZDT", "KST", … (else "GMT+9")
  *   Geo.clockBoth(utcMs, tz)        "5:54 AM NZDT (12:45 PM your time)"
+ *   Geo.startFinishIcons(scale)     marker icons: green start dot, checkered finish flag
  *   Geo.zonedToUtc(fields, tz)      wall-clock time in tz → UTC ms
  *
  * Timezones come from position, so day grouping and photo times follow the
@@ -308,5 +309,16 @@
     return { strokeColor: ROUTE_COLORS.alt, strokeOpacity: 0.85 * opacity, strokeWeight: 3.5, zIndex: 1 };
   }
 
-  window.Geo = { parseRoute, parseTrack, simplify, hasElevation, tzAt, dateKey, clock, clockBoth, tzLabel, zonedToUtc, ROUTE_COLORS, routeLineOptions };
+  // Start and finish markers for a route line: a green dot where it starts,
+  // a checkered flag where it ends (Google Maps marker options).
+  const FLAG_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="26" viewBox="0 0 22 26"><rect x="2" y="2" width="2.2" height="22" rx="1" fill="#1c1c1c" stroke="#fff" stroke-width="0.8"/><rect x="4.2" y="2.5" width="15" height="10" fill="#fff" stroke="#1c1c1c" stroke-width="1"/><rect x="4.20" y="2.500" width="3.75" height="3.333" fill="#1c1c1c"/><rect x="11.70" y="2.500" width="3.75" height="3.333" fill="#1c1c1c"/><rect x="7.95" y="5.833" width="3.75" height="3.333" fill="#1c1c1c"/><rect x="15.45" y="5.833" width="3.75" height="3.333" fill="#1c1c1c"/><rect x="4.20" y="9.166" width="3.75" height="3.333" fill="#1c1c1c"/><rect x="11.70" y="9.166" width="3.75" height="3.333" fill="#1c1c1c"/></svg>';
+  const FLAG_URL = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(FLAG_SVG)}`;
+  function startFinishIcons(scale = 1) {
+    return {
+      start: { path: google.maps.SymbolPath.CIRCLE, scale: 7 * scale, fillColor: "#22b24c", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2 },
+      finish: { url: FLAG_URL, scaledSize: new google.maps.Size(22 * scale, 26 * scale), anchor: new google.maps.Point(3 * scale, 24 * scale) },
+    };
+  }
+
+  window.Geo = { startFinishIcons, parseRoute, parseTrack, simplify, hasElevation, tzAt, dateKey, clock, clockBoth, tzLabel, zonedToUtc, ROUTE_COLORS, routeLineOptions };
 })();
