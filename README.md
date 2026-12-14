@@ -7,6 +7,7 @@ Pages you get:
 - **Map**: the live map for friends and family (`site/`)
 - **Admin**: where you add routes, set the ride dates and connect a photo folder (`site/admin.html`)
 - **Photo album**: every photo and video from a ride (`site/album.html`)
+- **Offline planner**: a phone app (add it to your home screen) for distance and climbing between two points on your route, with offline maps GitHub builds for you (`site/plan/`)
 - **Route workshop**: load GPX files, then split, join, reverse, trim, recolour and add notes, and download them as tracks (for your Garmin) or routes (for MapShare); works on its own, and can send routes straight into a ride once you're signed in on the admin page (`site/routes.html`)
 - **Setup guide**: step-by-step instructions with copy buttons and a "Check my setup" button (`site/setup.html`)
 

@@ -1,0 +1,109 @@
+# Builds the offline maps for the ride planner (site/plan/): for each route
+# file, an extract of the Protomaps OpenStreetMap basemap covering a corridor
+# around it (5 km either side; 10 km around towns, 15 km around cities),
+# uploaded as "<rideId>--<routeId>.pmtiles" (+ .json) to the "offline-maps"
+# release. The Worker serves them to the planner.
+#
+# Runs daily for new or changed routes of rides that aren't archived, or on
+# demand: Actions → Offline map → Run workflow (ride id, several, or "all").
+name: Offline map
+
+on:
+  workflow_dispatch:
+    inputs:
+      rides:
+        description: "Ride id(s) separated by spaces, or 'all'. Empty = rides whose routes changed."
+        required: false
+        default: ""
+      maxzoom:
+        description: "Most detailed zoom (14 = street level; each extra level roughly doubles the size)"
+        required: false
+        default: "14"
+  schedule:
+    - cron: "43 17 * * *"
+  push:
+    paths: ["offline/requests/**"]
+
+permissions:
+  contents: write
+
+concurrency: offline-map
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MAXZOOM: ${{ github.event.inputs.maxzoom || '14' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - run: npm install --no-save --no-package-lock @turf/turf@7.2.0
+
+      - name: Worker address (from site/settings.js)
+        run: |
+          API=$(node -e 'const s=require("fs").readFileSync("site/settings.js","utf8");const m=/workerUrl:\s*"([^"]*)"/.exec(s);process.stdout.write((m?m[1]:"").replace(/\/$/,""))')
+          if [ -z "$API" ]; then echo "site/settings.js has no Worker address yet: finish the setup guide first."; fi
+          echo "API=$API" >> "$GITHUB_ENV"
+
+      - name: Rides to build
+        id: which
+        if: env.API != ''
+        run: |
+          ASK="${{ github.event.inputs.rides }}"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            ASK=$(git diff --name-only HEAD~1 HEAD -- offline/requests | xargs -r cat | tr -s ' \n\r\t' ' ')
+          fi
+          RIDES=$(node scripts/offline-map.mjs which "$API" $ASK)
+          echo "rides=$RIDES" >> "$GITHUB_OUTPUT"
+          echo "Routes to build: ${RIDES:-none}"
+
+      - name: Tools and data
+        if: steps.which.outputs.rides != ''
+        run: |
+          gh release download --repo protomaps/go-pmtiles --pattern '*_Linux_x86_64.tar.gz' --dir dl
+          tar xzf dl/*.tar.gz -C dl
+          install -m 755 "$(find dl -type f -name pmtiles | head -1)" ./pmtiles
+          ./pmtiles version || true
+          curl -fsSL -o cities.zip https://download.geonames.org/export/dump/cities1000.zip
+          unzip -o -q cities.zip
+          for i in $(seq 0 20); do
+            d=$(date -u -d "-$i day" +%Y%m%d)
+            if curl -fsI "https://build.protomaps.com/$d.pmtiles" > /dev/null; then echo "BUILD=$d" >> "$GITHUB_ENV"; echo "Protomaps build $d"; break; fi
+          done
+
+      - name: Build and upload
+        if: steps.which.outputs.rides != ''
+        run: |
+          test -n "$BUILD" || { echo "No Protomaps build found"; exit 1; }
+          gh release view offline-maps > /dev/null 2>&1 || gh release create offline-maps --prerelease \
+            --title "Offline planner maps" \
+            --notes "Map extracts for the offline ride planner. Built by the Offline map workflow. Map data © OpenStreetMap contributors (ODbL), via Protomaps."
+          mkdir -p out
+          for job in ${{ steps.which.outputs.rides }}; do
+            ride="${job%%:*}"; route="${job##*:}"; id="$ride--$route"
+            echo "::group::$id"
+            node scripts/offline-map.mjs corridor "$API" "$ride" "$route" cities1000.txt "out/$id"
+            ./pmtiles extract "https://build.protomaps.com/$BUILD.pmtiles" "out/$id.pmtiles" \
+              --region="out/$id/region.geojson" --maxzoom="$MAXZOOM" --download-threads=8
+            BYTES=$(stat -c %s "out/$id.pmtiles")
+            node -e '
+              const fs = require("fs");
+              const [dir, bytes, build, maxzoom] = process.argv.slice(1);
+              const meta = JSON.parse(fs.readFileSync(dir + "/meta.json", "utf8"));
+              Object.assign(meta, { built: new Date().toISOString(), sourceBuild: build, maxzoom: +maxzoom, bytes: +bytes });
+              fs.writeFileSync(dir + ".json", JSON.stringify(meta));
+            ' "out/$id" "$BYTES" "$BUILD" "$MAXZOOM"
+            echo "$id: $((BYTES / 1048576)) MB"
+            gh release upload offline-maps "out/$id.pmtiles" "out/$id.json" --clobber
+            echo "::endgroup::"
+          done
+          # Whole-ride maps from the first version (now one map per route).
+          gh release view offline-maps --json assets -q '.assets[].name' | grep -v -- '--' | xargs -r -n1 gh release delete-asset offline-maps -y || true

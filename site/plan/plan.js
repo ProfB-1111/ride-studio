@@ -1,0 +1,1058 @@
+/**
+ * plan.js — offline ride planner.
+ *
+ * Pick a ride and one of its routes (the main routes chained start→finish, or
+ * an alternate), set two points on it (tap the map, drag the markers, drag
+ * across the profile, or use the phone's GPS), and read the distance, climb,
+ * descent and high/low between them.
+ *
+ * Offline: the service worker (sw.js) keeps the app itself; this file keeps
+ * the ride list, rides and routes in Cache Storage ("plan-data") every time
+ * they load. Each route file has its own map extract (a .pmtiles file built
+ * by the Offline map workflow); ticking a route's "Offline" box stores its
+ * map there too. The map shows every stored extract (and, with signal, the
+ * rest straight from the server) as one basemap.
+ */
+(function () {
+  const API_FALLBACK = String(window.TRACKER_SETTINGS?.workerUrl || "").replace(/\/$/, "");
+  // Offline maps live in this copy's GitHub release; the Worker fetches them
+  // from https://github.com/<owner>/<repo>/releases (owner and repo from this
+  // site's address: <owner>.github.io/<repo>/).
+  const REPO = /\.github\.io$/i.test(location.hostname) ? `${location.hostname.split(".")[0]}/${location.pathname.split("/").filter(Boolean)[0] || ""}` : "";
+  const DATA_CACHE = "plan-data-v1";
+  const NET_TIMEOUT_MS = 5000;
+  const TAP_PX = 44;          // a map tap this close to the route picks a point
+  const HYSTERESIS_M = 3;     // climb/descent ignore wiggles smaller than this
+  const GLYPHS = "https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf";
+  const SPRITE = "https://protomaps.github.io/basemaps-assets/sprites/v4/light";
+  const PREF_KEY = "ridePlanner.v1";
+
+  const $ = (id) => document.getElementById(id);
+  const S = { metaBy: {}, archives: [], api: API_FALLBACK, rides: [], ride: null, routes: [], routeIdx: 0, a: null, b: null, me: null, map: null, tiles: null, markers: {} };
+
+  // ---------- small helpers ----------
+
+  function toast(msg, ms = 2800) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => (t.hidden = true), ms);
+  }
+
+  function prefs(update) {
+    let p = {};
+    try { p = JSON.parse(localStorage.getItem(PREF_KEY) || "{}"); } catch (e) { /* ignore */ }
+    if (update) {
+      p = { ...p, ...update };
+      try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch (e) { /* ignore */ }
+    }
+    return p;
+  }
+
+  // Network first (short timeout), stored copy when offline.
+  async function cachedJson(url) {
+    const cache = await caches.open(DATA_CACHE);
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), NET_TIMEOUT_MS);
+      const res = await fetch(url, { signal: ctl.signal, cache: "no-store" });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await cache.put(url, res.clone());
+      return await res.json();
+    } catch (err) {
+      const hit = await cache.match(url);
+      if (hit) return hit.json();
+      throw err;
+    }
+  }
+
+  function setNet() {
+    const el = $("net");
+    el.dataset.state = navigator.onLine ? "online" : "offline";
+    el.textContent = navigator.onLine ? "Online" : "Offline";
+  }
+
+  // ---------- route geometry ----------
+
+  // One chained route: lines [{coords, cum, offset}], totalM; plus a flat
+  // point list for the profile and stats.
+  // start: { features, reverse } — where the ride starts (set on the admin page)
+  function chainRoute(features, name, role, start) {
+    const days = Progress.build([], features, () => [], [], start);
+    const route = days.route;
+    const pts = [];
+    route.lines.forEach((l) => l.coords.forEach((c, i) => pts.push({ m: l.offset + l.cum[i], lon: c[0], lat: c[1], e: Number.isFinite(c[2]) ? c[2] : null })));
+    return { name, role, lines: route.lines, totalM: route.totalM, pts, hasEle: pts.some((p) => p.e != null) };
+  }
+
+  // The same route ridden the other way: distances run from the far end.
+  function flipRoute(r) {
+    const T = r.totalM;
+    const lines = r.lines.slice().reverse().map((l) => {
+      const len = l.cum[l.cum.length - 1];
+      return { coords: l.coords.slice().reverse(), cum: l.cum.slice().reverse().map((c) => len - c), offset: T - (l.offset + len) };
+    });
+    const pts = r.pts.slice().reverse().map((p) => ({ ...p, m: T - p.m }));
+    return { ...r, lines, pts, flipped: !r.flipped };
+  }
+
+  // Which routes the rider has reversed, remembered on this phone per ride.
+  const dirKey = (r) => r.rid || "whole";
+  const reversedSet = () => prefs()[`dir:${S.ride.id}`] || {};
+
+  // Nearest point on the route to (lon, lat) → {m, lon, lat, e, d (metres away)}.
+  // With `near` = [m0, m1], only that stretch of the route is searched (used
+  // while dragging a pin, so it can't jump to another pass of the route that
+  // happens to run close by: switchbacks, out-and-backs, loops).
+  function snap(route, lon, lat, near) {
+    const kx = 111320 * Math.cos((lat * Math.PI) / 180), ky = 110540;
+    let best = null;
+    route.lines.forEach((l) => {
+      const c = l.coords;
+      for (let i = 0; i < c.length - 1; i++) {
+        if (near && (l.offset + l.cum[i + 1] < near[0] || l.offset + l.cum[i] > near[1])) continue;
+        const ax = (c[i][0] - lon) * kx, ay = (c[i][1] - lat) * ky;
+        const bx = (c[i + 1][0] - lon) * kx, by = (c[i + 1][1] - lat) * ky;
+        const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+        let t = len2 ? -(ax * dx + ay * dy) / len2 : 0;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const ex = ax + t * dx, ey = ay + t * dy, d2 = ex * ex + ey * ey;
+        if (!best || d2 < best.d2) best = { d2, l, i, t };
+      }
+    });
+    if (!best) return null;
+    const { l, i, t } = best;
+    return { m: l.offset + l.cum[i] + t * (l.cum[i + 1] - l.cum[i]), ...lerp(l.coords[i], l.coords[i + 1], t), d: Math.sqrt(best.d2) };
+  }
+
+  function reversed(features) {
+    return features.map((f) => {
+      const g = f.geometry || {};
+      if (g.type === "LineString") return { ...f, geometry: { ...g, coordinates: g.coordinates.slice().reverse() } };
+      if (g.type === "MultiLineString") return { ...f, geometry: { ...g, coordinates: g.coordinates.map((c) => c.slice().reverse()).reverse() } };
+      return f;
+    }).reverse();
+  }
+
+  function lerp(a, b, t) {
+    const e = Number.isFinite(a[2]) && Number.isFinite(b[2]) ? a[2] + (b[2] - a[2]) * t : null;
+    return { lon: a[0] + (b[0] - a[0]) * t, lat: a[1] + (b[1] - a[1]) * t, e };
+  }
+
+  // Point at a distance along the route.
+  function pointAt(route, m) {
+    m = Math.max(0, Math.min(route.totalM, m));
+    const l = route.lines.find((x) => m <= x.offset + x.cum[x.cum.length - 1] + 1e-6) || route.lines[route.lines.length - 1];
+    const local = m - l.offset;
+    let lo = 0, hi = l.cum.length - 1;
+    while (lo < hi - 1) {
+      const mid = (lo + hi) >> 1;
+      if (l.cum[mid] <= local) lo = mid;
+      else hi = mid;
+    }
+    const seg = l.cum[hi] - l.cum[lo];
+    return { m, ...lerp(l.coords[lo], l.coords[hi], seg ? (local - l.cum[lo]) / seg : 0) };
+  }
+
+  // Stats between two distances along the route.
+  function statsBetween(route, m0, m1) {
+    if (m1 < m0) [m0, m1] = [m1, m0];
+    const inner = route.pts.filter((p) => p.m > m0 && p.m < m1);
+    const pts = [pointAt(route, m0), ...inner, pointAt(route, m1)].filter((p) => p.e != null);
+    let up = 0, down = 0, hi = -Infinity, lo = Infinity;
+    let anchor = pts.length ? pts[0].e : null;
+    pts.forEach((p) => {
+      hi = Math.max(hi, p.e);
+      lo = Math.min(lo, p.e);
+      const d = p.e - anchor;
+      if (d >= HYSTERESIS_M) { up += d; anchor = p.e; }
+      else if (d <= -HYSTERESIS_M) { down -= d; anchor = p.e; }
+    });
+    return { dist: m1 - m0, up, down, hi, lo, hasEle: pts.length > 1, m0, m1 };
+  }
+
+  // ---------- map ----------
+
+  function baseStyle(tilesUrl) {
+    const style = { version: 8, sources: {}, layers: [] };
+    if (tilesUrl) {
+      style.glyphs = GLYPHS;
+      style.sprite = SPRITE;
+      style.sources.protomaps = { type: "vector", url: tilesUrl, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://protomaps.com">Protomaps</a>' };
+      style.layers = basemaps.layers("protomaps", basemaps.namedFlavor("light"), { lang: "en" });
+    } else {
+      style.layers = [{ id: "background", type: "background", paint: { "background-color": "#dcd9d3" } }];
+    }
+    return style;
+  }
+
+  function initMap() {
+    maplibregl.addProtocol("ridemap", rideMapProtocol);
+    S.map = new maplibregl.Map({ container: "map", style: baseStyle(null), center: [-120.5, 44], zoom: 6, attributionControl: { compact: true } });
+    S.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    S.map.addControl(new maplibregl.ScaleControl({ unit: Units.metric ? "metric" : "imperial" }), "bottom-left");
+    S.map.on("click", onMapClick);
+    S.map.on("moveend", viewFromMap);
+    S.map.on("style.load", addOverlays);
+  }
+
+  // Our layers sit on top of whichever basemap style is loaded.
+  function addOverlays() {
+    const m = S.map;
+    if (m.getSource("routes")) return;
+    m.addSource("routes", { type: "geojson", data: routesGeoJson() });
+    m.addSource("sel", { type: "geojson", data: selGeoJson() });
+    m.addLayer({ id: "routes-casing", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": ["case", ["get", "active"], 7, 5], "line-opacity": ["case", ["get", "active"], 0.9, 0.5] } });
+    m.addLayer({ id: "routes-alt", type: "line", source: "routes", filter: ["==", ["get", "role"], "alt"], layout: { "line-join": "round" }, paint: { "line-color": Geo.ROUTE_COLORS.alt, "line-width": ["case", ["get", "active"], 4, 3], "line-opacity": ["case", ["get", "active"], 1, 0.6] } });
+    m.addLayer({ id: "routes-main", type: "line", source: "routes", filter: ["!=", ["get", "role"], "alt"], layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#1e4fb4", "line-width": ["case", ["get", "active"], 4.5, 3], "line-opacity": ["case", ["get", "active"], 1, 0.55] } });
+    m.addLayer({ id: "sel-casing", type: "line", source: "sel", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": 10 } });
+    m.addLayer({ id: "sel", type: "line", source: "sel", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ff6a00", "line-width": 6 } });
+  }
+
+  const routeKeyOf = (r) => `${r.role}:${r.name}`;
+
+  // Single main-route files are only drawn while chosen (the whole main route covers them).
+  function routesGeoJson() {
+    const features = [];
+    S.routes.forEach((r, idx) => (r.role !== "part" || idx === S.routeIdx) && r.lines.forEach((l) => features.push({
+      type: "Feature",
+      properties: { role: r.role, active: idx === S.routeIdx },
+      geometry: { type: "LineString", coordinates: l.coords.map((c) => [c[0], c[1]]) },
+    })));
+    return { type: "FeatureCollection", features };
+  }
+
+  function selGeoJson() {
+    const r = S.routes[S.routeIdx];
+    if (!r || S.a == null || S.b == null) return { type: "FeatureCollection", features: [] };
+    const [m0, m1] = [Math.min(S.a, S.b), Math.max(S.a, S.b)];
+    const coords = [pointAt(r, m0), ...r.pts.filter((p) => p.m > m0 && p.m < m1), pointAt(r, m1)].map((p) => [p.lon, p.lat]);
+    return { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } }] };
+  }
+
+  function refreshMapData() {
+    S.map.getSource("routes")?.setData(routesGeoJson());
+    S.map.getSource("sel")?.setData(selGeoJson());
+  }
+
+  // Every route's map extract, stored ones from the phone, others online.
+  async function setBasemap() {
+    const archives = [];
+    let stored = 0;
+    for (const r of fileRoutes()) {
+      const hit = await storedTiles(r.rid);
+      if (hit) {
+        archives.push(new pmtiles.PMTiles(new pmtiles.FileSource(new File([await hit.blob()], `${S.ride.id}--${r.rid}.pmtiles`))));
+        stored++;
+      } else if (navigator.onLine && S.metaBy[r.rid]) {
+        archives.push(new pmtiles.PMTiles(tilesUrl(r.rid)));
+      }
+    }
+    // A whole-ride map downloaded by an earlier version of the planner.
+    const legacy = await (await caches.open(DATA_CACHE)).match(`${S.api}/tiles/${S.ride.id}.pmtiles`);
+    if (legacy) archives.push(new pmtiles.PMTiles(new pmtiles.FileSource(new File([await legacy.blob()], `${S.ride.id}.pmtiles`))));
+    S.archives = archives;
+    S.mapGen = (S.mapGen || 0) + 1;
+    S.map.setStyle(baseStyle(archives.length ? `ridemap://g${S.mapGen}` : null), { diff: false }); // full reload, so our layers are re-added on style.load
+    const note = $("map-note");
+    note.hidden = !!archives.length && (stored > 0 || navigator.onLine);
+    note.onclick = () => (note.hidden = true);
+    note.textContent = navigator.onLine
+      ? "No offline map built for this ride yet. It's made automatically within a day after its routes are added."
+      : "No map saved on this phone for this ride: only the routes are shown. Tick routes under Offline next time you have signal.";
+  }
+
+  // "ridemap://g<n>" → a TileJSON for all archives together; "ridemap://g<n>/z/x/y"
+  // → the tile from the first archive that has it (neighbouring extracts
+  // overlap, and an extract holds whole tiles, so any copy is complete).
+  async function rideMapProtocol(params, abort) {
+    const m = /^ridemap:\/\/g(\d+)(?:\/(\d+)\/(\d+)\/(\d+))?/.exec(params.url);
+    const archives = S.archives || [];
+    if (!m || !archives.length) throw new Error("No map");
+    if (m[2] === undefined) {
+      const headers = await Promise.all(archives.map((a) => a.getHeader()));
+      const tj = await archives[0].getTileJson(`ridemap://g${m[1]}`);
+      return {
+        data: {
+          ...tj,
+          tiles: [`ridemap://g${m[1]}/{z}/{x}/{y}`],
+          minzoom: Math.min(...headers.map((h) => h.minZoom)),
+          maxzoom: Math.max(...headers.map((h) => h.maxZoom)),
+          bounds: [Math.min(...headers.map((h) => h.minLon)), Math.min(...headers.map((h) => h.minLat)), Math.max(...headers.map((h) => h.maxLon)), Math.max(...headers.map((h) => h.maxLat))],
+        },
+      };
+    }
+    const [z, x, y] = [m[2], m[3], m[4]].map(Number);
+    for (const a of archives) {
+      try {
+        const r = await a.getZxy(z, x, y, abort.signal);
+        if (r && r.data) return { data: new Uint8Array(r.data) };
+      } catch (e) {
+        if (abort.signal.aborted) throw e;
+      }
+    }
+    return { data: new Uint8Array() };
+  }
+
+  function onMapClick(e) {
+    const r = S.routes[S.routeIdx];
+    if (!r) return;
+    const sn = snap(r, e.lngLat.lng, e.lngLat.lat);
+    if (!sn) return;
+    const px = S.map.project([sn.lon, sn.lat]);
+    if (Math.hypot(px.x - e.point.x, px.y - e.point.y) > TAP_PX) return toast("Tap closer to the route");
+    placePoint(sn.m);
+  }
+
+  // First tap sets A, the second B; after that the nearer of the two moves.
+  function placePoint(m) {
+    if (S.a == null) S.a = m;
+    else if (S.b == null) S.b = m;
+    else if (Math.abs(m - S.a) < Math.abs(m - S.b)) S.a = m;
+    else S.b = m;
+    update();
+  }
+
+  function pinElement(letter) {
+    const el = document.createElement("div");
+    el.className = `pin ${letter.toLowerCase()}`;
+    el.textContent = letter;
+    return el;
+  }
+
+  // C (the split point) stays between A and B.
+  function clampC() {
+    if (S.c == null) return;
+    if (S.a == null || S.b == null) { S.c = null; return; }
+    S.c = Math.max(Math.min(S.a, S.b), Math.min(Math.max(S.a, S.b), S.c));
+  }
+
+  function syncMarkers() {
+    const r = S.routes[S.routeIdx];
+    ["a", "b", "c"].forEach((k) => {
+      const m = S[k];
+      if (m == null || !r) {
+        S.markers[k]?.remove();
+        S.markers[k] = null;
+        return;
+      }
+      const p = pointAt(r, m);
+      if (!S.markers[k]) {
+        const mk = new maplibregl.Marker({ element: pinElement(k.toUpperCase()), draggable: true, anchor: "center" });
+        // While dragging, the point follows the route under the finger and
+        // the stats and profile update live; on release the pin snaps onto it.
+        // Each step searches only the route near where the point was, so it
+        // slides along the route instead of jumping to a nearby other pass.
+        let frame = 0;
+        const local = (ll) => {
+          const z = S.map.getZoom();
+          const mPerPx = (156543.03 * Math.cos((ll.lat * Math.PI) / 180)) / 2 ** z;
+          const reach = Math.max(1000, 400 * mPerPx);
+          return snap(S.routes[S.routeIdx], ll.lng, ll.lat, [S[k] - reach, S[k] + reach]) || snap(S.routes[S.routeIdx], ll.lng, ll.lat);
+        };
+        mk.on("dragstart", () => (S.dragging = k));
+        mk.on("drag", () => {
+          if (frame) return;
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            const ll = mk.getLngLat();
+            const sn = local(ll);
+            if (!sn) return;
+            S[k] = sn.m;
+            keepInView(sn.m);
+            update();
+            if (k === "c") { const p = pointAt(S.routes[S.routeIdx], S.c); mk.setLngLat([p.lon, p.lat]); } // C can't leave A–B
+          });
+        });
+        mk.on("dragend", () => {
+          cancelAnimationFrame(frame);
+          frame = 0;
+          const ll = mk.getLngLat();
+          const sn = local(ll);
+          if (sn) S[k] = sn.m;
+          S.dragging = null;
+          update();
+        });
+        S.markers[k] = mk;
+      }
+      if (S.dragging !== k) S.markers[k].setLngLat([p.lon, p.lat]).addTo(S.map);
+    });
+  }
+
+  function fitSelection() {
+    const r = S.routes[S.routeIdx];
+    if (!r) return;
+    let pts = r.pts;
+    if (S.a != null && S.b != null) {
+      const [m0, m1] = [Math.min(S.a, S.b), Math.max(S.a, S.b)];
+      pts = [pointAt(r, m0), ...r.pts.filter((p) => p.m > m0 && p.m < m1), pointAt(r, m1)];
+    }
+    fitPoints(pts);
+  }
+
+  function fitPoints(pts, hold) {
+    if (!pts.length) return;
+    const b = new maplibregl.LngLatBounds([pts[0].lon, pts[0].lat], [pts[0].lon, pts[0].lat]);
+    pts.forEach((p) => b.extend([p.lon, p.lat]));
+    if (hold) S.holdMap = Date.now(); // the profile already shows this stretch
+    S.map.fitBounds(b, { padding: 40, maxZoom: 15, duration: 500 });
+  }
+
+  // ---------- profile view (which stretch of the route it shows) ----------
+
+  const MIN_VIEW_M = 500;
+
+  function viewOf(r) {
+    if (!S.view) return [0, r.totalM];
+    return [Math.max(0, S.view[0]), Math.min(r.totalM, S.view[1])];
+  }
+
+  function setView(r, v0, v1) {
+    const span = Math.min(r.totalM, Math.max(MIN_VIEW_M, v1 - v0));
+    let mid = (v0 + v1) / 2;
+    mid = Math.max(span / 2, Math.min(r.totalM - span / 2, mid));
+    S.view = span >= r.totalM - 1 ? null : [mid - span / 2, mid + span / 2];
+    drawProfile();
+  }
+
+  // Map moved by hand → the profile shows the part of the route in view.
+  function viewFromMap() {
+    if (S.holdMap && Date.now() - S.holdMap < 2000) { S.holdMap = 0; return; }
+    const r = S.routes[S.routeIdx];
+    const bounds = S.map.getBounds?.();
+    if (!r || !bounds) return;
+    let lo = Infinity, hi = -Infinity;
+    r.pts.forEach((p) => { if (bounds.contains([p.lon, p.lat])) { lo = Math.min(lo, p.m); hi = Math.max(hi, p.m); } });
+    if (!(hi > lo)) return;
+    const pad = (hi - lo) * 0.03;
+    setView(r, lo - pad, hi + pad);
+  }
+
+  // Profile zoomed or panned → the map shows that stretch.
+  function mapFromView() {
+    const r = S.routes[S.routeIdx];
+    if (!r) return;
+    const [v0, v1] = viewOf(r);
+    fitPoints([pointAt(r, v0), ...r.pts.filter((p) => p.m > v0 && p.m < v1), pointAt(r, v1)], true);
+  }
+
+  // Slide the profile (same zoom) so a point being dragged stays in view.
+  function keepInView(m) {
+    const r = S.routes[S.routeIdx];
+    if (!r || !S.view) return;
+    const [v0, v1] = S.view, span = v1 - v0, edge = span * 0.05;
+    if (m < v0 + edge) S.view = [Math.max(0, m - edge), Math.max(0, m - edge) + span];
+    else if (m > v1 - edge) S.view = [Math.min(r.totalM, m + edge) - span, Math.min(r.totalM, m + edge)];
+  }
+
+  function zoomProfile(factor, centreM) {
+    const r = S.routes[S.routeIdx];
+    if (!r) return;
+    const [v0, v1] = viewOf(r);
+    const c = centreM ?? (v0 + v1) / 2;
+    setView(r, c - (c - v0) * factor, c + (v1 - c) * factor);
+  }
+
+  // ---------- stats + profile ----------
+
+  function fmtDist(m) {
+    const v = Units.dist(m);
+    return `${v < 100 ? v.toFixed(1) : Math.round(v).toLocaleString("en-US")} ${Units.distUnit()}`;
+  }
+
+  function update() {
+    const r = S.routes[S.routeIdx];
+    clampC();
+    syncMarkers();
+    refreshMapData();
+    const set = (id, v) => ($(id).textContent = v);
+    if (!r || S.a == null || S.b == null) {
+      ["s-dist", "s-up", "s-down", "s-hilo"].forEach((id) => set(id, "–"));
+      set("s-pos", S.a != null && r ? `A ${fmtDist(S.a)} of ${fmtDist(r.totalM)}` : "–");
+      $("hint").hidden = false;
+      $("hint").textContent = !r ? "This ride has no routes yet." : S.a == null ? "Tap the map route or the profile to set point A, then point B. Move them by dragging their pins on the map or their circles above the profile." : "Now tap the route to set point B.";
+    } else {
+      const st = statsBetween(r, S.a, S.b);
+      set("s-dist", fmtDist(st.dist));
+      set("s-up", st.hasEle ? `↑ ${Units.fmtElev(st.up)}` : "no elevation");
+      set("s-down", st.hasEle ? `↓ ${Units.fmtElev(st.down)}` : "–");
+      set("s-hilo", st.hasEle ? `${Units.fmtElev(st.hi)} / ${Units.fmtElev(st.lo)}` : "–");
+      set("s-pos", `A ${fmtDist(S.a)} · B ${fmtDist(S.b)} of ${fmtDist(r.totalM)}`);
+      $("hint").hidden = true;
+    }
+    $("btn-split").setAttribute("aria-pressed", String(!!(r && S.c != null)));
+    drawProfile();
+    if (S.ride && r) prefs({ [`sel:${S.ride.id}`]: { route: routeKeyOf(r), a: S.a, b: S.b, c: S.c } });
+  }
+
+  // Top margin = a strip above the plot for the A / B / C handles, so they never cover the profile.
+  const HANDLE_Y = 13;
+  const PM = { l: 44, r: 8, t: 46, b: 18 };
+
+  function drawProfile() {
+    const svg = $("profile");
+    const r = S.routes[S.routeIdx];
+    const W = svg.clientWidth || 360, H = svg.clientHeight || 120;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    if (!r || !r.hasEle) {
+      svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="pf-axis">${r ? "No elevation for this route (add it on the admin page)" : ""}</text>`;
+      $("pf-range").textContent = "";
+      return;
+    }
+    const [v0, v1] = viewOf(r);
+    const all = r.pts.filter((p) => p.e != null);
+    // The stretch in view, with one point either side so lines reach the edges.
+    const i0 = Math.max(0, all.findIndex((p) => p.m >= v0) - 1);
+    let i1 = all.findIndex((p) => p.m > v1);
+    i1 = i1 < 0 ? all.length - 1 : i1;
+    const pts = all.slice(i0, i1 + 1);
+    const inView = pts.filter((p) => p.m >= v0 && p.m <= v1);
+    const es = (inView.length ? inView : pts).map((p) => p.e);
+    let e0 = Math.min(...es), e1 = Math.max(...es);
+    const pad = Math.max(10, (e1 - e0) * 0.12);
+    e0 -= pad; e1 += pad;
+    const X = (m) => PM.l + ((m - v0) / (v1 - v0)) * (W - PM.l - PM.r);
+    const Y = (e) => PM.t + (1 - (e - e0) / (e1 - e0)) * (H - PM.t - PM.b);
+    const step = Math.max(1, Math.floor(pts.length / (W * 1.5)));
+    const thin = pts.filter((_, i) => i % step === 0 || i === pts.length - 1);
+    const line = thin.map((p, i) => `${i ? "L" : "M"}${X(p.m).toFixed(1)},${Y(p.e).toFixed(1)}`).join("");
+    const base = H - PM.b;
+    let out = `<clipPath id="pf-clip"><rect x="${PM.l}" y="0" width="${W - PM.l - PM.r}" height="${H}"/></clipPath>`;
+    const eStep = niceStep(Units.elev(e1) - Units.elev(e0), 3);
+    for (let v = Math.ceil(Units.elev(e0) / eStep) * eStep; v <= Units.elev(e1); v += eStep) {
+      const y = Y(Units.metric ? v : v / 3.28084);
+      out += `<line x1="${PM.l}" x2="${W - PM.r}" y1="${y}" y2="${y}" class="pf-grid"/><text x="${PM.l - 5}" y="${y + 3}" text-anchor="end" class="pf-axis">${Math.round(v).toLocaleString("en-US")}</text>`;
+    }
+    const d0 = Units.dist(v0), d1 = Units.dist(v1), dStep = niceStep(d1 - d0, Math.max(3, Math.floor(W / 90)));
+    const dec = dStep < 1 ? (dStep < 0.1 ? 2 : 1) : 0;
+    for (let v = Math.ceil(d0 / dStep) * dStep; v <= d1 + 1e-9; v += dStep) {
+      const m = Units.metric ? v * 1000 : v * 1609.344;
+      out += `<text x="${X(m)}" y="${H - 4}" text-anchor="middle" class="pf-axis">${v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec })}</text>`;
+    }
+    out += `<g clip-path="url(#pf-clip)">`;
+    if (thin.length > 1) out += `<path d="${line}L${X(thin[thin.length - 1].m)},${base}L${X(thin[0].m)},${base}Z" fill="#1e4fb4" fill-opacity="0.25"/><path d="${line}" fill="none" stroke="#4a90e2" stroke-width="1.5"/>`;
+    if (S.a != null && S.b != null) {
+      const [m0, m1] = [Math.max(Math.min(S.a, S.b), v0), Math.min(Math.max(S.a, S.b), v1)];
+      if (m1 > m0) {
+        const sel = [pointAt(r, m0), ...pts.filter((p) => p.m > m0 && p.m < m1), pointAt(r, m1)].filter((p) => p.e != null);
+        const st = Math.max(1, Math.floor(sel.length / (W * 1.5)));
+        const sl = sel.filter((_, i) => i % st === 0 || i === sel.length - 1).map((p, i) => `${i ? "L" : "M"}${X(p.m).toFixed(1)},${Y(p.e).toFixed(1)}`).join("");
+        if (sel.length > 1) out += `<path d="${sl}L${X(m1)},${base}L${X(m0)},${base}Z" fill="#ff6a00" fill-opacity="0.25"/><path d="${sl}" fill="none" stroke="#ff6a00" stroke-width="2.5"/>`;
+      }
+    }
+    [["c", "C", "#009e8e"], ["a", "A", "#ff6a00"], ["b", "B", "#b4235a"]].forEach(([k, label, col]) => {
+      if (S[k] == null || S[k] < v0 || S[k] > v1) return;
+      const x = X(S[k]);
+      // Elevation of the point just under its circle.
+      const e = pointAt(r, S[k]).e;
+      const ex = Math.max(PM.l + 18, Math.min(W - PM.r - 18, x));
+      out += `<line x1="${x}" x2="${x}" y1="${HANDLE_Y + 27}" y2="${base}" stroke="${col}" stroke-width="1.5" stroke-dasharray="3 2" stroke-opacity="0.85"/>` +
+        `<circle cx="${x}" cy="${HANDLE_Y}" r="10" fill="${col}" stroke="#fff" stroke-width="1.5"/><text x="${x}" y="${HANDLE_Y + 4}" text-anchor="middle" style="fill:#fff;font:700 11px system-ui">${label}</text>` +
+        (e != null ? `<text x="${ex}" y="${HANDLE_Y + 23}" text-anchor="middle" style="fill:#fff;font:600 10.5px system-ui">${Math.round(Units.elev(e)).toLocaleString("en-US")} ${Units.metric ? "m" : "ft"}</text>` : "");
+    });
+    if (S.me && S.me.route === S.routeIdx && S.me.m >= v0 && S.me.m <= v1) {
+      const p = pointAt(r, S.me.m);
+      if (p.e != null) out += `<circle cx="${X(p.m)}" cy="${Y(p.e)}" r="4.5" fill="#2f7bf6" stroke="#fff" stroke-width="1.5"/>`;
+    }
+    out += legLabels(r, X, base, W, v0, v1);
+    out += "</g>";
+    svg.innerHTML = out;
+    const fine = (m) => `${Units.dist(m).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
+    $("pf-range").textContent = S.view ? `Profile: ${fine(v0)} – ${fine(v1)} ${Units.distUnit()} (${fmtDist(v1 - v0)} shown)` : `Profile: whole route (${fmtDist(r.totalM)})`;
+    S.profileX = (clientX) => {
+      const rect = svg.getBoundingClientRect();
+      return Math.max(0, Math.min(r.totalM, v0 + ((clientX - rect.left - PM.l) / (W - PM.l - PM.r)) * (v1 - v0)));
+    };
+    S.profileClientX = (m) => svg.getBoundingClientRect().left + X(m);
+  }
+
+  // Floating numbers beside C's and B's dashed lines: the leg that ends there
+  // (A→C, then C→B; or A→B without C), as distance from the leg's start and
+  // its climb / descent. Plain white text low in the plot, so the peaks stay clear.
+  function legLabels(r, X, base, W, v0, v1) {
+    if (S.a == null || S.b == null) return "";
+    const legs = S.c != null ? [["c", "A→C", S.a, S.c, "#009e8e"], ["b", "C→B", S.c, S.b, "#b4235a"]] : [["b", "A→B", S.a, S.b, "#b4235a"]];
+    const unit = Units.metric ? "m" : "ft";
+    const n = (m) => Math.round(Units.elev(m)).toLocaleString("en-US");
+    const boxes = [];
+    let out = "";
+    legs.forEach(([k, name, from, to, col]) => {
+      const m = S[k];
+      if (m < v0 || m > v1) return;
+      const st = statsBetween(r, from, to);
+      const l1 = `${name} ${fmtDist(st.dist)}`;
+      const l2 = st.hasEle ? `↑${n(st.up)} ↓${n(st.down)} ${unit}` : "";
+      const w = Math.max(l1.length, l2.length) * 6.3 + 10, h = l2 ? 30 : 17;
+      const x = X(m);
+      const left = x + 5 + w > W - PM.r;
+      const bx = left ? x - 5 - w : x + 5;
+      // Stack above an earlier label if they'd overlap.
+      let row = 0;
+      while (boxes.some((b) => b.row === row && bx < b.x + b.w && bx + w > b.x)) row++;
+      boxes.push({ x: bx, w, row });
+      const by = base - 4 - h - row * (h + 4);
+      // Plain white text, no box, so nothing of the profile is hidden.
+      const tx = left ? bx + w - 5 : bx + 5, anchor = left ? "end" : "start";
+      out += `<text x="${tx}" y="${by + 12}" text-anchor="${anchor}" style="fill:#fff;font:700 11px system-ui">${l1}</text>` +
+        (l2 ? `<text x="${tx}" y="${by + 25}" text-anchor="${anchor}" style="fill:#fff;font:600 10.5px system-ui">${l2}</text>` : "");
+    });
+    return out;
+  }
+
+  function niceStep(range, target) {
+    const raw = Math.max(range, 1e-6) / target;
+    const mag = 10 ** Math.floor(Math.log10(raw));
+    return [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => s >= raw) || 10 * mag;
+  }
+
+  // One finger: pan the profile. A, B and C move only by dragging their
+  // circles in the strip above the profile. A tap places A or B while one
+  // isn't set yet. Two fingers: pinch to zoom. Mouse wheel / trackpad: zoom
+  // (sideways swipe pans). The map follows when you let go.
+  function profileGestures() {
+    const svg = $("profile");
+    const pts = new Map();
+    let start = null, pinch = null, wheelTimer = 0;
+    const spread = () => { const xs = [...pts.values()]; return Math.max(10, Math.abs(xs[0] - xs[1])); };
+    const midX = () => { const xs = [...pts.values()]; return (xs[0] + xs[1]) / 2; };
+    svg.addEventListener("pointerdown", (e) => {
+      if (!S.profileX || !S.routes[S.routeIdx]) return;
+      try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+      pts.set(e.pointerId, e.clientX);
+      if (pts.size === 1) {
+        const r = S.routes[S.routeIdx];
+        start = { x: e.clientX, m: S.profileX(e.clientX), moved: false, view: viewOf(r), grab: grabbed(e.clientX, e.clientY) };
+      } else if (pts.size === 2) {
+        start = null;
+        const r = S.routes[S.routeIdx];
+        pinch = { d: spread(), view: viewOf(r), m: S.profileX(midX()), x: midX() };
+      }
+    });
+    svg.addEventListener("pointermove", (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, e.clientX);
+      const r = S.routes[S.routeIdx];
+      if (pinch && pts.size >= 2) {
+        const [a, b] = pinch.view;
+        const span = (b - a) * (pinch.d / spread());
+        const rect = svg.getBoundingClientRect();
+        const frac = (midX() - rect.left - PM.l) / (rect.width - PM.l - PM.r);
+        setView(r, pinch.m - frac * span, pinch.m + (1 - frac) * span);
+        return;
+      }
+      if (!start) return;
+      if (!start.moved && Math.abs(e.clientX - start.x) < 6) return;
+      start.moved = true;
+      if (start.grab) {
+        // Slide that point; the others stay put.
+        S[start.grab] = S.profileX(e.clientX);
+        update();
+      } else {
+        // Pan: the profile follows the finger.
+        const [v0, v1] = start.view;
+        const rect = svg.getBoundingClientRect();
+        const dm = (-(e.clientX - start.x) / (rect.width - PM.l - PM.r)) * (v1 - v0);
+        setView(r, v0 + dm, v1 + dm);
+      }
+    });
+    // A touch on (or just below) the strip above the profile, within 24 px of
+    // a circle, grabs that point (the nearer one).
+    const grabbed = (clientX, clientY) => {
+      if (!S.profileClientX) return null;
+      if (clientY - svg.getBoundingClientRect().top > PM.t + 6) return null;
+      let best = null;
+      ["a", "b", "c"].forEach((k) => {
+        if (S[k] == null) return;
+        const d = Math.abs(S.profileClientX(S[k]) - clientX);
+        if (d <= 24 && (!best || d < best.d)) best = { k, d };
+      });
+      return best?.k || null;
+    };
+    const end = (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId);
+      if (pinch) {
+        if (pts.size === 0) { pinch = null; mapFromView(); }
+        return;
+      }
+      if (!start) return;
+      if (!start.moved && e.type === "pointerup" && !start.grab && (S.a == null || S.b == null)) placePoint(start.m);
+      else if (start.moved && !start.grab) mapFromView();
+      start = null;
+    };
+    svg.addEventListener("pointerup", end);
+    svg.addEventListener("pointercancel", end);
+    svg.addEventListener("wheel", (e) => {
+      const r = S.routes[S.routeIdx];
+      if (!r || !S.profileX) return;
+      e.preventDefault();
+      const [v0, v1] = viewOf(r);
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+        const rect = svg.getBoundingClientRect();
+        const dm = (e.deltaX / (rect.width - PM.l - PM.r)) * (v1 - v0);
+        setView(r, v0 + dm, v1 + dm);
+      } else {
+        zoomProfile(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.002)), S.profileX(e.clientX));
+      }
+      clearTimeout(wheelTimer);
+      wheelTimer = setTimeout(mapFromView, 300);
+    }, { passive: false });
+    $("pf-in").addEventListener("click", () => {
+      const r = S.routes[S.routeIdx];
+      const c = S.a != null && S.b != null ? (S.a + S.b) / 2 : S.a ?? undefined;
+      zoomProfile(0.4, r && c != null && c >= viewOf(r)[0] && c <= viewOf(r)[1] ? c : undefined);
+      mapFromView();
+    });
+    $("pf-out").addEventListener("click", () => { zoomProfile(2.5); mapFromView(); });
+  }
+
+  // ---------- my location (GPS works without signal) ----------
+
+  function locate(setA) {
+    if (!navigator.geolocation) return toast("Location isn't available on this device");
+    toast("Finding your location…", 8000);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { longitude: lon, latitude: lat } = pos.coords;
+        if (!S.markers.me) {
+          const el = document.createElement("div");
+          el.className = "me";
+          S.markers.me = new maplibregl.Marker({ element: el });
+        }
+        S.markers.me.setLngLat([lon, lat]).addTo(S.map);
+        const r = S.routes[S.routeIdx];
+        const sn = r && snap(r, lon, lat);
+        S.me = sn ? { m: sn.m, route: S.routeIdx, d: sn.d } : null;
+        if (setA && sn) {
+          S.a = sn.m;
+          update();
+          toast(sn.d > 1000 ? `You're ${fmtDist(sn.d)} from the route; A is at the nearest point on it` : "A set to your location");
+        } else {
+          drawProfile();
+          document.getElementById("toast").hidden = true;
+          S.map.easeTo({ center: [lon, lat], zoom: Math.max(S.map.getZoom(), 12) });
+        }
+      },
+      (err) => toast(err.code === 1 ? "Location permission is off for this site" : "Couldn't get a GPS fix; try again in the open"),
+      { enableHighAccuracy: true, timeout: 30000, maximumAge: 60000 },
+    );
+  }
+
+  // ---------- offline maps, one per route file ----------
+
+  const tilesUrl = (rid) => `${S.api}/tiles/${REPO}/${S.ride.id}--${rid}.pmtiles`;
+  const metaUrl = (rid) => `${S.api}/tiles/${REPO}/${S.ride.id}--${rid}.json`;
+  // (Cache Storage ignores #fragments, so a stored map's details need their own URL.)
+  const storedMetaKey = (rid) => `${S.api}/tiles/${REPO}/${S.ride.id}--${rid}.stored-meta.json`;
+  const fileRoutes = () => S.routes.filter((r) => r.rid);
+
+  async function storedTiles(rid) {
+    return (await caches.open(DATA_CACHE)).match(tilesUrl(rid));
+  }
+
+  async function storedMeta(rid) {
+    const hit = await (await caches.open(DATA_CACHE)).match(storedMetaKey(rid));
+    return hit ? hit.json() : null;
+  }
+
+  const mb = (bytes) => `${Math.max(1, Math.round(bytes / 1048576)).toLocaleString("en-US")} MB`;
+  const day = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+  // The latest built map details for each route (online only).
+  async function loadMetas() {
+    S.metaBy = {};
+    if (!navigator.onLine) return;
+    await Promise.all(fileRoutes().map(async (r) => {
+      try {
+        const res = await fetch(metaUrl(r.rid), { cache: "no-store" });
+        if (res.ok) S.metaBy[r.rid] = await res.json();
+      } catch (e) { /* not built yet */ }
+    }));
+  }
+
+  // Ticked → download that route's map; unticked → remove it from the phone.
+  async function setOffline(r, on, row) {
+    const cache = await caches.open(DATA_CACHE);
+    if (!on) {
+      await cache.delete(tilesUrl(r.rid));
+      await cache.delete(storedMetaKey(r.rid));
+      toast(`${r.label}: removed from the phone`);
+    } else {
+      const meta = S.metaBy[r.rid];
+      if (!navigator.onLine) return toast("Connect to download maps"), renderRouteList();
+      if (!meta) return toast("This route's map isn't built yet; it's made within a day after upload"), renderRouteList();
+      const status = row.querySelector(".r-status");
+      try {
+        try { await navigator.storage?.persist?.(); } catch (e) { /* ignore */ }
+        const res = await fetch(tilesUrl(r.rid), { cache: "no-store" });
+        if (!res.ok || !res.body) throw new Error(`Download failed (${res.status})`);
+        const total = Number(res.headers.get("Content-Length")) || meta.bytes || 0;
+        let got = 0;
+        const counted = res.body.pipeThrough(new TransformStream({
+          transform(chunk, ctl) {
+            got += chunk.byteLength;
+            status.textContent = total ? `${Math.floor((got / total) * 100)}% of ${mb(total)}` : mb(got);
+            ctl.enqueue(chunk);
+          },
+        }));
+        await cache.put(tilesUrl(r.rid), new Response(counted, { headers: { "Content-Type": "application/octet-stream" } }));
+        await cache.put(storedMetaKey(r.rid), new Response(JSON.stringify(meta), { headers: { "Content-Type": "application/json" } }));
+        await cache.delete(`${S.api}/tiles/${S.ride.id}.pmtiles`); // older whole-ride download, now covered per route
+        await cachedJson(`${S.api}/rides`).catch(() => {});
+        toast(`${r.label}: saved for offline`);
+      } catch (err) {
+        toast(err.name === "QuotaExceededError" ? "Not enough space on the phone for this map" : err.message, 6000);
+      }
+    }
+    await setBasemap();
+    renderRouteList();
+  }
+
+  async function renderOfflineSummary() {
+    const files = fileRoutes();
+    let n = 0, bytes = 0, updates = 0;
+    for (const r of files) {
+      const have = await storedMeta(r.rid);
+      if (!have) continue;
+      n++;
+      bytes += have.bytes || 0;
+      if (S.metaBy[r.rid] && S.metaBy[r.rid].built !== have.built) updates++;
+    }
+    let text = `Saved on this phone: ${n} of ${files.length} route maps${n ? ` (${mb(bytes)})` : ""}.`;
+    if (updates) text += ` ${updates} newer map${updates > 1 ? "s" : ""} available: tap ↻ to update.`;
+    try {
+      const est = await navigator.storage?.estimate?.();
+      if (est?.quota) text += ` Free space for this app: ${mb(est.quota - (est.usage || 0))}.`;
+    } catch (e) { /* ignore */ }
+    $("off-status").textContent = text;
+  }
+
+  // ---------- rides ----------
+
+  function pickDefault(rides) {
+    const saved = prefs().ride;
+    if (saved && rides.some((r) => r.id === saved)) return saved;
+    const now = Date.now();
+    const live = rides.find((r) => !r.archived && r.startUtc && Date.parse(r.startUtc) <= now);
+    const next = rides.filter((r) => !r.archived && r.startUtc && Date.parse(r.startUtc) > now).sort((a, b) => a.startUtc.localeCompare(b.startUtc))[0];
+    return (live || next || rides[0])?.id;
+  }
+
+  async function loadRide(id) {
+    prefs({ ride: id });
+    S.ride = await cachedJson(`${S.api}/rides/${id}`);
+    const visible = (S.ride.routes || []).filter((r) => r.visible !== false);
+    const loaded = await Promise.all(visible.map(async (r) => {
+      try { return { meta: r, geo: await cachedJson(`${S.api}/rides/${S.ride.id}/routes/${r.id}?v=${r.version || S.ride.version}`) }; }
+      catch (e) { return null; }
+    }));
+    const ok = loaded.filter(Boolean);
+    const mains = ok.filter((x) => x.meta.role !== "alt");
+    S.routes = [];
+    const labelOf = (meta) => meta.fileName || meta.name || meta.id;
+    // Where the ride starts, as chosen on the admin page (else worked out).
+    const st = S.ride.start && mains.find((x) => x.meta.id === S.ride.start.route);
+    const start = st ? { features: st.geo.features, reverse: !!S.ride.start.reverse } : null;
+    if (mains.length === 1) S.routes.push(Object.assign(chainRoute(mains[0].geo.features, labelOf(mains[0].meta), "main", start), { rid: mains[0].meta.id, label: labelOf(mains[0].meta) }));
+    if (mains.length > 1) S.routes.push(Object.assign(chainRoute(mains.flatMap((x) => x.geo.features), "Whole main route", "main", start), { rid: null, label: "Whole main route" }));
+    if (mains.length > 1) {
+      // Each main route file on its own, in route order (by where it starts along the whole route).
+      const whole = S.routes[0];
+      mains
+        .map((x) => {
+          let part = chainRoute(x.geo.features, labelOf(x.meta), "part");
+          const at = (p) => (p ? snap(whole, p.lon, p.lat)?.m ?? 0 : 0);
+          // Ride it in the same direction as the whole route (climbs stay climbs).
+          if (at(part.pts[0]) > at(part.pts[part.pts.length - 1])) {
+            part = chainRoute(reversed(x.geo.features), part.name, "part");
+          }
+          part.rid = x.meta.id;
+          part.label = labelOf(x.meta);
+          part.startM = at(part.pts[0]);
+          return part;
+        })
+        .sort((a, b) => a.startM - b.startM)
+        .forEach((part) => S.routes.push(part));
+    }
+    ok.filter((x) => x.meta.role === "alt").forEach((x) => S.routes.push(Object.assign(chainRoute(x.geo.features, labelOf(x.meta), "alt"), { rid: x.meta.id, label: labelOf(x.meta) })));
+    S.routes = S.routes.filter((r) => r.lines.length);
+    // Directions the rider chose earlier (⇄) stay the default.
+    const dirs = reversedSet();
+    S.routes = S.routes.map((r) => (dirs[dirKey(r)] ? flipRoute(r) : r));
+    if (ok.length < visible.length) toast("Some routes aren't stored on this phone yet");
+
+    const sel = prefs()[`sel:${id}`] || {};
+    const savedIdx = S.routes.findIndex((r) => routeKeyOf(r) === sel.route);
+    S.routeIdx = savedIdx >= 0 ? savedIdx : 0;
+    S.a = sel.a ?? null;
+    S.c = sel.c ?? null;
+    S.b = sel.b ?? null;
+    S.me = null;
+    S.byRoute = {};
+    S.view = null;
+    await loadMetas();
+    renderRouteList();
+    await setBasemap();
+    update();
+    S.map.once("idle", fitSelection);
+  }
+
+  // Route list: tap a name to plan on it; tick "Offline" to keep its map on
+  // the phone. Names are the original GPX file names.
+  async function renderRouteList() {
+    const box = $("route-tabs");
+    const rows = [];
+    for (const [i, r] of S.routes.entries()) {
+      const row = document.createElement("div");
+      row.className = `rt ${r.role}${i === S.routeIdx ? " active" : ""}`;
+      const pick = document.createElement("button");
+      pick.type = "button";
+      pick.className = "r-pick";
+      const name = document.createElement("span");
+      name.className = "r-name";
+      name.textContent = r.label || r.name;
+      const sub = document.createElement("span");
+      sub.className = "r-sub";
+      sub.textContent = `${fmtDist(r.totalM)}${r.role === "alt" ? " · alternate" : r.rid ? "" : " · all main files"}${r.flipped ? " · reversed" : ""}`;
+      pick.append(name, sub);
+      pick.addEventListener("click", () => selectRoute(i));
+      row.appendChild(pick);
+      const rev = document.createElement("button");
+      rev.type = "button";
+      rev.className = "r-rev" + (r.flipped ? " on" : "");
+      rev.textContent = "⇄";
+      rev.title = r.flipped ? "Reversed: tap to ride it the original way" : "Ride this route the other way";
+      rev.setAttribute("aria-pressed", String(!!r.flipped));
+      rev.addEventListener("click", () => reverseRoute(i));
+      row.appendChild(rev);
+      if (r.rid) {
+        const meta = S.metaBy[r.rid], have = await storedMeta(r.rid);
+        const label = document.createElement("label");
+        label.className = "r-off";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = !!have;
+        cb.setAttribute("aria-label", `Keep ${r.label} offline`);
+        const status = document.createElement("span");
+        status.className = "r-status";
+        status.textContent = have ? `✓ ${mb(have.bytes)}` : meta ? mb(meta.bytes) : navigator.onLine ? "not built" : "";
+        cb.addEventListener("change", () => { cb.disabled = true; setOffline(r, cb.checked, row); });
+        label.append(cb, status);
+        row.appendChild(label);
+        if (have && meta && meta.built !== have.built && navigator.onLine) {
+          const up = document.createElement("button");
+          up.type = "button";
+          up.className = "r-update";
+          up.title = `Update to the map built ${day(meta.built)}`;
+          up.textContent = "↻";
+          up.addEventListener("click", () => setOffline(r, true, row));
+          row.appendChild(up);
+        }
+      }
+      rows.push(row);
+    }
+    box.replaceChildren(...rows);
+    renderOfflineSummary();
+  }
+
+  // ⇄: ride this route the other way. The selected stretch stays on the same
+  // ground, with A and B swapped (distances now count from the new start).
+  function reverseRoute(i) {
+    const r = S.routes[i];
+    const flip = (m) => (m == null ? null : r.totalM - m);
+    S.routes[i] = flipRoute(r);
+    // A and B swap too, so A is still where you start riding.
+    if (i === S.routeIdx) { [S.a, S.b] = [flip(S.b), flip(S.a)]; S.c = flip(S.c); S.view = S.view ? [r.totalM - S.view[1], r.totalM - S.view[0]] : null; }
+    const saved = S.byRoute?.[i];
+    if (saved) S.byRoute[i] = { a: flip(saved.b), b: flip(saved.a), c: flip(saved.c) };
+    const dirs = { ...reversedSet() };
+    if (S.routes[i].flipped) dirs[dirKey(r)] = true;
+    else delete dirs[dirKey(r)];
+    prefs({ [`dir:${S.ride.id}`]: dirs });
+    renderRouteList();
+    update();
+    toast(`${r.label}: ${S.routes[i].flipped ? "reversed" : "original direction"}`);
+  }
+
+  function selectRoute(i) {
+    if (i === S.routeIdx || !S.routes[i]) return;
+    const r = S.routes[i], old = S.routes[S.routeIdx];
+    // Keep the same stretch by moving A/B to the nearest points on the new
+    // route (dropped if more than 2 km away), unless this route has its own.
+    const move = (m) => {
+      if (m == null) return null;
+      const p = pointAt(old, m);
+      const sn = snap(r, p.lon, p.lat);
+      return sn && sn.d <= 2000 ? sn.m : null;
+    };
+    S.byRoute = S.byRoute || {};
+    S.byRoute[S.routeIdx] = { a: S.a, b: S.b, c: S.c };
+    const back = S.byRoute[i];
+    if (back && (back.a != null || back.b != null)) {
+      S.a = back.a;
+      S.b = back.b;
+      S.c = back.c ?? null;
+    } else {
+      S.a = move(S.a);
+      S.b = move(S.b);
+      S.c = move(S.c);
+      if (S.a == null && S.b != null) [S.a, S.b] = [S.b, null];
+      if (S.a != null && S.b != null && Math.abs(S.a - S.b) < 50) S.b = null;
+    }
+    S.routeIdx = i;
+    S.view = null;
+    renderRouteList();
+    update();
+    // Show the whole chosen route on the (pinned) map; the page stays where it is.
+    fitPoints(S.routes[i].pts, true);
+  }
+
+  async function start() {
+    setNet();
+    window.addEventListener("online", () => { setNet(); if (S.ride) loadRide(S.ride.id); });
+    window.addEventListener("offline", () => { setNet(); if (S.ride) renderRouteList(); });
+    try {
+      // the Worker address from ../settings.js (loaded by index.html)
+      if (window.TRACKER_SETTINGS?.workerUrl) S.api = window.TRACKER_SETTINGS.workerUrl.replace(/\/$/, "");
+    } catch (e) { /* use the fallback */ }
+    initMap();
+    profileGestures();
+    $("btn-a-here").addEventListener("click", () => locate(true));
+    $("btn-locate").addEventListener("click", () => locate(false));
+    $("btn-swap").addEventListener("click", () => { [S.a, S.b] = [S.b, S.a]; update(); });
+    $("btn-clear").addEventListener("click", () => { S.a = S.b = S.c = null; update(); });
+    $("btn-split").addEventListener("click", () => {
+      if (S.c != null) S.c = null;
+      else if (S.a == null || S.b == null) return toast("Set A and B first");
+      else S.c = (S.a + S.b) / 2;
+      update();
+    });
+    $("btn-fit").addEventListener("click", fitSelection);
+    $("btn-whole").addEventListener("click", () => { S.view = null; S.holdMap = Date.now(); drawProfile(); fitPoints(S.routes[S.routeIdx]?.pts || [], true); });
+    document.addEventListener("tracker:units-changed", () => { renderRouteList(); update(); });
+    new ResizeObserver(() => drawProfile()).observe($("profile"));
+
+    try {
+      S.rides = await cachedJson(`${S.api}/rides`);
+    } catch (e) {
+      $("hint").textContent = "No rides stored on this phone yet. Open the planner once with signal.";
+      return;
+    }
+    const sel = $("ride");
+    S.rides.forEach((r) => {
+      const o = document.createElement("option");
+      o.value = r.id;
+      o.textContent = r.name;
+      sel.appendChild(o);
+    });
+    sel.value = pickDefault(S.rides);
+    sel.addEventListener("change", () => loadRide(sel.value).catch((e) => toast(`Couldn't open that ride offline (${e.message})`, 5000)));
+    await loadRide(sel.value).catch((e) => toast(`Couldn't open the ride (${e.message})`, 5000));
+  }
+
+  window.__plan = S; // for debugging
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  start();
+})();

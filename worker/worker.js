@@ -16,6 +16,7 @@
  *
  *   /config                         the public settings above, for the web pages
  *   /mapshare-check                 does Garmin answer for MAPSHARE_ID? (setup page)
+ *   /tiles/<owner>/<repo>/<file>    offline planner map from that GitHub repo's "offline-maps" release
  *
  * Public (GET):
  *   /rides                          ride summaries, newest first
@@ -63,6 +64,7 @@ export default {
     MAPSHARE_ID = String(env.MAPSHARE_ID || "").trim().replace(/^https?:\/\/share\.garmin\.com\//i, "").replace(/\/.*$/, "");
     try {
       if (parts[0] === "admin") return await handleAdmin(request, env, url, parts.slice(1));
+      if (parts[0] === "tiles" && parts.length === 4 && (request.method === "GET" || request.method === "HEAD")) return await offlineMap(request, parts[1], parts[2], parts[3]);
       if (request.method !== "GET") throw httpError(405, "GET only");
       if (parts[0] === "config" && parts.length === 1) return json(publicConfig(env), 200, { "Cache-Control": "no-store" });
       if (parts[0] === "mapshare-check" && parts.length === 1) return json(await mapshareCheck(), 200, { "Cache-Control": "no-store" });
@@ -569,6 +571,36 @@ export function parseGarminKml(kml) {
     out.push({ type: "Feature", properties: props, geometry: { type: "Point", coordinates: [lon, lat] } });
   }
   return out;
+}
+
+// ---------- offline planner maps ----------
+// /tiles/<owner>/<repo>/<rideId>--<routeId>.pmtiles|.json → that file in the
+// "offline-maps" release of github.com/<owner>/<repo> (built there by the
+// Offline map workflow). GitHub doesn't allow the browser to read release
+// files directly, so the Worker passes them through. Only for the site that
+// asks: a browser on <owner>.github.io can't use it for someone else's repo.
+
+async function offlineMap(request, owner, repo, name) {
+  if (!/^[A-Za-z0-9-]{1,39}$/.test(owner) || !/^[A-Za-z0-9._-]{1,100}$/.test(repo)) throw httpError(404, "Not found");
+  if (!/^[a-z0-9-]{1,100}\.(pmtiles|json)$/.test(name)) throw httpError(404, "Not found");
+  const origin = request.headers.get("Origin");
+  if (origin && !new RegExp(`^https://${owner}\\.github\\.io$`, "i").test(origin)) throw httpError(403, "Not for this site");
+  const headers = {};
+  const range = request.headers.get("Range");
+  if (range) headers.Range = range;
+  const base = `https://github.com/${owner}/${repo}/releases/download/offline-maps/`;
+  const upstream = await fetch(base + name + (name.endsWith(".json") ? `?t=${Date.now()}` : ""), { method: request.method, headers, redirect: "follow" });
+  if (upstream.status === 404) throw httpError(404, "No offline map for this route yet");
+  if (!upstream.ok) throw httpError(502, `GitHub returned ${upstream.status}`);
+  const out = new Headers(corsHeaders());
+  ["Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"].forEach((h) => {
+    const v = upstream.headers.get(h);
+    if (v) out.set(h, v);
+  });
+  out.set("Content-Type", name.endsWith(".json") ? "application/json" : "application/octet-stream");
+  out.set("Cache-Control", name.endsWith(".json") ? "no-store" : "public, max-age=3600");
+  out.set("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, ETag, Last-Modified");
+  return new Response(request.method === "HEAD" ? null : upstream.body, { status: upstream.status, headers: out });
 }
 
 // ---------- helpers ----------

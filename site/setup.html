@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Set up your ride tracker</title>
-<link rel="stylesheet" href="css/setup.css?v=202612141120" />
+<link rel="stylesheet" href="css/setup.css?v=202612141151" />
 </head>
 <body>
 <main class="guide">
@@ -13,6 +13,7 @@
     <p>This page walks you through getting your own live ride map running: a map that family and friends can open to see where you are, a private admin page for planning rides, and a photo album. Go through the steps in order. Each one says exactly what to click and what to copy.</p>
     <p><b>Time:</b> about an hour, mostly creating accounts. <b>Cost:</b> free. (If you choose Google Maps in step 3, Google asks for a card.) You can stop at any point and come back: what you type on this page is remembered in this browser.</p>
     <p class="aside">Stuck anywhere? Each step has an <b>Ask an AI</b> button. It copies a short note describing where you are; paste it into Claude or ChatGPT (free versions are fine) with a screenshot of what you see. For the best help, first attach <a href="../AI_HELPER.txt" download>AI_HELPER.txt</a> (background on how this tracker works) at the start of that chat.</p>
+    <p class="aside"><a href="#features">See everything your tracker can do ↓</a></p>
   </header>
 
   <!-- 1 -->
@@ -148,14 +149,74 @@
       <li>Optional: add your planned route files (GPX) so they show on the map. To tidy them first (split, join, reverse, cut out a stretch, add notes, then download for your Garmin), use the <a href="routes.html">Route workshop</a>; once you're signed in on the admin page, it can also send routes straight into a ride.</li>
       <li>Do a short test: turn on tracking for a walk or a drive, and watch your <a id="site-url2" href="#">map</a>. When you turn tracking off, it should say "Done riding for today". Delete the test ride afterwards on the admin page.</li>
       <li>Share your map link with family and friends. The photo album is linked at the top of the map.</li>
+      <li>On your phone, open the <a href="plan/">offline planner</a> and add it to your home screen. Its offline maps are built by GitHub once a day for routes you've added (if your copy's <b>Actions</b> tab asks you to enable workflows, say yes).</li>
     </ol>
     <p class="ok" id="all-done" hidden>🎉 You're all set. Enjoy the ride!</p>
+  </section>
+
+  <!-- features -->
+  <section class="step features" id="features">
+    <h2>Everything in your tracker</h2>
+    <p>Once it's set up, these are yours. Bookmark the ones you'll use.</p>
+
+    <h3><a href="./">Map</a>: the page you share with family and friends</h3>
+    <ul>
+      <li><b>Live position</b>: a bike at your latest update from your Garmin, refreshed on its own, with a countdown to the next update.</li>
+      <li><b>Status at a glance</b>: an outlined badge that says Riding (pulsing green), No update for a while (amber), Done riding for today, Not riding, Starts on a date, or Ride finished. Times show your time where you are and the viewer's own, e.g. "5:54 AM NZDT (Mon 8:54 AM your time)".</li>
+      <li><b>Each day in its own colour</b>, with miles per day. Tap a day to see its GPS dots; tap a dot for time, speed, elevation and any message you sent. Arrow keys step through the dots.</li>
+      <li><b>Camp tents</b> where you turned tracking off for the night, numbered by night.</li>
+      <li><b>Teleport markers</b> where you took a car, bus or train; those miles aren't counted as ridden.</li>
+      <li><b>Elevation profile</b>: what you've ridden, then the route still ahead. Drag or pinch it; it moves with the map.</li>
+      <li><b>Planned route</b> in blue and <b>alternates</b> in brown.</li>
+      <li><b>Photos and videos</b> from your Google Drive folder, placed on the map where and when you took them.</li>
+      <li><b>Weather</b> where you are now: tap the weather badge for wind, rain chance, the next hours and tonight's low.</li>
+      <li><b>mi / km</b> switch (also °F / °C), remembered for each viewer.</li>
+      <li>A <b>MapShare backup link</b>, and a picker for past rides.</li>
+    </ul>
+
+    <h3><a href="album.html">Photo album</a></h3>
+    <ul>
+      <li>Every photo and video of a ride, shown large one at a time (previous / next, or jump to a day), with a map and elevation profile marking where each was taken.</li>
+    </ul>
+
+    <h3><a href="admin.html">Admin page</a> (your password)</h3>
+    <ul>
+      <li><b>Rides</b>: name, start date, GPS interval and photo folder; past rides stay available.</li>
+      <li><b>Routes</b>: add GPX or KML files; mark each main or alternate, show or hide it, find it on a preview map, add elevation if a file has none.</li>
+      <li><b>Ride starts at</b>: for loops, choose the file the ride begins with and which way you ride it.</li>
+      <li><b>Days and recorded tracks</b>: add the GPX your device recorded to fill gaps with your exact path; remove a day (say, a test) and bring it back later.</li>
+      <li><b>Ride status</b>: archive a finished ride so it's kept for good.</li>
+    </ul>
+
+    <h3><a href="routes.html">Route workshop</a>: tidy GPX files</h3>
+    <ul>
+      <li>Load GPX files and see them on the map with an elevation profile and climb per part.</li>
+      <li>Split, cut out or keep a stretch, reverse, join parts, merge two files, rename, and recolour files and parts.</li>
+      <li>Spot where routes overlap.</li>
+      <li>Add notes: water, food, camp, hazards, bypasses. Each belongs to one route and goes into its download as a waypoint your Garmin shows.</li>
+      <li>Download as a <b>Track</b> for your Garmin (split into parts above 10,000 points) or a <b>Route</b> for MapShare (up to 200 points), into a folder you choose.</li>
+      <li>Once you're signed in on the admin page, <b>send routes straight into a ride</b>.</li>
+    </ul>
+
+    <h3><a href="plan/">Offline planner</a>: on your phone, on the road</h3>
+    <ul>
+      <li>Add it to your phone's home screen; it works with no signal.</li>
+      <li>Pick a route, tap two points (or use "A = my location") and read the distance, climb and descent between them; split at a third point to plan a stop.</li>
+      <li>Zoomable elevation profile that moves with the map, and a reverse button for riding a route the other way.</li>
+      <li><b>Offline maps</b> for a corridor around each route, built for you automatically once a day by GitHub (or right away: on GitHub, <b>Actions</b> → <b>Offline map</b> → <b>Run workflow</b>). Tick a route's <b>Offline</b> box while you have signal to keep its map on the phone.</li>
+    </ul>
+
+    <h3>Help</h3>
+    <ul>
+      <li>This <b>setup guide</b>, with <b>Check my setup</b> to test every piece again any time.</li>
+      <li><a href="../AI_HELPER.txt" download>AI_HELPER.txt</a>: attach it at the start of a chat with Claude or ChatGPT so it knows how your tracker works.</li>
+    </ul>
   </section>
 
   <footer class="foot"><p>Nothing typed on this page is sent anywhere except the checks in step 6, which ask your own Worker, Google and Garmin. The admin password is never stored here.</p></footer>
 </main>
 <div id="toast" class="toast" hidden></div>
 <script src="settings.js"></script>
-<script src="js/setup.js?v=202612141120"></script>
+<script src="js/setup.js?v=202612141151"></script>
 </body>
 </html>
