@@ -828,13 +828,13 @@
       const g = f.geometry || {};
       (g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : []).forEach((c) => lines.push({ coords: c, faded: d.route.visible === false }));
     }));
-    const icons = Geo.startFinishIcons(0.85);
+    const icons = Geo.startFinishIcons(1, { bold: true });
     lines.forEach((l) => {
       if (l.coords.length < 2) return;
       const at = (c) => ({ lat: c[1], lng: c[0] });
       preview.arrows.push(
-        new google.maps.Marker({ map: preview.map, position: at(l.coords[0]), clickable: false, zIndex: 5, opacity: l.faded ? 0.5 : 1, title: "Start", icon: icons.start }),
-        new google.maps.Marker({ map: preview.map, position: at(l.coords[l.coords.length - 1]), clickable: false, zIndex: 6, opacity: l.faded ? 0.5 : 1, title: "Finish", icon: icons.finish }),
+        new google.maps.Marker({ map: preview.map, position: at(l.coords[0]), clickable: false, zIndex: 1000, opacity: l.faded ? 0.5 : 1, title: "Start", icon: icons.start }),
+        new google.maps.Marker({ map: preview.map, position: at(l.coords[l.coords.length - 1]), clickable: false, zIndex: 1001, opacity: l.faded ? 0.5 : 1, title: "Finish", icon: icons.finish }),
       );
     });
   }

@@ -10,7 +10,7 @@
  *   Geo.clock(utcMs, tz)            "6:42 PM" in that timezone
  *   Geo.tzLabel(utcMs, tz)          "MDT", "PDT", "NZDT", "KST", … (else "GMT+9")
  *   Geo.clockBoth(utcMs, tz)        "5:54 AM NZDT (12:45 PM your time)"
- *   Geo.startFinishIcons(scale)     marker icons: green start dot, checkered finish flag
+ *   Geo.startFinishIcons(scale, {bold}) marker icons: green start dot, checkered finish flag
  *   Geo.zonedToUtc(fields, tz)      wall-clock time in tz → UTC ms
  *
  * Timezones come from position, so day grouping and photo times follow the
@@ -313,7 +313,22 @@
   // a checkered flag where it ends (Google Maps marker options).
   const FLAG_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="26" viewBox="0 0 22 26"><rect x="2" y="2" width="2.2" height="22" rx="1" fill="#1c1c1c" stroke="#fff" stroke-width="0.8"/><rect x="4.2" y="2.5" width="15" height="10" fill="#fff" stroke="#1c1c1c" stroke-width="1"/><rect x="4.20" y="2.500" width="3.75" height="3.333" fill="#1c1c1c"/><rect x="11.70" y="2.500" width="3.75" height="3.333" fill="#1c1c1c"/><rect x="7.95" y="5.833" width="3.75" height="3.333" fill="#1c1c1c"/><rect x="15.45" y="5.833" width="3.75" height="3.333" fill="#1c1c1c"/><rect x="4.20" y="9.166" width="3.75" height="3.333" fill="#1c1c1c"/><rect x="11.70" y="9.166" width="3.75" height="3.333" fill="#1c1c1c"/></svg>';
   const FLAG_URL = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(FLAG_SVG)}`;
-  function startFinishIcons(scale = 1) {
+  // Bold versions for small maps (admin preview): a bigger green dot with a
+  // thick white ring and dark rim, and a bigger flag on a white backing.
+  const START_BOLD_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="15" r="12" fill="#000" opacity=".3"/><circle cx="14" cy="14" r="12.5" fill="#1c1c1c"/><circle cx="14" cy="14" r="11" fill="#fff"/><circle cx="14" cy="14" r="7.5" fill="#16a843"/></svg>';
+  const FLAG_BOLD_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="34" height="40" viewBox="0 0 34 40"><path d="M3 2.5h27v18H7v17.5H3z" fill="#fff" stroke="#1c1c1c" stroke-width="1.6" stroke-linejoin="round"/><rect x="4.4" y="3.5" width="2.2" height="33.5" fill="#1c1c1c"/>'
+    + [0, 1, 2, 3].map((r) => [0, 1, 2, 3, 4].map((c) => ((r + c) % 2 ? "" : `<rect x="${(7.6 + c * 4.3).toFixed(1)}" y="${(3.9 + r * 4.05).toFixed(2)}" width="4.3" height="4.05" fill="#1c1c1c"/>`)).join("")).join("")
+    + "</svg>";
+  const svgUrl = (svg) => `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+  const START_BOLD_URL = svgUrl(START_BOLD_SVG), FLAG_BOLD_URL = svgUrl(FLAG_BOLD_SVG);
+  function startFinishIcons(scale = 1, opts = {}) {
+    if (opts.bold) {
+      const d = 28 * scale;
+      return {
+        start: { url: START_BOLD_URL, scaledSize: new google.maps.Size(d, d), anchor: new google.maps.Point(d / 2, d / 2) },
+        finish: { url: FLAG_BOLD_URL, scaledSize: new google.maps.Size(34 * scale, 40 * scale), anchor: new google.maps.Point(5.5 * scale, 38 * scale) },
+      };
+    }
     return {
       start: { path: google.maps.SymbolPath.CIRCLE, scale: 7 * scale, fillColor: "#22b24c", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2 },
       finish: { url: FLAG_URL, scaledSize: new google.maps.Size(22 * scale, 26 * scale), anchor: new google.maps.Point(3 * scale, 24 * scale) },
