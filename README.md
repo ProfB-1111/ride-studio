@@ -16,7 +16,7 @@ Pages you get:
 3. Wait about a minute, then open the setup guide in your browser:
    `https://YOUR-GITHUB-NAME.github.io/YOUR-REPOSITORY-NAME/site/setup.html`
 
-The setup guide takes it from there.
+The setup guide takes it from there. If you use an AI helper (Claude, ChatGPT), attach `AI_HELPER.txt` from this repository at the start of the chat so it knows how the tracker works.
 
 ## Cost
 

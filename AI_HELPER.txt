@@ -1,0 +1,61 @@
+# Ride tracker: background for my AI helper
+
+Paste or attach this at the start of a chat with Claude, ChatGPT or another AI. It explains my setup so you can help me without guessing.
+
+## What I'm doing
+
+I'm setting up a personal live map for a long bike ride, from a template a friend made (the "ride tracker kit"). Family and friends will open my map to see my Garmin inReach position, my planned route, miles per day and my photos.&#32;
+
+I'm following a setup page on my own site (`setup.html`) with numbered steps 1 to 7. Each step has an **Ask an AI** button that copies a short note about where I am; I'll paste that note and a screenshot.
+
+## How to help me
+
+- Give me one click at a time, using the exact button and menu names you see in my screenshot.
+- Websites change their layouts. If my screen doesn't match what you expect, go by my screenshot and help me find the nearest match.
+- Never ask me to paste a password, an API key or a recovery code into this chat. I'll type those into the right place myself.
+- Don't suggest changing the code. The template works as is; problems are almost always a setting, a name typed slightly wrong, or a step skipped.
+- When a step is done, tell me to go back to the setup page and press **Check my setup** (step 6). It tests every piece and names what's wrong.
+
+## How the pieces fit together
+
+1. **Garmin MapShare.** My inReach sends my position to Garmin. MapShare (turned on at explore.garmin.com) publishes it at `share.garmin.com/<my MapShare name>`. It must be public, with no password.
+2. **Cloudflare Worker.** A small program on Cloudflare's free plan. It reads my MapShare feed, stores my rides and routes in Workers KV storage, and answers the web pages. I paste its code in once from the setup page; I don't edit it. Its settings live in Cloudflare, not in the code.
+3. **GitHub Pages website.** My copy of the template is a public GitHub repository with Pages turned on (branch `main`, folder `/ (root)`). The pages are under `/site/`:
+   - map: `https://<username>.github.io/<repo>/site/`
+   - admin (password protected): `.../site/admin.html`
+   - photo album: `.../site/album.html`
+   - setup guide: `.../site/setup.html`
+4. **The one website setting.** The file `site/settings.js` in my repository holds only the Worker's address. The setup page writes the text for me; I paste it into GitHub's editor and commit.
+5. **Google (for photos, and optionally the map).** Photos come from a Google Drive folder shared as "Anyone with the link". Reading it needs a Google Cloud API key with the Google Drive API enabled, restricted to my website (`https://<username>.github.io/*`). No card is needed for this.
+6. **The map.** I choose one:
+   - **Free map** (default): OpenStreetMap / OpenTopoMap. No key, no card.
+   - **Google Maps:** the same Google Cloud key with the Maps JavaScript API also enabled, and a billing account (card) linked. A personal tracker normally stays inside Google's free monthly allowance.
+
+## Exact names that must match
+
+These are typed exactly as shown, capitals and underscores included.
+
+| Where | Name | Type | Value |
+| --- | --- | --- | --- |
+| Cloudflare Worker → Bindings | `RIDES` | KV namespace | my KV namespace (named `rides`) |
+| Worker → Settings → Variables and Secrets | `MAPSHARE_ID` | Text | my MapShare name (the part after `share.garmin.com/`) |
+| same | `ADMIN_PASSWORD` | Secret | a password I make up for my admin page |
+| same | `GOOGLE_DRIVE_KEY` | Text | my Google key (free map; photos only) |
+| same | `GOOGLE_MAPS_KEY` | Text | my Google key (only if I chose Google Maps; then `GOOGLE_DRIVE_KEY` isn't needed) |
+| GitHub repository | `site/settings.js` | file | `workerUrl: "https://<worker name>.<account>.workers.dev"` |
+
+After changing anything in Cloudflare, the Worker must be **deployed** again for it to take effect. After committing `settings.js`, GitHub Pages takes about a minute to update.
+
+## Common problems and fixes
+
+| What I see | Usual cause and fix |
+| --- | --- |
+| GitHub says "404 There isn't a GitHub Pages site here" | Pages not on yet, or just turned on. Settings → Pages → Deploy from a branch → `main` → `/ (root)` → Save, then wait 1–2 minutes. The repository must be Public. |
+| Map page says "This tracker isn't connected yet" | `site/settings.js` still has an empty `workerUrl`. Redo setup step 5 and commit. |
+| Map page says it "can't reach this tracker's Worker" | Wrong Worker address in `settings.js`, or the Worker code wasn't pasted and deployed (it still runs the "Hello World" code). |
+| Check says storage isn't connected | The KV binding is missing or not named exactly `RIDES`. Add it under the Worker's Bindings, then deploy. |
+| Check says Garmin doesn't know my MapShare name | `MAPSHARE_ID` is wrong, or MapShare is off. Use only the name after `share.garmin.com/`. |
+| Check says my MapShare has a password | Turn the MapShare password off at explore.garmin.com. |
+| Photos don't show, or Google "refused the key" | In Google Cloud → Credentials → my key: Websites must include `https://<username>.github.io/*`; API restrictions must include Google Drive API (and Maps JavaScript API for Google Maps); the API must be enabled. Changes can take 5 minutes. The Drive folder must be shared as "Anyone with the link". |
+| Google Maps shows "This page can't load Google Maps correctly" | Billing isn't linked, the Maps JavaScript API isn't enabled, or the website restriction doesn't match my address. |
+| Admin page says wrong password | It must match `ADMIN_PASSWORD` in Cloudflare exactly. To reset it, set the secret again in Cloudflare and deploy. |
