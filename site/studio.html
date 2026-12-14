@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex" />
+<title>Ride Studio</title>
+<style>
+  :root { --bg: #14181a; --panel: #1d2326; --line: #2f383c; --text: #e7e9e5; --muted: #9aa4a8; --blue: #1e4fb4; --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: dark; }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); }
+  main { max-width: 760px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  h1 { font-size: 1.5rem; margin: 4px 0 2px; }
+  .sub { color: var(--muted); margin: 0 0 18px; font-size: 0.9rem; }
+  h2 { font-size: 0.95rem; color: var(--muted); font-weight: 600; margin: 22px 0 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 8px; }
+  a.card { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); text-decoration: none; min-height: 64px; }
+  a.card:hover, a.card:focus-visible { border-color: #4f6f9f; outline: none; }
+  .ic { width: 40px; height: 40px; border-radius: 9px; display: grid; place-items: center; font-size: 20px; background: #263035; }
+  .nm { font-weight: 650; }
+  .ds { color: var(--muted); font-size: 0.84rem; }
+  .tag { font-size: 0.72rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+  .tag.off { color: #9fe0ae; border-color: #2f7d3b; }
+  .ext::after { content: " ↗"; color: var(--muted); }
+  .note { color: var(--muted); font-size: 0.8rem; margin-top: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ride Studio</h1>
+  <p class="sub">Every page and service for your tracker in one place. Bookmark this page.</p>
+
+  <h2>Follow the ride (what family and friends see)</h2>
+  <div class="grid">
+    <a class="card" href="./"><span class="ic">🗺️</span><span><span class="nm">Live map</span><br><span class="ds">Where you are, day by day, weather, photos</span></span><span class="tag">share this</span></a>
+    <a class="card" href="album.html"><span class="ic">🖼️</span><span><span class="nm">Photo album</span><br><span class="ds">Photos and videos by day</span></span></a>
+    <a class="card" id="mapshare" href="#" target="_blank" rel="noopener" hidden><span class="ic">🛰️</span><span><span class="nm ext">Garmin MapShare</span><br><span class="ds">Garmin's own page, the backup</span></span></a>
+  </div>
+
+  <h2>Plan and manage</h2>
+  <div class="grid">
+    <a class="card" href="admin.html"><span class="ic">⚙️</span><span><span class="nm">Admin</span><br><span class="ds">Rides, routes, start, photo folder, privacy</span></span><span class="tag">password</span></a>
+    <a class="card" href="routes.html"><span class="ic">✂️</span><span><span class="nm">Route workshop</span><br><span class="ds">Edit, split, join, notes, GPX downloads, send to tracker</span></span></a>
+    <a class="card" href="plan/"><span class="ic">⛺</span><span><span class="nm">Offline planner</span><br><span class="ds">Plan the next day at camp, no signal needed</span></span><span class="tag off">offline</span></a>
+  </div>
+
+  <h2>Behind the scenes</h2>
+  <div class="grid">
+    <a class="card" href="setup.html"><span class="ic">📘</span><span><span class="nm">Setup guide</span><br><span class="ds">Step-by-step setup, and everything your tracker can do</span></span></a>
+    <a class="card" href="https://dash.cloudflare.com/" target="_blank" rel="noopener"><span class="ic">☁️</span><span><span class="nm ext">Cloudflare</span><br><span class="ds">Your Worker: settings, passwords, storage</span></span></a>
+    <a class="card" id="github" href="https://github.com/" target="_blank" rel="noopener"><span class="ic">📦</span><span><span class="nm ext">Your GitHub copy</span><br><span class="ds">Your tracker's files, settings.js and updates</span></span></a>
+    <a class="card" href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener"><span class="ic">🔑</span><span><span class="nm ext">Google keys</span><br><span class="ds">Only if you added Google maps or photos</span></span><span class="tag">optional</span></a>
+  </div>
+
+  <p class="note">↗ opens in a new tab. The offline planner keeps working without signal once opened; the other pages need a connection.</p>
+</main>
+<script src="settings.js"></script>
+<script>
+  {
+    const S = window.TRACKER_SETTINGS || {};
+    const ms = String(S.mapshareId || "").trim();
+    if (ms) { const a = document.getElementById("mapshare"); a.href = "https://share.garmin.com/" + encodeURIComponent(ms); a.hidden = false; }
+    // owner.github.io/repo/… → github.com/owner/repo
+    const m = location.hostname.match(/^([^.]+)\.github\.io$/);
+    const repo = location.pathname.split("/").filter(Boolean)[0];
+    if (m && repo) document.getElementById("github").href = `https://github.com/${m[1]}/${repo}`;
+  }
+</script>
+</body>
+</html>

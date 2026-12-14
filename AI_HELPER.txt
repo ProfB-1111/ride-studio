@@ -64,6 +64,10 @@ After changing anything in Cloudflare, the Worker must be **deployed** again for
 
 A page for editing GPX files in the browser: load files, select one to edit, tap its line to set points A and B, then split, delete or keep a stretch, reverse, merge files, recolour parts, add notes (waypoints), and download as a Track (for a Garmin device; split into parts over 10,000 points) or a Route (for Garmin MapShare; up to 200 points). Files are kept in that browser only. "Send to the tracker" appears once I'm signed in on my admin page on the same device; it sends the checked files to a ride as main or alternate routes.
 
+## Ride Studio (site/studio.html)
+
+One page with links to every page (map, album, admin, workshop, planner, setup guide) plus MapShare, Cloudflare, my GitHub copy and Google keys. The admin page, workshop and planner link to it at the bottom.
+
 ## The offline planner (site/plan/)
 
 A phone app (added to the home screen) that works without signal: pick a ride's route, set points A and B (tap, drag, or "A = my location") to see distance, climb and descent, with an elevation profile. Offline maps are built by a GitHub Actions workflow in my repository called "Offline map" (daily, or on demand: Actions → Offline map → Run workflow) and stored in a release named "offline-maps"; my Worker passes them to the planner. Ticking a route's "Offline" box saves its map on the phone.
