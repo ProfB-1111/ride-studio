@@ -54,22 +54,43 @@ html, body {
   color: var(--muted);
 }
 
+/* Live states sit in a pill outlined in the dot's colour (--c). */
+.status-line[data-state] {
+  --c: var(--track-green);
+  display: inline-flex;
+  align-items: center;
+  color: var(--text);
+  border: 1.5px solid var(--c);
+  border-radius: 999px;
+  padding: 4px 12px;
+  background: color-mix(in srgb, var(--c) 10%, transparent);
+}
+.status-line[data-state=""] { --c: var(--panel-border); color: var(--muted); }
+.status-line[data-state="stopped"] { --c: #9aa4a8; }
+.status-line[data-state="quiet"],
+.status-line[data-state="waiting"] { --c: #e0a43a; }
+
 .status-line[data-state]::before {
   content: "";
   display: inline-block;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--track-green);
-  margin-right: 6px;
-  vertical-align: 1px;
+  background: var(--c);
+  margin-right: 7px;
+  flex: 0 0 auto;
 }
-
 .status-line[data-state=""]::before { display: none; }
-.status-line[data-state="stopped"] { color: var(--text); }
-.status-line[data-state="stopped"]::before { background: var(--muted); }
-.status-line[data-state="quiet"]::before,
-.status-line[data-state="waiting"]::before { background: #e0a43a; }
+
+/* Riding: the pill breathes slowly. */
+.status-line[data-state="riding"] { animation: riding-pulse 2.8s ease-in-out infinite; }
+@keyframes riding-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 55%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-line[data-state="riding"] { animation: none; }
+}
 
 .next-update {
   font: 0.78rem var(--font-mono);
