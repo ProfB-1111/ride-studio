@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Route workshop · Ride Tracker</title>
+<link rel="stylesheet" href="css/routes.css?v=202612141008" />
+</head>
+<body>
+  <header class="wbar">
+    <strong>Route workshop</strong>
+    <a class="wlink" href="./">Map</a>
+    <a class="wlink" href="admin.html">Admin</a>
+    <button id="btn-add-poi" type="button" class="poi-add">+ Note on map</button>
+    <label class="add btn">Add GPX / KML files<input id="file-in" type="file" multiple accept=".gpx,.kml,.geojson,.json" /></label>
+    <div class="units" role="group" aria-label="Units">
+      <button type="button" data-units="imperial">mi</button>
+      <button type="button" data-units="metric">km</button>
+    </div>
+  </header>
+
+  <main class="wlayout">
+    <div class="mapcol">
+      <div class="map-wrap"><div id="map"></div></div>
+      <section id="wprof" class="wprof" hidden>
+        <div class="wprof-head">
+          <span id="wprof-title" class="wprof-title"></span>
+          <span id="wprof-stats" class="wprof-stats"></span>
+        </div>
+        <div id="wprof-box" class="wprof-box"></div>
+        <div id="wprof-none" class="wprof-none" hidden>
+          <span id="wprof-none-text">No elevation in this file.</span>
+          <button id="btn-ele" type="button">Look up elevation</button>
+        </div>
+      </section>
+    </div>
+
+    <aside class="panel">
+      <p class="hint" id="intro">Add route or track files (yours or someone else's). They stay on this device only. Ends that nearly meet are joined with a dashed line and the gap; stretches where two files run over the same ground are shaded red.</p>
+
+      <h2>Files</h2>
+      <div id="files" class="files"></div>
+
+      <section id="edit" class="edit" hidden>
+        <h2 class="edit-head"><span>Edit <span id="edit-name"></span></span><button id="btn-done" type="button" class="x" title="Stop editing (Esc)" aria-label="Stop editing">✕</button></h2>
+        <label class="rename">Name <input id="edit-rename" type="text" autocomplete="off" spellcheck="false" /><span class="hint">.gpx</span></label>
+        <p class="hint" id="edit-hint">Tap the selected file's line to set point A; tap again for B.</p>
+        <div class="row" id="edit-actions"></div>
+        <div class="row">
+          <button id="btn-reverse" type="button">Reverse direction</button>
+          <button id="btn-undo" type="button" disabled>Undo</button>
+          <button id="btn-clear-ab" type="button">Clear A/B</button>
+        </div>
+        <div id="parts" class="parts" hidden>
+          <h3>Parts <span class="hint">(separate lines inside this file, numbered on the map; tap a number to change its colour)</span></h3>
+          <div id="part-list"></div>
+          <div class="row">
+            <button id="btn-split-all" type="button">Make each part its own file</button>
+            <button id="btn-join-parts" type="button">Join parts into one line</button>
+          </div>
+        </div>
+        <div id="merge" class="merge">
+          <h3>Merge another file into this one</h3>
+          <label class="rename">File <select id="merge-file"></select></label>
+          <label class="check"><input id="merge-join" type="checkbox" checked /> Join into one continuous line</label>
+          <div class="row">
+            <button id="btn-merge-after" type="button">Add after the end</button>
+            <button id="btn-merge-before" type="button">Add before the start</button>
+          </div>
+          <p class="hint small">The other file is hidden afterwards, not deleted. Undo takes the merge back out of this file.</p>
+        </div>
+      </section>
+
+      <h2>Notes and points of interest</h2>
+      <p class="hint small" id="poi-hint">Tap <b>+ Note on map</b>, then tap the map where it goes. Each note belongs to one route: the one you're editing, or else the nearest. It goes into that route's GPX download as a waypoint, and nowhere else.</p>
+      <div id="poi-list" class="pois"></div>
+
+      <h2>Overlaps</h2>
+      <div id="overlaps" class="overlaps"><p class="hint">None found.</p></div>
+
+      <h2>Download</h2>
+      <div class="fmt" role="radiogroup" aria-label="Download as">
+        <label><input type="radio" name="fmt" value="track" checked /><span><b>Track</b> for your Garmin: full detail, split into parts over 10,000 points</span></label>
+        <label><input type="radio" name="fmt" value="route" /><span><b>Route</b> for MapShare: up to 200 points per route, keeping the shape</span></label>
+      </div>
+      <div class="row">
+        <button id="btn-export-sel" type="button" disabled>Each checked file (.gpx)</button>
+        <button id="btn-export-all" type="button" disabled>Checked files in one .gpx</button>
+      </div>
+      <p class="hint small">Downloads and sending use the files with their box checked in the Files list. Each file's notes go with it as waypoints.</p>
+      <p class="hint small" id="fmt-info"></p>
+      <p class="hint small" id="folder-info"></p>
+
+      <h2>Send to the tracker</h2>
+      <p class="hint" id="send-signin" hidden>To send routes straight into a ride on your tracker, sign in on the <a href="admin.html">admin page</a> on this device, then come back here. (Not set up a tracker? Just download your files.)</p>
+      <div id="send-form" class="send" hidden>
+        <label>To ride <select id="send-ride"></select></label>
+        <label>Send as <select id="send-target"></select></label>
+        <div class="row">
+          <button id="btn-send" type="button" class="primary" disabled>Send</button>
+        </div>
+        <p class="hint" id="send-msg"></p>
+      </div>
+    </aside>
+  </main>
+
+  <dialog id="parts-dlg" class="dlg">
+    <form method="dialog">
+      <h3 id="parts-title">Split into parts</h3>
+      <p id="parts-text"></p>
+      <label class="rename">Parts <input id="parts-n" type="number" min="1" step="1" inputmode="numeric" /></label>
+      <p class="hint" id="parts-effect"></p>
+      <div class="row">
+        <button value="ok" class="primary" id="parts-ok">Download</button>
+        <button value="cancel" type="submit">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="settings.js?v=202612141008"></script>
+  <script src="js/boot.js?v=202612141008"></script>
+  <script src="js/units.js?v=202612141008"></script>
+  <script src="js/geo.js?v=202612141008"></script>
+  <script src="js/routes-page.js?v=202612141008"></script>
+  <!-- Google Maps if this tracker has a Google Maps key, else the free map.
+       Works on its own too, before the tracker is set up. -->
+  <script>window.trackerLoadMaps("initWorkshopMap").catch(() => { document.getElementById("map").textContent = "The map couldn't load. Check your internet connection and reload."; });</script>
+</body>
+</html>

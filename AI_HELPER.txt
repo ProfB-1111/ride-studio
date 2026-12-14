@@ -59,3 +59,8 @@ After changing anything in Cloudflare, the Worker must be **deployed** again for
 | Photos don't show, or Google "refused the key" | In Google Cloud → Credentials → my key: Websites must include `https://<username>.github.io/*`; API restrictions must include Google Drive API (and Maps JavaScript API for Google Maps); the API must be enabled. Changes can take 5 minutes. The Drive folder must be shared as "Anyone with the link". |
 | Google Maps shows "This page can't load Google Maps correctly" | Billing isn't linked, the Maps JavaScript API isn't enabled, or the website restriction doesn't match my address. |
 | Admin page says wrong password | It must match `ADMIN_PASSWORD` in Cloudflare exactly. To reset it, set the secret again in Cloudflare and deploy. |
+
+## The Route workshop (site/routes.html)
+
+A page for editing GPX files in the browser: load files, select one to edit, tap its line to set points A and B, then split, delete or keep a stretch, reverse, merge files, recolour parts, add notes (waypoints), and download as a Track (for a Garmin device; split into parts over 10,000 points) or a Route (for Garmin MapShare; up to 200 points). Files are kept in that browser only. "Send to the tracker" appears once I'm signed in on my admin page on the same device; it sends the checked files to a ride as main or alternate routes.
+

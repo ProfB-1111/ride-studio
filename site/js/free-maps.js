@@ -83,6 +83,16 @@
     setCenter(c) { this.l.setView(ll(c), this.l.getZoom(), { animate: false }); }
     panTo(c) { this.l.panTo(ll(c)); }
     setOptions() {}
+    // World coordinates at zoom 0 (256 px), as Google's projection gives them.
+    getProjection() {
+      return {
+        fromLatLngToPoint(p) {
+          const lat = typeof p.lat === "function" ? p.lat() : p.lat, lng = typeof p.lng === "function" ? p.lng() : p.lng;
+          const s = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
+          return { x: ((lng + 180) / 360) * 256, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 };
+        },
+      };
+    }
   }
 
   // Google line style → Leaflet: solid, dashed (dash icons) or dotted (circle icons).
@@ -111,7 +121,7 @@
     _build() {
       const lmap = this.map.l;
       const { pane, renderer } = paneFor(lmap, this.o.zIndex);
-      this.layer = L.polyline((this.o.path || []).map(ll), { ...lineStyle(this.o), pane, renderer, interactive: this.o.clickable !== false });
+      this.layer = L.polyline((this.o.path || []).map(ll), { ...lineStyle(this.o), pane, renderer, interactive: this.o.clickable !== false, bubblingMouseEvents: false });
       this.ls.forEach(([ev, fn]) => listen(this.layer, ev, fn));
       this.layer.addTo(lmap);
     }
@@ -162,8 +172,8 @@
     _build() {
       const { icon, h } = iconFor(this.o);
       this._h = h;
-      this.layer = L.marker(ll(this.o.position), { icon, title: this.o.title || "", interactive: this.o.clickable !== false, zIndexOffset: (this.o.zIndex || 0) * 100, keyboard: false, opacity: this.o.opacity ?? 1 });
-      this.ls.forEach(([ev, fn]) => listen(this.layer, ev, fn));
+      this.layer = L.marker(ll(this.o.position), { icon, title: this.o.title || "", interactive: this.o.clickable !== false || !!this.o.draggable, draggable: !!this.o.draggable, zIndexOffset: (this.o.zIndex || 0) * 100, keyboard: false, opacity: this.o.opacity ?? 1 });
+      this.ls.forEach(([ev, fn]) => this._on(ev, fn));
       this.layer.addTo(this.map.l);
     }
     setMap(m) {
@@ -181,9 +191,16 @@
     setIcon(icon) { this.o.icon = icon; if (this.layer) this.layer.setIcon(iconFor(this.o).icon); }
     setZIndex(z) { this.o.zIndex = z; if (this.layer) this.layer.setZIndexOffset(z * 100); }
     setOptions(o) { Object.assign(this.o, o); if (this.map) { const m = this.map; this.setMap(null); this.setMap(m); } }
+    _on(ev, fn) {
+      if (ev !== "dragend") return listen(this.layer, ev, fn);
+      const layer = this.layer;
+      const h = () => { const p = layer.getLatLng(); this.o.position = { lat: p.lat, lng: p.lng }; fn({ latLng: wrapLL(p) }); };
+      layer.on("dragend", h);
+      return { remove: () => layer.off("dragend", h) };
+    }
     addListener(ev, fn) {
       this.ls.push([ev, fn]);
-      if (this.layer) return listen(this.layer, ev, fn);
+      if (this.layer) return this._on(ev, fn);
       return { remove() {} };
     }
   }

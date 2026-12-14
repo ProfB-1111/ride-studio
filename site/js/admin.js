@@ -250,6 +250,7 @@
     }
     // Keep the start time in step with the start route's time zone.
     try { await resyncStart(); } catch (e) { /* not critical */ }
+    $("workshop-link").href = `routes.html?ride=${encodeURIComponent(id)}`;
     fillForm();
     if (!$("preview-wrap").hidden) closePreview();
     renderRide();
