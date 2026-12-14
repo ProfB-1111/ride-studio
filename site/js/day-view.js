@@ -118,7 +118,7 @@ function campContent(c) {
   h.textContent = `Camp · night ${c.night}`;
   const ms = Date.parse(c.ping.properties.timestamp), tz = c.ping.properties.tz;
   const p1 = document.createElement("div");
-  p1.textContent = `${dayLabel(c.day.key)} · tracking off at ${Geo.clock(ms, tz)} ${Geo.tzLabel(ms, tz)}`;
+  p1.textContent = `${dayLabel(c.day.key)} · tracking off at ${Geo.clockBoth(ms, tz)}`;
   wrap.append(h, p1);
   if (Number.isFinite(c.ping.properties.elevation)) {
     const p2 = document.createElement("div");
@@ -168,7 +168,7 @@ function teleportContent(t) {
   const h = document.createElement("div");
   h.className = "teleport-title";
   h.textContent = `✨ Teleported ≈ ${Units.fmtDist(t.meters)}`;
-  const when = (ms, tz) => `${dayLabel(Geo.dateKey(ms, tz)).replace(/^\w+, /, "")} ${Geo.clock(ms, tz)} ${Geo.tzLabel(ms, tz)}`;
+  const when = (ms, tz) => `${dayLabel(Geo.dateKey(ms, tz)).replace(/^\w+, /, "")} ${Geo.clockBoth(ms, tz)}`;
   const p1 = document.createElement("div");
   p1.textContent = `${when(t.fromT, t.fromTz)} → ${when(t.toT, t.toTz)}`;
   const p2 = document.createElement("div");

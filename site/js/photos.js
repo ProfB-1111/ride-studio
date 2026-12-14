@@ -188,7 +188,7 @@ function cameraIconDataUrl(ring, approximate, video) {
 }
 
 function photoTimeLabel(photo) {
-  return `${Geo.clock(photo.utcMs, photo.tz)} ${Geo.tzLabel(photo.utcMs, photo.tz)}`;
+  return Geo.clockBoth(photo.utcMs, photo.tz);
 }
 
 function dayColor(key) {

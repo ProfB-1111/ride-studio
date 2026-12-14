@@ -339,13 +339,13 @@ function liveState(ride, trackData) {
   const tz = last.properties.tz;
   const minutes = Math.round((Date.now() - t) / 60000);
   const age = minutes < 60 ? `${minutes} min` : minutes < 2880 ? `${Math.round(minutes / 60)} h` : `${Math.round(minutes / 1440)} days`;
-  const when = `${Geo.clock(t, tz)} ${Geo.tzLabel(t, tz)}`;
+  const when = Geo.clockBoth(t, tz);
 
   if (isTrackingOffEvent(last)) {
     const today = Geo.dateKey(Date.now(), tz) === Geo.dateKey(t, tz);
     return {
       state: "stopped",
-      text: today ? `Done riding for today · stopped ${when}` : `Not riding · tracking off since ${localDateKey(t, tz).slice(5)} ${when}`,
+      text: today ? `Done riding for today · stopped ${when}` : `Not riding · tracking off since ${new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric" }).format(t)}, ${when}`,
     };
   }
   const iv = ride.intervalMin || DEFAULT_INTERVAL_MIN;

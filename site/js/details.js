@@ -34,7 +34,7 @@
     const head = document.createElement("div");
     head.className = "ping-head";
     head.style.setProperty("--day", day.color);
-    head.textContent = `${Geo.clock(t, p.tz)} ${Geo.tzLabel(t, p.tz)} · ${dayLabel(day.key)}`;
+    head.textContent = `${Geo.clockBoth(t, p.tz)} · ${dayLabel(day.key)}`;
     wrap.appendChild(head);
 
     const u = Units.distUnit();

@@ -8,7 +8,8 @@
  *   Geo.tzAt(lon, lat)              IANA timezone at a position (needs tz-lookup)
  *   Geo.dateKey(utcMs, tz)          "YYYY-MM-DD" in that timezone
  *   Geo.clock(utcMs, tz)            "6:42 PM" in that timezone
- *   Geo.tzLabel(utcMs, tz)          "MDT", "PDT", …
+ *   Geo.tzLabel(utcMs, tz)          "MDT", "PDT", "NZDT", "KST", … (else "GMT+9")
+ *   Geo.clockBoth(utcMs, tz)        "5:54 AM NZDT (12:45 PM your time)"
  *   Geo.zonedToUtc(fields, tz)      wall-clock time in tz → UTC ms
  *
  * Timezones come from position, so day grouping and photo times follow the
@@ -230,12 +231,54 @@
       .format(utcMs)
       .replace(/\u202f/g, " ");
   }
+  // Short zone name where the rider is: "PDT", "NZDT", "AEST", "KST"…
+  // Browsers only give letters for a zone in a locale that uses it, so try
+  // a few English locales, then a short list, then "GMT+9".
+  const TZ_LOCALES = ["en-US", "en-NZ", "en-AU", "en-GB", "en-IE", "en-CA", "en-IN", "en-ZA", "en-SG"];
+  const TZ_NAMES = {
+    "Asia/Seoul": "KST", "Asia/Tokyo": "JST", "Asia/Shanghai": "CST", "Asia/Hong_Kong": "HKT", "Asia/Taipei": "CST",
+    "Asia/Manila": "PHT", "Asia/Bangkok": "ICT", "Asia/Ho_Chi_Minh": "ICT", "Asia/Jakarta": "WIB", "Asia/Kathmandu": "NPT",
+    "Europe/Berlin": "CET", "Europe/Paris": "CET", "Europe/Madrid": "CET", "Europe/Rome": "CET", "Europe/Amsterdam": "CET",
+    "Europe/Zurich": "CET", "Europe/Vienna": "CET", "Europe/Prague": "CET", "Europe/Oslo": "CET", "Europe/Stockholm": "CET",
+    "Europe/Copenhagen": "CET", "Europe/Brussels": "CET", "Europe/Athens": "EET", "Europe/Helsinki": "EET", "Europe/Istanbul": "TRT",
+    "America/Mexico_City": "CST", "America/Bogota": "COT", "America/Lima": "PET", "America/Santiago": "CLT",
+    "America/Argentina/Buenos_Aires": "ART", "America/Sao_Paulo": "BRT", "Atlantic/Reykjavik": "GMT",
+  };
+  const SUMMER = { CET: "CEST", EET: "EEST", CLT: "CLST" };
+  const labelCache = new Map();
   function tzLabel(utcMs, tz) {
-    try {
-      return new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "short" })
-        .formatToParts(utcMs)
-        .find((p) => p.type === "timeZoneName").value;
-    } catch (e) { return tz; }
+    const key = `${tz}|${Math.floor(utcMs / 3.6e6)}`;
+    if (labelCache.has(key)) return labelCache.get(key);
+    let out = null, gmt = tz;
+    for (const loc of TZ_LOCALES) {
+      try {
+        const v = new Intl.DateTimeFormat(loc, { timeZone: tz, timeZoneName: "short" }).formatToParts(utcMs).find((p) => p.type === "timeZoneName").value;
+        if (/^(GMT|UTC)[+−-]/.test(v)) { gmt = v.replace("UTC", "GMT"); continue; }
+        out = v;
+        break;
+      } catch (e) { /* unknown zone */ }
+    }
+    if (!out && TZ_NAMES[tz]) {
+      const base = TZ_NAMES[tz];
+      // summer time where the zone has it: offset now above its January offset
+      const jan = offsetMs(Date.UTC(new Date(utcMs).getUTCFullYear(), 0, 15), tz);
+      out = SUMMER[base] && offsetMs(utcMs, tz) > jan ? SUMMER[base] : base;
+    }
+    out = out || gmt;
+    labelCache.set(key, out);
+    return out;
+  }
+
+  // "5:54 AM NZDT (12:45 PM your time)": the rider's clock where they are,
+  // and the viewer's own, when the two differ (with the day if that differs).
+  function clockBoth(utcMs, tz) {
+    const here = `${clock(utcMs, tz)} ${tzLabel(utcMs, tz)}`;
+    let mine;
+    try { mine = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return here; }
+    if (!mine || offsetMs(utcMs, mine) === offsetMs(utcMs, tz)) return here;
+    const sameDay = dateKey(utcMs, mine) === dateKey(utcMs, tz);
+    const day = sameDay ? "" : `${fmt(mine, { weekday: "short", locale: "en-US" }).format(utcMs)} `;
+    return `${here} (${day}${clock(utcMs, mine)} your time)`;
   }
   function offsetMs(utcMs, tz) {
     const p = parts(utcMs, tz);
@@ -265,5 +308,5 @@
     return { strokeColor: ROUTE_COLORS.alt, strokeOpacity: 0.85 * opacity, strokeWeight: 3.5, zIndex: 1 };
   }
 
-  window.Geo = { parseRoute, parseTrack, simplify, hasElevation, tzAt, dateKey, clock, tzLabel, zonedToUtc, ROUTE_COLORS, routeLineOptions };
+  window.Geo = { parseRoute, parseTrack, simplify, hasElevation, tzAt, dateKey, clock, clockBoth, tzLabel, zonedToUtc, ROUTE_COLORS, routeLineOptions };
 })();
