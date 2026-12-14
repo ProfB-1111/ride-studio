@@ -152,7 +152,18 @@
       <li>Optional: add your planned route files (GPX) so they show on the map. To tidy them first (split, join, reverse, cut out a stretch, add notes, then download for your Garmin), use the <a href="routes.html">Route workshop</a>; once you're signed in on the admin page, it can also send routes straight into a ride.</li>
       <li>Do a short test: turn on tracking for a walk or a drive, and watch your <a id="site-url2" href="#">map</a>. When you turn tracking off, it should say "Done riding for today". Delete the test ride afterwards on the admin page.</li>
       <li>Share your map link with family and friends. The photo album is linked at the top of the map.</li>
-      <li>On your phone, open the <a href="plan/">offline planner</a> and add it to your home screen. Its offline maps are built by GitHub within an hour or two of adding or changing routes (if your copy's <b>Actions</b> tab asks you to enable workflows, say yes).</li>
+      <li>On your phone, open the <a href="plan/">offline planner</a> and add it to your home screen. Its offline maps are built by GitHub once a day after you add or change routes, or right away with <b>Build maps now</b> in the planner (if your copy's <b>Actions</b> tab asks you to enable workflows, say yes).
+        <details><summary>Optional: make "Build maps now" one tap</summary>
+          <p>Without this, the button sends you to GitHub's own <b>Run workflow</b> page. With it, the planner starts the build itself and loads the maps when they're ready (2 to 5 minutes).</p>
+          <ol>
+            <li>On GitHub: your profile photo → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
+            <li>Name it <code>Ride tracker map builds</code>. Expiration: up to a year (put a reminder in your calendar). Repository access: <b>Only select repositories</b> → your tracker copy.</li>
+            <li><b>Permissions</b> → <b>Repository permissions</b> → <b>Actions</b>: <b>Read and write</b>. Nothing else.</li>
+            <li><b>Generate token</b>, then copy it (GitHub shows it only once).</li>
+            <li>In Cloudflare: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>, type <b>Secret</b>, named <span class="copyline"><code>GITHUB_TOKEN</code><button class="copy" data-copy="GITHUB_TOKEN">Copy</button></span>, paste the token, then <b>Deploy</b>.</li>
+          </ol>
+          <p>The planner asks for your admin password once on each phone before it builds.</p>
+        </details></li>
     </ol>
     <p class="ok" id="all-done" hidden>🎉 You're all set. Enjoy the ride!</p>
   </section>
@@ -207,7 +218,7 @@
       <li>Add it to your phone's home screen; it works with no signal.</li>
       <li>Pick a route, tap two points (or use "A = my location") and read the distance, climb and descent between them; split at a third point to plan a stop.</li>
       <li>Zoomable elevation profile that moves with the map, and a reverse button for riding a route the other way.</li>
-      <li><b>Offline maps</b> for a corridor around each route, built for you automatically by GitHub, usually within an hour or two (or right away: on GitHub, <b>Actions</b> → <b>Offline map</b> → <b>Run workflow</b>). Tick a route's <b>Offline</b> box while you have signal to keep its map on the phone.</li>
+      <li><b>Offline maps</b> for a corridor around each route, built for you automatically by GitHub once a day, or right away with the planner's <b>Build maps now</b> button (handy on the road: add a route, build its map, download it, ride). Tick a route's <b>Offline</b> box while you have signal to keep its map on the phone.</li>
     </ul>
 
     <h3>Help</h3>

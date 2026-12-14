@@ -266,7 +266,7 @@
     note.hidden = !!archives.length && (stored > 0 || navigator.onLine);
     note.onclick = () => (note.hidden = true);
     note.textContent = navigator.onLine
-      ? "No offline map built for this ride yet. It's built automatically, usually within an hour or two after routes are added or changed."
+      ? "No offline map built for this ride yet. It's built once a day, or now: scroll down to Offline map → Build maps now."
       : "No map saved on this phone for this ride: only the routes are shown. Tick routes under Offline next time you have signal.";
   }
 
@@ -780,6 +780,91 @@
   const mb = (bytes) => `${Math.max(1, Math.round(bytes / 1048576)).toLocaleString("en-US")} MB`;
   const day = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
+
+  // ---------- build maps now ----------
+  // Asks the Worker to start the GitHub "Offline map" workflow (admin password,
+  // and the Worker's optional GITHUB_TOKEN secret), then watches it and loads
+  // the new maps when it's done. Without the token: a link to GitHub's own
+  // "Run workflow" button.
+  const GH_REPO = REPO;
+  const adminPw = () => { try { return localStorage.getItem("admin.pw") || ""; } catch (e) { return ""; } };
+  const ghLink = () => `<a href="https://github.com/${GH_REPO}/actions/workflows/offline-map.yml" target="_blank" rel="noopener">run it on GitHub</a> (Run workflow)`;
+  const escH = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  let buildTimer = null;
+
+  async function buildCall(method) {
+    const res = await fetch(`${S.api}/admin/build-maps${method === "GET" ? `?repo=${encodeURIComponent(GH_REPO)}` : ""}`, {
+      method, cache: "no-store",
+      headers: { Authorization: `Bearer ${adminPw()}`, ...(method === "POST" ? { "Content-Type": "application/json" } : {}) },
+      body: method === "POST" ? JSON.stringify({ repo: GH_REPO }) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { const e = new Error(data.error || `Error ${res.status}`); e.status = res.status; throw e; }
+    return data;
+  }
+  const buildMsg = (html) => ($("build-msg").innerHTML = html);
+
+  async function buildNow() {
+    if (!navigator.onLine) return toast("Connect to build maps");
+    if (!adminPw()) {
+      $("build-pw").hidden = false;
+      $("build-pw-in").focus();
+      return buildMsg("Your admin password, once on this phone:");
+    }
+    $("btn-build").disabled = true;
+    buildMsg("Starting…");
+    try {
+      await buildCall("POST");
+    } catch (e) {
+      $("btn-build").disabled = false;
+      if (e.status === 401) {
+        try { localStorage.removeItem("admin.pw"); } catch (_) { /* ignore */ }
+        $("build-pw").hidden = false;
+        return buildMsg("That admin password didn't work. Try again:");
+      }
+      if (e.status === 501) return buildMsg(`One-tap builds aren't set up yet, so ${ghLink()}.`);
+      return buildMsg(`${escH(e.message)}. You can also ${ghLink()}.`);
+    }
+    watchBuild(Date.now());
+  }
+
+  function watchBuild(t0) {
+    clearTimeout(buildTimer);
+    const tick = async () => {
+      const mins = Math.floor((Date.now() - t0) / 60000);
+      try {
+        const run = await buildCall("GET");
+        const ours = run.created && Date.parse(run.created) >= t0 - 60000;
+        if (ours && run.status === "completed") {
+          $("btn-build").disabled = false;
+          if (run.conclusion !== "success") return buildMsg(`The build didn't finish. <a href="${escH(run.url)}" target="_blank" rel="noopener">See why on GitHub</a>.`);
+          await loadMetas();
+          await setBasemap();
+          renderRouteList();
+          buildMsg("Maps are ready. Tick a route under Offline to keep its map on the phone.");
+          return toast("Maps ready");
+        }
+        buildMsg(`Building maps: ${!ours ? "starting" : run.status === "queued" ? "waiting for GitHub" : "running"} (${mins} min). Usually 2–5 minutes; you can keep using the planner.`);
+      } catch (e) {
+        buildMsg(`Building maps (${mins} min). Couldn't check progress: ${escH(e.message)}`);
+      }
+      if (Date.now() - t0 < 20 * 60000) buildTimer = setTimeout(tick, 15000);
+      else { $("btn-build").disabled = false; buildMsg(`Not finished after 20 minutes; ${ghLink()} to check.`); }
+    };
+    tick();
+  }
+
+  $("btn-build").addEventListener("click", buildNow);
+  $("build-pw").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const pw = $("build-pw-in").value;
+    if (!pw) return;
+    try { localStorage.setItem("admin.pw", pw); } catch (_) { /* ignore */ }
+    $("build-pw-in").value = "";
+    $("build-pw").hidden = true;
+    buildNow();
+  });
+
   // The latest built map details for each route (online only).
   async function loadMetas() {
     S.metaBy = {};
@@ -802,7 +887,7 @@
     } else {
       const meta = S.metaBy[r.rid];
       if (!navigator.onLine) return toast("Connect to download maps"), renderRouteList();
-      if (!meta) return toast("This route's map isn't built yet; it's built within an hour or two after upload"), renderRouteList();
+      if (!meta) return toast("This route's map isn't built yet: tap Build maps now below"), renderRouteList();
       const status = row.querySelector(".r-status");
       try {
         try { await navigator.storage?.persist?.(); } catch (e) { /* ignore */ }

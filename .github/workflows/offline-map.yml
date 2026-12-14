@@ -20,7 +20,7 @@ on:
         required: false
         default: "14"
   schedule:
-    - cron: "17 * * * *"   # hourly; quick when nothing changed
+    - cron: "43 17 * * *"
   push:
     paths: ["offline/requests/**"]
 

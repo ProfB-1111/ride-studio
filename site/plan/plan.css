@@ -102,3 +102,9 @@ button:disabled { opacity: 0.5; }
   .sheet { grid-column: 2; grid-row: 2 / 4; overflow-y: auto; border-top: 0; border-left: 1px solid var(--line); }
   .pf-band .profile { height: clamp(200px, 32vh, 360px); }
 }
+
+.build-now { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; }
+.build-now .hint { flex: 1 1 200px; margin: 0; }
+.build-pw { display: flex; gap: 6px; flex: 1 1 100%; }
+.build-pw[hidden] { display: none; }
+.build-pw input { flex: 1; font: 16px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 42px; }

@@ -32,6 +32,10 @@
  *
  * Admin (Authorization: Bearer <ADMIN_PASSWORD>):
  *   GET    /admin/check
+ *   POST   /admin/build-maps                  start the "Offline map" GitHub workflow now (needs the optional
+ *                                             secret GITHUB_TOKEN: a fine-grained token for this repo with
+ *                                             Actions read & write) {repo?}
+ *   GET    /admin/build-maps                  latest run of that workflow {status, conclusion, created, url}
  *   POST   /admin/rides                       create  {name, startDate, startUtc, intervalMin, photosFolderId, note}
  *   PUT    /admin/rides/<id>                  update  any of the above, endUtc, routes (order/name/role/visible),
  *                                             start {route, reverse} | null — where the ride starts,
@@ -151,6 +155,7 @@ async function handleAdmin(request, env, url, p) {
   const m = request.method;
 
   if (p[0] === "check" && m === "GET") return json({ ok: true });
+  if (p[0] === "build-maps" && p.length === 1) return json(await buildMaps(request, env, url, m), 200, { "Cache-Control": "no-store" });
   // Viewer password: GET → { private }, PUT { password } turns it on (or
   // changes it), PUT { password: null } turns it off.
   if (p[0] === "viewer" && p.length === 1) {
@@ -746,6 +751,37 @@ async function cached(cacheKey, ctx, produce) {
   const res = json(body, 200, { "Cache-Control": `public, max-age=${maxAge}` });
   ctx.waitUntil(cache.put(cacheKey, res.clone()));
   return res;
+}
+
+// ---------- offline maps: build now ----------
+
+// Starts (POST) or reports on (GET) the repo's "Offline map" GitHub workflow,
+// so the planner can get maps for routes added on the road without waiting
+// for the daily run. Needs the GITHUB_TOKEN secret; without it the planner
+// links to GitHub's own "Run workflow" button instead.
+const DEFAULT_GITHUB_REPO = "";
+async function buildMaps(request, env, url, method) {
+  const asked = method === "POST" ? (await readJson(request).catch(() => ({}))).repo : url.searchParams.get("repo");
+  const repo = String(env.GITHUB_REPO || DEFAULT_GITHUB_REPO || asked || "");
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw httpError(400, "Unknown GitHub repository");
+  if (!env.GITHUB_TOKEN) { const e = httpError(501, "One-tap map builds aren't set up (no GITHUB_TOKEN secret on the Worker)"); throw e; }
+  const gh = (path, init = {}) => fetch(`https://api.github.com/repos/${repo}/actions/workflows/offline-map.yml${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "ride-tracker-worker", ...(init.body ? { "Content-Type": "application/json" } : {}) },
+  });
+  if (method === "POST") {
+    const res = await gh("/dispatches", { method: "POST", body: JSON.stringify({ ref: String(env.GITHUB_BRANCH || "main") }) });
+    if (res.status !== 204) {
+      const why = res.status === 401 ? "GitHub didn't accept the token (expired or mistyped?)" : res.status === 403 || res.status === 404 ? "the token can't run this repo's workflows (it needs Actions: read and write on this repo)" : `GitHub answered ${res.status}`;
+      throw httpError(502, why);
+    }
+    return { ok: true, started: new Date().toISOString() };
+  }
+  if (method !== "GET") throw httpError(405, "GET or POST");
+  const res = await gh("/runs?per_page=1");
+  if (!res.ok) throw httpError(502, `GitHub answered ${res.status}`);
+  const run = ((await res.json()).workflow_runs || [])[0];
+  return run ? { status: run.status, conclusion: run.conclusion, created: run.created_at, url: run.html_url } : { status: "none" };
 }
 
 function corsHeaders() {
