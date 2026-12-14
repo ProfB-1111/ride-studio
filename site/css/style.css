@@ -9,7 +9,7 @@
   --muted: #9aa4a8;
   --accent: #c76b3e;
   --route-main: #1e4fb4;
-  --route-alt: #4a90e2;
+  --route-alt: #4f9d2a;
   --track-gray: #6b7478;
   --track-green: #4caf6a;
   --font-body: "Helvetica Neue", Arial, sans-serif;
@@ -204,7 +204,7 @@ html, body {
 .lg { white-space: nowrap; }
 .sw { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .sw-main { background: var(--route-main); }
-.sw-alt { background: repeating-linear-gradient(90deg, var(--route-alt) 0 5px, transparent 5px 8px); }
+.sw-alt { background: var(--route-alt); }
 .sw-days { background: linear-gradient(90deg, #e6194b 0 33%, #7b2ff7 33% 66%, #ff6d00 66%); outline: 1.5px solid #fff; }
 .sw-bike { display: inline-block; width: 20px; height: 14px; margin-right: 6px; vertical-align: middle; background: center / contain no-repeat url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 34'%3E%3Cg fill='none' stroke='%23ff6a00' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='23' r='7.5'/%3E%3Ccircle cx='35' cy='23' r='7.5'/%3E%3Cpath d='M11 23 L18 11 L30 11 L35 23 M18 11 L23 23 L11 23 M23 23 L30 11 M15 7 L21 7'/%3E%3C/g%3E%3C/svg%3E"); }
 

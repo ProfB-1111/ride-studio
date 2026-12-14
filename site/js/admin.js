@@ -403,7 +403,7 @@
       top.className = "route-top";
       const sw = document.createElement("span");
       sw.className = "swatch";
-      sw.style.background = r.role === "main" ? Geo.ROUTE_COLORS.main : `repeating-linear-gradient(90deg, ${Geo.ROUTE_COLORS.alt} 0 5px, transparent 5px 8px)`;
+      sw.style.background = r.role === "main" ? Geo.ROUTE_COLORS.main : Geo.ROUTE_COLORS.alt;
       if (r.visible === false) sw.style.opacity = "0.3";
       const name = document.createElement("input");
       name.type = "text";
@@ -742,7 +742,7 @@
         p.setAttribute("d", path(l.c));
         p.setAttribute("fill", "none");
         p.setAttribute("stroke", l.role === "main" ? Geo.ROUTE_COLORS.main : Geo.ROUTE_COLORS.alt);
-        if (l.role !== "main") p.setAttribute("stroke-dasharray", "6 4");
+        // alternates: solid, in their own colour (as on the map)
         p.setAttribute("stroke-width", l.role === "main" ? "3" : "2");
         p.setAttribute("stroke-linejoin", "round");
         svg.appendChild(p);

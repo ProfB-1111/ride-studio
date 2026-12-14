@@ -250,28 +250,19 @@
     return utc;
   }
 
+
   // ---------- route styling (shared by the public map and admin preview) ----------
 
-  // Main routes: deep blue. Alternates: medium blue, dashed, so they read as
-  // "optional" and stay visible over water and pale terrain.
-  const ROUTE_COLORS = { main: "#1e4fb4", alt: "#4a90e2" };
+  // Main routes: deep blue. Alternates: solid green, a little thinner.
+  const ROUTE_COLORS = { main: "#1e4fb4", alt: "#4f9d2a" };
 
   // Google Maps Polyline options for a route; opacity < 1 fades it (hidden routes).
   function routeLineOptions(role, opacity = 1) {
     if (role === "main") {
       return { strokeColor: ROUTE_COLORS.main, strokeOpacity: 0.9 * opacity, strokeWeight: 4, zIndex: 2 };
     }
-    return {
-      strokeColor: ROUTE_COLORS.alt,
-      strokeOpacity: 0, // drawn by the dash icons instead
-      strokeWeight: 3,
-      zIndex: 1,
-      icons: [{
-        icon: { path: "M 0,-1 0,1", strokeColor: ROUTE_COLORS.alt, strokeOpacity: 0.95 * opacity, strokeWeight: 3.5, scale: 3 },
-        offset: "0",
-        repeat: "14px",
-      }],
-    };
+    // Solid, in its own colour (dash symbols didn't draw reliably).
+    return { strokeColor: ROUTE_COLORS.alt, strokeOpacity: 0.85 * opacity, strokeWeight: 3.5, zIndex: 1 };
   }
 
   window.Geo = { parseRoute, parseTrack, simplify, hasElevation, tzAt, dateKey, clock, tzLabel, zonedToUtc, ROUTE_COLORS, routeLineOptions };
