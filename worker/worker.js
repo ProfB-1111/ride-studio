@@ -529,7 +529,7 @@ async function publicConfig(env) {
 // Ask Garmin for this MapShare's latest point (setup page check).
 async function mapshareCheck() {
   if (!MAPSHARE_ID) return { ok: false, problem: "no-id" };
-  const res = await fetch(`https://share.garmin.com/Feed/Share/${encodeURIComponent(MAPSHARE_ID)}`, { headers: garminHeaders() });
+  const res = await garminFetch(`https://share.garmin.com/Feed/Share/${encodeURIComponent(MAPSHARE_ID)}`);
   if (res.status === 401 || res.status === 403) return { ok: false, problem: "password", status: res.status };
   if (!res.ok) return { ok: false, problem: "not-found", status: res.status };
   const text = await res.text();
@@ -590,17 +590,27 @@ function garminDate(d) {
   return d.toISOString().slice(0, 16) + "z"; // 2026-07-04T00:00z
 }
 
-// A MapShare with a password: Garmin's feed takes it as Basic auth with an empty user name.
+// A MapShare with a password: Garmin's feed takes it as Basic auth. The user
+// name isn't documented, so try a blank one, then the MapShare name, and
+// remember which worked.
 let MAPSHARE_PASSWORD = "";
-function garminHeaders() {
-  const h = { "User-Agent": "ride-tracker" };
-  if (MAPSHARE_PASSWORD) h.Authorization = `Basic ${btoa(`:${MAPSHARE_PASSWORD}`)}`;
-  return h;
+let garminUser = null; // "" or the MapShare name, once one has worked
+async function garminFetch(url) {
+  const plain = { "User-Agent": "ride-tracker" };
+  if (!MAPSHARE_PASSWORD) return fetch(url, { headers: plain });
+  const users = garminUser != null ? [garminUser] : ["", MAPSHARE_ID];
+  let res;
+  for (const u of users) {
+    res = await fetch(url, { headers: { ...plain, Authorization: `Basic ${btoa(`${u}:${MAPSHARE_PASSWORD}`)}` } });
+    if (res.status !== 401 && res.status !== 403) { garminUser = u; res.authUser = u; return res; }
+  }
+  garminUser = null;
+  return res;
 }
 
 async function fetchGarmin(d1, d2) {
   const u = `https://share.garmin.com/Feed/Share/${MAPSHARE_ID}?d1=${garminDate(d1)}&d2=${garminDate(d2)}`;
-  const res = await fetch(u, { headers: garminHeaders() });
+  const res = await garminFetch(u);
   if (!res.ok) throw httpError(502, `Garmin returned ${res.status}`);
   return res.text();
 }
