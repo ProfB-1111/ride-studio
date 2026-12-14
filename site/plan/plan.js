@@ -266,7 +266,7 @@
     note.hidden = !!archives.length && (stored > 0 || navigator.onLine);
     note.onclick = () => (note.hidden = true);
     note.textContent = navigator.onLine
-      ? "No offline map built for this ride yet. It's made automatically within a day after its routes are added."
+      ? "No offline map built for this ride yet. It's built automatically, usually within an hour or two after routes are added or changed."
       : "No map saved on this phone for this ride: only the routes are shown. Tick routes under Offline next time you have signal.";
   }
 
@@ -802,7 +802,7 @@
     } else {
       const meta = S.metaBy[r.rid];
       if (!navigator.onLine) return toast("Connect to download maps"), renderRouteList();
-      if (!meta) return toast("This route's map isn't built yet; it's made within a day after upload"), renderRouteList();
+      if (!meta) return toast("This route's map isn't built yet; it's built within an hour or two after upload"), renderRouteList();
       const status = row.querySelector(".r-status");
       try {
         try { await navigator.storage?.persist?.(); } catch (e) { /* ignore */ }

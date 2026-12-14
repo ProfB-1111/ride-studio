@@ -70,7 +70,7 @@ One page with links to every page (map, album, admin, workshop, planner, setup g
 
 ## The offline planner (site/plan/)
 
-A phone app (added to the home screen) that works without signal: pick a ride's route, set points A and B (tap, drag, or "A = my location") to see distance, climb and descent, with an elevation profile. Offline maps are built by a GitHub Actions workflow in my repository called "Offline map" (daily, or on demand: Actions → Offline map → Run workflow) and stored in a release named "offline-maps"; my Worker passes them to the planner. Ticking a route's "Offline" box saves its map on the phone.
+A phone app (added to the home screen) that works without signal: pick a ride's route, set points A and B (tap, drag, or "A = my location") to see distance, climb and descent, with an elevation profile. Offline maps are built by a GitHub Actions workflow in my repository called "Offline map" (hourly, or on demand: Actions → Offline map → Run workflow) and stored in a release named "offline-maps"; my Worker passes them to the planner. Ticking a route's "Offline" box saves its map on the phone.
 
 ## Private map (optional)
 
