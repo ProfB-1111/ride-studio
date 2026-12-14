@@ -528,7 +528,7 @@
       const locate = document.createElement("button");
       locate.type = "button";
       locate.className = "small";
-      locate.textContent = "Show";
+      locate.textContent = "View";
       locate.addEventListener("click", () => openPreview(r.id));
       const del = document.createElement("button");
       del.type = "button";
@@ -808,8 +808,8 @@
     if (fit && !target.isEmpty()) preview.map.fitBounds(target, 24);
     const name = (ride.routes || []).find((r) => r.id === preview.highlight)?.name;
     $("preview-msg").textContent = name
-      ? `Orange: "${name}". Tap another line or Show to switch. Faded lines are hidden from the public map.`
-      : "Tap Show on a route (or a line on the map) to highlight it in orange. Faded lines are hidden from the public map.";
+      ? `Orange: "${name}". Tap another line or View to switch. Faded lines are hidden from the public map.`
+      : "Tap View on a route (or a line on the map) to highlight it in orange. Faded lines are hidden from the public map.";
   }
 
   // Start (green dot) and finish (checkered flag) of each route file: main
