@@ -266,6 +266,11 @@ function renderTrack(map, trackData) {
     window.tracker.latestMarker = null;
     return;
   }
+  // Tracking turned off: the camp tent marks the spot instead of the bike.
+  if (isTrackingOffEvent(last)) {
+    window.tracker.latestMarker = null;
+    return;
+  }
   const t = Date.parse(last.properties.timestamp);
   window.tracker.latestMarker = new google.maps.Marker({
     position: { lat: last.geometry.coordinates[1], lng: last.geometry.coordinates[0] },
