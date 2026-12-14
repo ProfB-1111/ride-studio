@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Set up your ride tracker</title>
-<link rel="stylesheet" href="css/setup.css?v=202612141205" />
+<link rel="stylesheet" href="css/setup.css?v=202612141222" />
 </head>
 <body>
 <main class="guide">
@@ -98,14 +98,17 @@
       <li><b>Connect the storage:</b> open your Worker again → <b>Bindings</b> tab → <b>Add binding</b> → <b>KV namespace</b>. For the variable name type exactly:
         <span class="copyline"><code>RIDES</code><button class="copy" data-copy="RIDES">Copy</button></span>
         and choose <b>rides</b> as the namespace → <b>Add binding</b>.</li>
-      <li><b>Add your settings:</b> Worker → <b>Settings</b> → <b>Variables and Secrets</b> → <b>Add</b>, once for each line below. Type: <b>Text</b> for the first two, <b>Secret</b> for the password.
+      <li><b>Add your settings:</b> Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>, once for each line below. Type: <b>Text</b> for the first two, <b>Secret</b> for the password.
         <table class="vars">
           <tr><th>Variable name</th><th>Value</th></tr>
           <tr><td><span class="copyline"><code>MAPSHARE_ID</code><button class="copy" data-copy="MAPSHARE_ID">Copy</button></span></td><td><span class="copyline"><code id="v-mapshare">(fill in step 2)</code><button class="copy" data-copy-from="v-mapshare">Copy</button></span></td></tr>
           <tr><td><span class="copyline"><code id="v-gname">GOOGLE_DRIVE_KEY</code><button class="copy" data-copy-from="v-gname">Copy</button></span></td><td><span class="copyline"><code id="v-gkey">(fill in step 3)</code><button class="copy" data-copy-from="v-gkey">Copy</button></span><div class="hint" id="v-gnote"></div></td></tr>
           <tr><td><span class="copyline"><code>ADMIN_PASSWORD</code><button class="copy" data-copy="ADMIN_PASSWORD">Copy</button></span></td><td>A password you make up for your admin page. Type it straight into Cloudflare (it isn't shown here), and keep it somewhere safe.</td></tr>
         </table>
-        Then click <b>Deploy</b> (or <b>Save and deploy</b>).</li>
+        Then click <b>Deploy</b> (or <b>Save and deploy</b>).
+        <details><summary>Only if your MapShare page has a password</summary>
+          <p>Add one more, type <b>Secret</b>: <span class="copyline"><code>MAPSHARE_PASSWORD</code><button class="copy" data-copy="MAPSHARE_PASSWORD">Copy</button></span> with the same password as your MapShare page, then <b>Deploy</b>. Your tracker can then read your positions while MapShare stays private.</p>
+        </details></li>
       <li><b>Your Worker's address:</b> on the Worker's page, find its address (it ends in <code>.workers.dev</code>), copy it and paste it here:<br />
         <input id="worker" class="wide" placeholder="https://ride-tracker.yourname.workers.dev" /></li>
     </ol>
@@ -186,7 +189,7 @@
       <li><b>Ride starts at</b>: for loops, choose the file the ride begins with and which way you ride it.</li>
       <li><b>Days and recorded tracks</b>: add the GPX your device recorded to fill gaps with your exact path; remove a day (say, a test) and bring it back later.</li>
       <li><b>Ride status</b>: archive a finished ride so it's kept for good.</li>
-      <li><b>Who can see your map</b>: switch your map, album and planner to <b>Private</b> with a password you give to family and friends, and back to public, any time. (For full privacy, also put a password on your MapShare page and add it in Cloudflare as a secret named <code>MAPSHARE_PASSWORD</code>. If you use the planner's offline maps while private, add your viewer password on GitHub too: your copy → <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → <b>New repository secret</b>, named <code>TRACKER_VIEW_PASSWORD</code>.)</li>
+      <li><b>Who can see your map</b>: switch your map, album and planner to <b>Private</b> with a password you give to family and friends, and back to public, any time. (For full privacy, also put a password on your MapShare page and add it in Cloudflare as a secret named <code>MAPSHARE_PASSWORD</code> (Worker → Settings → Runtime variables and secrets → + Add Variable). If you use the planner's offline maps while private, add your viewer password on GitHub too: your copy → <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → <b>New repository secret</b>, named <code>TRACKER_VIEW_PASSWORD</code>.)</li>
     </ul>
 
     <h3><a href="routes.html">Route workshop</a>: tidy GPX files</h3>
@@ -218,6 +221,6 @@
 </main>
 <div id="toast" class="toast" hidden></div>
 <script src="settings.js"></script>
-<script src="js/setup.js?v=202612141205"></script>
+<script src="js/setup.js?v=202612141222"></script>
 </body>
 </html>

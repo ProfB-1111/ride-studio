@@ -163,7 +163,7 @@
     $("priv-save").textContent = privOn ? "Change password" : "Make private";
     msg.className = "hint";
     msg.textContent = privOn
-      ? "🔒 Private. Your map asks for the password. If your MapShare page has no password, it still shows where you are: add one at explore.garmin.com (Social → MapShare) and put the same password in Cloudflare as a secret named MAPSHARE_PASSWORD."
+      ? "🔒 Private. Your map asks for the password. If your MapShare page has no password, it still shows where you are: add one at explore.garmin.com (Social → MapShare) and put the same password in Cloudflare (Worker → Settings → Runtime variables and secrets → + Add Variable, type Secret) named MAPSHARE_PASSWORD, then Deploy."
       : "Public: anyone with the link can see your map.";
   }
   $("priv-on").addEventListener("change", async () => {

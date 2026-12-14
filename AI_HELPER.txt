@@ -38,7 +38,7 @@ These are typed exactly as shown, capitals and underscores included.
 | Where | Name | Type | Value |
 | --- | --- | --- | --- |
 | Cloudflare Worker → Bindings | `RIDES` | KV namespace | my KV namespace (named `rides`) |
-| Worker → Settings → Variables and Secrets | `MAPSHARE_ID` | Text | my MapShare name (the part after `share.garmin.com/`) |
+| Worker → Settings → Runtime variables and secrets (+ Add Variable) | `MAPSHARE_ID` | Text | my MapShare name (the part after `share.garmin.com/`) |
 | same | `ADMIN_PASSWORD` | Secret | a password I make up for my admin page |
 | same | `GOOGLE_DRIVE_KEY` | Text | my Google key (free map; photos only) |
 | same | `GOOGLE_MAPS_KEY` | Text | my Google key (only if I chose Google Maps; then `GOOGLE_DRIVE_KEY` isn't needed) |
@@ -70,5 +70,5 @@ A phone app (added to the home screen) that works without signal: pick a ride's 
 
 ## Private map (optional)
 
-On the admin page, "Who can see your map" → Private, with a viewer password (not the admin password). Then the map, album and planner ask for it once per device, and the Worker refuses ride data without it. To keep MapShare private too: set a MapShare password at explore.garmin.com (Social → MapShare) and add it in Cloudflare as a secret named MAPSHARE_PASSWORD, then Deploy. If the planner's offline maps are used while private, add the viewer password as a GitHub Actions repository secret named TRACKER_VIEW_PASSWORD.
+On the admin page, "Who can see your map" → Private, with a viewer password (not the admin password). Then the map, album and planner ask for it once per device, and the Worker refuses ride data without it. To keep MapShare private too: set a MapShare password at explore.garmin.com (Social → MapShare) and add it in Cloudflare (Worker → Settings → Runtime variables and secrets → + Add Variable, type Secret) named MAPSHARE_PASSWORD, then Deploy. This has been tested: Garmin accepts it. If the planner's offline maps are used while private, add the viewer password as a GitHub Actions repository secret named TRACKER_VIEW_PASSWORD.
 

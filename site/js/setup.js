@@ -182,7 +182,7 @@
       if (cfg.storage) cs.ok(); else { cs.bad("Worker → Bindings → Add binding → KV namespace. Name it exactly RIDES and pick your 'rides' storage. Then Deploy."); fail(); }
 
       const cp = item("Admin password is set (step 4.6)");
-      if (cfg.adminPassword) cp.ok(); else { cp.bad("Worker → Settings → Variables and Secrets → Add → type Secret, name ADMIN_PASSWORD, value: your password. Then Deploy."); fail(); }
+      if (cfg.adminPassword) cp.ok(); else { cp.bad("Worker → Settings → Runtime variables and secrets → + Add Variable → type Secret, name ADMIN_PASSWORD, value: your password. Then Deploy."); fail(); }
 
       // Garmin
       const cg = item("Garmin MapShare answers (step 2)");
@@ -194,7 +194,7 @@
           const b = r.body || {};
           if (b.ok && b.points) cg.ok(`MapShare "${msName}" found. Latest position: ${b.last ? new Date(b.last).toLocaleString() : "?"}.`);
           else if (b.ok) cg.warn(`MapShare "${msName}" found, but it has no positions yet. Turn on tracking on your device for a few minutes and check again.`);
-          else if (b.problem === "password") { cg.bad("Your MapShare has a password. Either turn it off on explore.garmin.com (Social → MapShare), or add the same password in Cloudflare as a secret named MAPSHARE_PASSWORD and Deploy."); fail(); }
+          else if (b.problem === "password") { cg.bad("Your MapShare has a password. Either turn it off on explore.garmin.com (Social → MapShare), or add the same password in Cloudflare (Worker → Settings → Runtime variables and secrets → + Add Variable, type Secret) named MAPSHARE_PASSWORD and Deploy."); fail(); }
           else { cg.bad(`Garmin doesn't know "${msName}". Check the MapShare name (the part after share.garmin.com/) and that MapShare is On. Fix MAPSHARE_ID in Cloudflare and Deploy.`); fail(); }
         } catch (e) { cg.bad("Couldn't ask Garmin through your Worker. Try again in a minute."); fail(); }
       }

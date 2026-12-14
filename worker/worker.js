@@ -7,7 +7,7 @@
  * ride asks Garmin for everything since the ride's start on each request
  * (cached for a minute); nothing polls.
  *
- * Settings (Cloudflare → this Worker → Settings → Bindings / Variables and Secrets):
+ * Settings (Cloudflare → this Worker → Settings → Bindings / Runtime variables and secrets):
  *   RIDES             KV namespace binding (where rides are stored)
  *   ADMIN_PASSWORD    secret: the admin page's password
  *   MAPSHARE_ID       text: your MapShare name, the part after share.garmin.com/
