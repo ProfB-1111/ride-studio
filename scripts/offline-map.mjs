@@ -24,7 +24,9 @@ const RELEASE = `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/do
 const [cmd, api, ...rest] = process.argv.slice(2);
 
 async function getJson(url) {
-  const res = await fetch(url, { headers: { "Cache-Control": "no-cache" } });
+  // private tracker: the viewer password, from the repository secret TRACKER_VIEW_PASSWORD
+  const headers = { "Cache-Control": "no-cache", ...(process.env.VIEW_KEY ? { "X-View-Key": process.env.VIEW_KEY } : {}) };
+  const res = await fetch(url, { headers });
   if (!res.ok) throw new Error(`${url} → ${res.status}`);
   return res.json();
 }

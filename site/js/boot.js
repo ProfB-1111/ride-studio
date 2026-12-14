@@ -48,6 +48,9 @@
         BOOT.problem = "worker-unreachable";
       }
     }
+    // Private tracker: ask for the viewer password (not on the admin,
+    // setup or workshop pages, which have their own sign-in).
+    if (!BOOT.problem && !window.TRACKER_NO_GATE && window.trackerUnlock) await window.trackerUnlock(BOOT);
     setMapShareLinks();
     return BOOT;
   })();
@@ -79,7 +82,7 @@
     st.textContent = ".fm-icon{background:none;border:0}.leaflet-container{font:inherit;isolation:isolate}.leaflet-container .leaflet-control-attribution{font-size:11px;line-height:1.4}.fm-popup .leaflet-popup-content{margin:10px 12px}";
     document.head.appendChild(st);
     await addScript("https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js");
-    await addScript("js/free-maps.js?v=202612141151");
+    await addScript("js/free-maps.js?v=202612141205");
     window[callback]();
   };
 

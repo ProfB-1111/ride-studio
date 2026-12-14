@@ -147,9 +147,54 @@
     show("login");
   });
 
+  // ---------- private map (viewer password) ----------
+  let privOn = false;
+  async function renderPrivacy() {
+    const msg = $("priv-msg");
+    try {
+      privOn = !!(await api("GET", "/admin/viewer")).private;
+    } catch (e) {
+      $("privacy").hidden = true; // an older Worker without this setting
+      return;
+    }
+    $("privacy").hidden = false;
+    $("priv-on").checked = privOn;
+    $("priv-box").hidden = !privOn;
+    $("priv-save").textContent = privOn ? "Change password" : "Make private";
+    msg.className = "hint";
+    msg.textContent = privOn
+      ? "🔒 Private. Your map asks for the password. If your MapShare page has no password, it still shows where you are: add one at explore.garmin.com (Social → MapShare) and put the same password in Cloudflare as a secret named MAPSHARE_PASSWORD."
+      : "Public: anyone with the link can see your map.";
+  }
+  $("priv-on").addEventListener("change", async () => {
+    if ($("priv-on").checked) {
+      $("priv-box").hidden = false;
+      $("priv-save").textContent = "Make private";
+      $("priv-msg").textContent = "Type a password, then press Make private.";
+      $("priv-pw").focus();
+      return;
+    }
+    if (!privOn) { $("priv-box").hidden = true; return renderPrivacy(); }
+    if (!confirm("Make your map public again? Anyone with the link will be able to see it.")) { $("priv-on").checked = true; return; }
+    await busy(null, async () => {
+      await api("PUT", "/admin/viewer", { password: null });
+      $("priv-pw").value = "";
+      toast("Your map is public again");
+    });
+    renderPrivacy();
+  });
+  $("priv-save").addEventListener("click", () => busy($("priv-save"), async () => {
+    const pw = $("priv-pw").value.trim();
+    if (pw.length < 4) throw new Error("Use at least 4 characters");
+    await api("PUT", "/admin/viewer", { password: pw });
+    try { localStorage.setItem("tracker.viewKey", pw); } catch (e) { /* this device */ }
+    toast(privOn ? "Password changed" : "Your map is now private");
+  }).then(renderPrivacy));
+
   // ---------- ride list ----------
   async function openList() {
     show("list");
+    renderPrivacy();
     location.hash = "";
     const cards = $("ride-cards");
     cards.textContent = "Loading…";

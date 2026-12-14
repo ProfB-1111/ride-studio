@@ -13,6 +13,11 @@
  *   MAPSHARE_ID       text: your MapShare name, the part after share.garmin.com/
  *   GOOGLE_MAPS_KEY   text: Google Maps browser key (public; restrict it to your site)
  *   GOOGLE_DRIVE_KEY  text: Google Drive browser key (public; restrict it to your site)
+ *   MAPSHARE_PASSWORD secret, optional: only if your MapShare page has a password
+ *
+ * Private tracker (optional): turn on on the admin page. Then ride data and
+ * offline maps need the viewer password (header X-View-Key, or ?k=); the
+ * admin password works too. Stored hashed in KV ("viewer").
  *
  *   /config                         the public settings above, for the web pages
  *   /mapshare-check                 does Garmin answer for MAPSHARE_ID? (setup page)
@@ -61,14 +66,26 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders() });
     const url = new URL(request.url);
     const parts = url.pathname.split("/").filter(Boolean);
+    MAPSHARE_PASSWORD = String(env.MAPSHARE_PASSWORD || "");
     MAPSHARE_ID = String(env.MAPSHARE_ID || "").trim().replace(/^https?:\/\/share\.garmin\.com\//i, "").replace(/\/.*$/, "");
     try {
       if (parts[0] === "admin") return await handleAdmin(request, env, url, parts.slice(1));
-      if (parts[0] === "tiles" && parts.length === 4 && (request.method === "GET" || request.method === "HEAD")) return await offlineMap(request, parts[1], parts[2], parts[3]);
+      if (parts[0] === "tiles" && parts.length === 4 && (request.method === "GET" || request.method === "HEAD")) {
+        await requireViewer(request, env, url);
+        return await offlineMap(request, parts[1], parts[2], parts[3]);
+      }
       if (request.method !== "GET") throw httpError(405, "GET only");
-      if (parts[0] === "config" && parts.length === 1) return json(publicConfig(env), 200, { "Cache-Control": "no-store" });
+      if (parts[0] === "config" && parts.length === 1) return json(await publicConfig(env), 200, { "Cache-Control": "no-store" });
       if (parts[0] === "mapshare-check" && parts.length === 1) return json(await mapshareCheck(), 200, { "Cache-Control": "no-store" });
-      if (parts[0] === "rides") return await handlePublic(request, env, ctx, url, parts.slice(1));
+      if (parts[0] === "rides") {
+        const priv = await requireViewer(request, env, url);
+        const res = await handlePublic(request, env, ctx, url, parts.slice(1));
+        if (!priv) return res;
+        // private tracker: nothing kept in shared caches
+        const out = new Response(res.body, res);
+        out.headers.set("Cache-Control", (res.headers.get("Cache-Control") || "").replace("public", "private") || "private, no-store");
+        return out;
+      }
       throw httpError(404, "Not found");
     } catch (err) {
       return json({ error: String(err.message || err) }, err.status || 500);
@@ -134,6 +151,23 @@ async function handleAdmin(request, env, url, p) {
   const m = request.method;
 
   if (p[0] === "check" && m === "GET") return json({ ok: true });
+  // Viewer password: GET → { private }, PUT { password } turns it on (or
+  // changes it), PUT { password: null } turns it off.
+  if (p[0] === "viewer" && p.length === 1) {
+    if (m === "GET") return json({ private: !!(await getViewer(env)) });
+    if (m === "PUT") {
+      const body = await readJson(request);
+      if (body.password == null || body.password === "") {
+        await env.RIDES.delete("viewer");
+        return json({ private: false });
+      }
+      const pw = String(body.password);
+      if (pw.length < 4 || pw.length > 100) throw httpError(400, "Use 4 to 100 characters");
+      const salt = crypto.randomUUID();
+      await env.RIDES.put("viewer", JSON.stringify({ salt, hash: await sha256Hex(salt + pw) }));
+      return json({ private: true });
+    }
+  }
   if (p[0] !== "rides") throw httpError(404, "Not found");
 
   if (p.length === 1 && m === "POST") {
@@ -315,6 +349,28 @@ function mergeRouteMeta(current, incoming) {
   return out;
 }
 
+// ---------- viewer password (optional; set on the admin page) ----------
+// KV "viewer" = { salt, hash } when the tracker is private. Viewers send the
+// password as X-View-Key (or ?k= for links); the admin password works too.
+
+async function sha256Hex(text) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function getViewer(env) {
+  if (!env.RIDES) return null;
+  return JSON.parse((await env.RIDES.get("viewer")) || "null");
+}
+// → true if the tracker is private (and the viewer got in); throws 401 if not allowed.
+async function requireViewer(request, env, url) {
+  const v = await getViewer(env);
+  if (!v) return false;
+  const given = request.headers.get("X-View-Key") || url.searchParams.get("k") || (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (given && env.ADMIN_PASSWORD && given === env.ADMIN_PASSWORD) return true;
+  if (given && (await sha256Hex(v.salt + given)) === v.hash) return true;
+  throw httpError(401, given ? "Wrong password" : "This tracker is private");
+}
+
 async function requireAdmin(request, env) {
   if (!env.ADMIN_PASSWORD) throw httpError(500, "ADMIN_PASSWORD secret is not set on the Worker");
   const given = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -456,10 +512,13 @@ function mergeTracks(a, b) {
 
 // What the web pages need, all public (Google browser keys are protected by
 // their website restriction, not by secrecy). Also says what's missing.
-function publicConfig(env) {
+async function publicConfig(env) {
   const v = (k) => String(env[k] || "").trim();
+  const priv = !!(env.RIDES && (await getViewer(env)));
   return {
-    mapshareId: MAPSHARE_ID,
+    private: priv,
+    mapshareId: priv ? "" : MAPSHARE_ID, // a private tracker doesn't hand out its MapShare name
+    mapshareSet: !!MAPSHARE_ID,
     googleMapsKey: v("GOOGLE_MAPS_KEY"),
     googleDriveKey: v("GOOGLE_DRIVE_KEY"),
     storage: !!env.RIDES,
@@ -470,7 +529,7 @@ function publicConfig(env) {
 // Ask Garmin for this MapShare's latest point (setup page check).
 async function mapshareCheck() {
   if (!MAPSHARE_ID) return { ok: false, problem: "no-id" };
-  const res = await fetch(`https://share.garmin.com/Feed/Share/${encodeURIComponent(MAPSHARE_ID)}`, { headers: { "User-Agent": "ride-tracker" } });
+  const res = await fetch(`https://share.garmin.com/Feed/Share/${encodeURIComponent(MAPSHARE_ID)}`, { headers: garminHeaders() });
   if (res.status === 401 || res.status === 403) return { ok: false, problem: "password", status: res.status };
   if (!res.ok) return { ok: false, problem: "not-found", status: res.status };
   const text = await res.text();
@@ -531,9 +590,17 @@ function garminDate(d) {
   return d.toISOString().slice(0, 16) + "z"; // 2026-07-04T00:00z
 }
 
+// A MapShare with a password: Garmin's feed takes it as Basic auth with an empty user name.
+let MAPSHARE_PASSWORD = "";
+function garminHeaders() {
+  const h = { "User-Agent": "ride-tracker" };
+  if (MAPSHARE_PASSWORD) h.Authorization = `Basic ${btoa(`:${MAPSHARE_PASSWORD}`)}`;
+  return h;
+}
+
 async function fetchGarmin(d1, d2) {
   const u = `https://share.garmin.com/Feed/Share/${MAPSHARE_ID}?d1=${garminDate(d1)}&d2=${garminDate(d2)}`;
-  const res = await fetch(u, { headers: { "User-Agent": "ride-tracker" } });
+  const res = await fetch(u, { headers: garminHeaders() });
   if (!res.ok) throw httpError(502, `Garmin returned ${res.status}`);
   return res.text();
 }
@@ -675,7 +742,7 @@ function corsHeaders() {
   return {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type, Range",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, Range, X-View-Key",
     "Access-Control-Max-Age": "86400",
   };
 }

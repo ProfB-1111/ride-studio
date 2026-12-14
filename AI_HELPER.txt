@@ -68,3 +68,7 @@ A page for editing GPX files in the browser: load files, select one to edit, tap
 
 A phone app (added to the home screen) that works without signal: pick a ride's route, set points A and B (tap, drag, or "A = my location") to see distance, climb and descent, with an elevation profile. Offline maps are built by a GitHub Actions workflow in my repository called "Offline map" (daily, or on demand: Actions → Offline map → Run workflow) and stored in a release named "offline-maps"; my Worker passes them to the planner. Ticking a route's "Offline" box saves its map on the phone.
 
+## Private map (optional)
+
+On the admin page, "Who can see your map" → Private, with a viewer password (not the admin password). Then the map, album and planner ask for it once per device, and the Worker refuses ride data without it. To keep MapShare private too: set a MapShare password at explore.garmin.com (Social → MapShare) and add it in Cloudflare as a secret named MAPSHARE_PASSWORD, then Deploy. If the planner's offline maps are used while private, add the viewer password as a GitHub Actions repository secret named TRACKER_VIEW_PASSWORD.
+

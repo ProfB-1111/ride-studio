@@ -20,6 +20,10 @@ Pages you get:
 
 The setup guide takes it from there. If you use an AI helper (Claude, ChatGPT), attach `AI_HELPER.txt` from this repository at the start of the chat so it knows how the tracker works.
 
+## Private or public
+
+Your map is public by default (anyone with the link). On the admin page you can make it private with a password for family and friends, and switch back any time.
+
 ## Cost
 
 Free. GitHub Pages, Cloudflare Workers and Garmin MapShare are free for this. Maps are free too, unless you choose Google Maps in the setup guide, which needs a card on file with Google (a personal tracker normally stays within Google's free monthly allowance).

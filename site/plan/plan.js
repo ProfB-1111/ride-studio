@@ -1017,6 +1017,10 @@
       // the Worker address from ../settings.js (loaded by index.html)
       if (window.TRACKER_SETTINGS?.workerUrl) S.api = window.TRACKER_SETTINGS.workerUrl.replace(/\/$/, "");
     } catch (e) { /* use the fallback */ }
+    // Private tracker: ask for the viewer password once (skipped offline).
+    try {
+      if (navigator.onLine && S.api) await window.trackerUnlock?.(await (await fetch(`${S.api}/config`, { cache: "no-store" })).json());
+    } catch (e) { /* offline or no Worker yet */ }
     initMap();
     profileGestures();
     $("btn-a-here").addEventListener("click", () => locate(true));

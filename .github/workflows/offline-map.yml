@@ -35,6 +35,7 @@ jobs:
     timeout-minutes: 120
     env:
       GH_TOKEN: ${{ github.token }}
+      VIEW_KEY: ${{ secrets.TRACKER_VIEW_PASSWORD }}  # only needed if the tracker is private
       MAXZOOM: ${{ github.event.inputs.maxzoom || '14' }}
     steps:
       - uses: actions/checkout@v4

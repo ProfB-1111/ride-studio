@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Set up your ride tracker</title>
-<link rel="stylesheet" href="css/setup.css?v=202612141151" />
+<link rel="stylesheet" href="css/setup.css?v=202612141205" />
 </head>
 <body>
 <main class="guide">
@@ -186,6 +186,7 @@
       <li><b>Ride starts at</b>: for loops, choose the file the ride begins with and which way you ride it.</li>
       <li><b>Days and recorded tracks</b>: add the GPX your device recorded to fill gaps with your exact path; remove a day (say, a test) and bring it back later.</li>
       <li><b>Ride status</b>: archive a finished ride so it's kept for good.</li>
+      <li><b>Who can see your map</b>: switch your map, album and planner to <b>Private</b> with a password you give to family and friends, and back to public, any time. (For full privacy, also put a password on your MapShare page and add it in Cloudflare as a secret named <code>MAPSHARE_PASSWORD</code>. If you use the planner's offline maps while private, add your viewer password on GitHub too: your copy → <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → <b>New repository secret</b>, named <code>TRACKER_VIEW_PASSWORD</code>.)</li>
     </ul>
 
     <h3><a href="routes.html">Route workshop</a>: tidy GPX files</h3>
@@ -217,6 +218,6 @@
 </main>
 <div id="toast" class="toast" hidden></div>
 <script src="settings.js"></script>
-<script src="js/setup.js?v=202612141151"></script>
+<script src="js/setup.js?v=202612141205"></script>
 </body>
 </html>

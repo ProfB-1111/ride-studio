@@ -46,6 +46,11 @@
   button:disabled { opacity: 0.55; cursor: default; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .back { background: none; border: 0; padding: 8px 0; color: var(--alt); min-height: 40px; }
+  .privacy { margin-top: 22px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  .privacy h2 { margin: 0 0 8px; font-size: 1.05rem; }
+  .priv-switch { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .priv-switch input { width: 22px; height: 22px; margin-top: 1px; flex: 0 0 auto; }
+  #priv-box { margin-top: 10px; }
   .card { width: 100%; text-align: left; display: block; background: var(--panel); border: 1px solid var(--line);
     border-radius: 10px; padding: 14px; margin-bottom: 10px; font-weight: 400; }
   .card b { display: block; font-size: 1.05rem; }
@@ -108,6 +113,20 @@
     </div>
     <div id="ride-cards"></div>
     <div id="import-box"></div>
+
+    <div class="privacy" id="privacy">
+      <h2>Who can see your map</h2>
+      <label class="priv-switch"><input type="checkbox" id="priv-on" /> <span><b>Private</b>: only people with a password can open your map, photo album and planner</span></label>
+      <div id="priv-box" hidden>
+        <label for="priv-pw">Password for family and friends</label>
+        <div class="row">
+          <input id="priv-pw" type="text" autocomplete="off" spellcheck="false" placeholder="At least 4 characters" style="flex:1;min-width:0" />
+          <button id="priv-save" class="primary" type="button">Save password</button>
+        </div>
+        <p class="hint">Not your admin password: this is the one you give out. Each person types it once on their phone or computer. Changing it here signs everyone out until they type the new one.</p>
+      </div>
+      <p id="priv-msg" class="hint"></p>
+    </div>
     <p class="hint"><a href="./" id="public-link">Open the public map</a> · <a href="album.html">Photo album</a> · <a href="plan/">Offline planner</a> · <a href="routes.html">Route workshop</a> · <a href="setup.html">Setup guide</a> · <button id="btn-logout" class="back" type="button" style="font:inherit;color:var(--alt);text-decoration:underline">Sign out</button></p>
   </section>
 
@@ -190,8 +209,10 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@photostructure/tz-lookup@11.8.0/tz.js"></script>
 <script src="settings.js"></script>
+<script>window.TRACKER_NO_GATE = true;</script>
+<script src="js/viewkey.js"></script>
 <script src="js/boot.js"></script>
-<script src="js/geo.js?v=202612141151"></script>
-<script src="js/admin.js?v=202612141151"></script>
+<script src="js/geo.js?v=202612141205"></script>
+<script src="js/admin.js?v=202612141205"></script>
 </body>
 </html>

@@ -1453,7 +1453,7 @@
     if (!T.api || !T.pw) return signedOut();
     try {
       await tapi("GET", "/admin/check");
-      T.rides = await (await fetch(`${T.api}/rides`, { cache: "no-store" })).json();
+      T.rides = await tapi("GET", "/rides");
     } catch (e) {
       return signedOut();
     }
