@@ -528,7 +528,7 @@
       const locate = document.createElement("button");
       locate.type = "button";
       locate.className = "small";
-      locate.textContent = "Locate";
+      locate.textContent = "Show";
       locate.addEventListener("click", () => openPreview(r.id));
       const del = document.createElement("button");
       del.type = "button";
@@ -808,8 +808,8 @@
     if (fit && !target.isEmpty()) preview.map.fitBounds(target, 24);
     const name = (ride.routes || []).find((r) => r.id === preview.highlight)?.name;
     $("preview-msg").textContent = name
-      ? `Orange: "${name}". Tap another line or Locate to switch. Faded lines are hidden from the public map.`
-      : "Tap Locate on a route (or a line on the map) to highlight it in orange. Faded lines are hidden from the public map.";
+      ? `Orange: "${name}". Tap another line or Show to switch. Faded lines are hidden from the public map.`
+      : "Tap Show on a route (or a line on the map) to highlight it in orange. Faded lines are hidden from the public map.";
   }
 
   // Start (green dot) and finish (checkered flag) of each route file: main
@@ -822,19 +822,30 @@
       const st = state.ride.start;
       const sd = st && shownMains.find((d) => d.route.id === st.route);
       const chain = Progress.build([], shownMains.flatMap((d) => d.geo.features || []), () => [], [], sd ? { features: sd.geo.features, reverse: !!st.reverse } : null).route.lines;
-      chain.forEach((l) => lines.push({ coords: l.coords, faded: false }));
+      // A chain line belongs to the selected route if its ends match one of that route's lines (either way round).
+      const hlD = shownMains.find((d) => d.route.id === preview.highlight);
+      const key = (c) => `${c[0].toFixed(5)},${c[1].toFixed(5)}`;
+      const hlEnds = new Set();
+      (hlD?.geo.features || []).forEach((f) => {
+        const g = f.geometry || {};
+        (g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : []).forEach((c) => {
+          if (c.length > 1) { hlEnds.add(key(c[0]) + "|" + key(c[c.length - 1])); hlEnds.add(key(c[c.length - 1]) + "|" + key(c[0])); }
+        });
+      });
+      chain.forEach((l) => lines.push({ coords: l.coords, faded: false, hl: l.coords.length > 1 && hlEnds.has(key(l.coords[0]) + "|" + key(l.coords[l.coords.length - 1])) }));
     }
     datas.filter((d) => d.route.role !== "main" && d.geo).forEach((d) => (d.geo.features || []).forEach((f) => {
       const g = f.geometry || {};
-      (g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : []).forEach((c) => lines.push({ coords: c, faded: d.route.visible === false }));
+      (g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : []).forEach((c) => lines.push({ coords: c, faded: d.route.visible === false, hl: d.route.id === preview.highlight }));
     }));
-    const icons = Geo.startFinishIcons(1, { bold: true });
+    const normal = Geo.startFinishIcons(0.85), bold = Geo.startFinishIcons(1, { bold: true });
     lines.forEach((l) => {
       if (l.coords.length < 2) return;
       const at = (c) => ({ lat: c[1], lng: c[0] });
+      const icons = l.hl ? bold : normal, z = l.hl ? 1000 : 5;
       preview.arrows.push(
-        new google.maps.Marker({ map: preview.map, position: at(l.coords[0]), clickable: false, zIndex: 1000, opacity: l.faded ? 0.5 : 1, title: "Start", icon: icons.start }),
-        new google.maps.Marker({ map: preview.map, position: at(l.coords[l.coords.length - 1]), clickable: false, zIndex: 1001, opacity: l.faded ? 0.5 : 1, title: "Finish", icon: icons.finish }),
+        new google.maps.Marker({ map: preview.map, position: at(l.coords[0]), clickable: false, zIndex: z, opacity: l.faded ? 0.5 : 1, title: "Start", icon: icons.start }),
+        new google.maps.Marker({ map: preview.map, position: at(l.coords[l.coords.length - 1]), clickable: false, zIndex: z + 1, opacity: l.faded ? 0.5 : 1, title: "Finish", icon: icons.finish }),
       );
     });
   }
