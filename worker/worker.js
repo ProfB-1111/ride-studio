@@ -1,5 +1,5 @@
 /**
- * bikepacking-feed — Cloudflare Worker (backend for the ride tracker)
+ * ride-tracker — Cloudflare Worker (backend for the ride tracker)
  *
  * Stores rides and their GPX routes in Workers KV, serves them to the
  * public site, and proxies Garmin's MapShare feed (browsers can't read it
@@ -515,7 +515,7 @@ function garminDate(d) {
 
 async function fetchGarmin(d1, d2) {
   const u = `https://share.garmin.com/Feed/Share/${MAPSHARE_ID}?d1=${garminDate(d1)}&d2=${garminDate(d2)}`;
-  const res = await fetch(u, { headers: { "User-Agent": "bikepacking-feed" } });
+  const res = await fetch(u, { headers: { "User-Agent": "ride-tracker" } });
   if (!res.ok) throw httpError(502, `Garmin returned ${res.status}`);
   return res.text();
 }
