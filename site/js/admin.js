@@ -84,10 +84,13 @@
     return id ? `https://drive.google.com/drive/folders/${id}` : "";
   }
 
-  // Timezone for the ride's start: the main route's first point.
+  // Timezone for the ride's start: the chosen start (route + end), else the
+  // first main route's first point.
   function rideTimezone(ride) {
-    const main = (ride.routes || []).find((r) => r.role === "main") || (ride.routes || [])[0];
-    if (main?.firstPoint) return { tz: Geo.tzAt(main.firstPoint[0], main.firstPoint[1]), fromRoute: true, routeName: main.name };
+    const chosen = ride.start && (ride.routes || []).find((r) => r.id === ride.start.route && r.role === "main");
+    const main = chosen || (ride.routes || []).find((r) => r.role === "main") || (ride.routes || [])[0];
+    const pt = chosen && ride.start.reverse && main.lastPoint ? main.lastPoint : main?.firstPoint;
+    if (pt) return { tz: Geo.tzAt(pt[0], pt[1]), fromRoute: true, routeName: main.name };
     return { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, fromRoute: false };
   }
 
@@ -245,6 +248,8 @@
       toast(e.message, true);
       return openList();
     }
+    // Keep the start time in step with the start route's time zone.
+    try { await resyncStart(); } catch (e) { /* not critical */ }
     fillForm();
     if (!$("preview-wrap").hidden) closePreview();
     renderRide();
@@ -385,7 +390,24 @@
   }
 
   // ---------- routes ----------
+  // "Ride starts at": a main route and which end, or automatic.
+  function renderStartPicker() {
+    const sel = $("start-route");
+    const ride = state.ride;
+    const mains = (ride.routes || []).filter((r) => r.role === "main");
+    sel.textContent = "";
+    sel.append(new Option("Automatic (the loose end farthest from the other routes)", ""));
+    mains.forEach((r) => {
+      sel.append(new Option(`${r.name}: from its start (as drawn)`, `${r.id}|0`));
+      sel.append(new Option(`${r.name}: from its end (ridden backwards)`, `${r.id}|1`));
+    });
+    const s = ride.start;
+    sel.value = s && mains.some((r) => r.id === s.route) ? `${s.route}|${s.reverse ? 1 : 0}` : "";
+    $("start-row").hidden = !mains.length;
+  }
+
   function renderRoutes() {
+    renderStartPicker();
     const list = $("route-list");
     list.textContent = "";
     const routes = state.ride.routes || [];
@@ -481,6 +503,21 @@
   }
 
   // Several files can be picked at once; each is added as a main route.
+  $("start-route").addEventListener("change", async () => {
+    const v = $("start-route").value;
+    const start = v ? { route: v.split("|")[0], reverse: v.split("|")[1] === "1" } : null;
+    await busy(null, async () => {
+      // one write: the start time zone may move with the start
+      const body = { start };
+      const next = { ...state.ride, start };
+      if (next.startDate) body.startUtc = startUtcFor(next.startDate, next);
+      state.ride = await api("PUT", `/admin/rides/${state.ride.id}`, body);
+      if (v && !state.ride.start) { toast("Not saved: your Worker doesn't know this setting yet. Paste the new worker.js into Cloudflare and deploy.", true); renderRide(); return; }
+      renderRide();
+      toast(v ? "Start set" : "Start: automatic");
+    });
+  });
+
   $("route-file").addEventListener("change", async (e) => {
     const files = [...e.target.files];
     e.target.value = "";

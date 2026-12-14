@@ -1,11 +1,14 @@
 /**
  * progress.js — turns GPS pings into per-day progress along the planned route.
  *
- *   Progress.build(pings, mainRoutes, splitSegments, trail) → days[]
+ *   Progress.build(pings, mainRoutes, splitSegments, trail, start) → days[]
  *     pings:         sorted GeoJSON Point features with properties.timestamp + tz
  *     mainRoutes:    GeoJSON features (LineString / MultiLineString) of main routes
  *     splitSegments: fn(sortedPoints) → arrays of points with no gap/tracking-off break
  *     trail:         optional recorded device track [[unixSec, lon, lat], …]
+ *     start:         optional { features, reverse }: the main route the ride starts
+ *                    on (its first line; with reverse, its last line from the end).
+ *                    Without it the start is guessed (see chainOrder).
  *
  *   day = { key, color, pings[], trailPoints, paths[{coords:[[lon,lat]…], recorded}],
  *           meters, ranges[{from, to}] }   ← stretches of the planned route ridden
@@ -50,11 +53,17 @@
   // (including the wrap from the last colour back to the first).
   const DAY_COLORS = ["#e6194b", "#7b2ff7", "#ff6d00", "#009e8e", "#d6007c", "#3d2b8f", "#ff9f00"];
 
-  function build(pings, mainRoutes, splitSegments, trail) {
+  function build(pings, mainRoutes, splitSegments, trail, start) {
     let lines = prepareLines(mainRoutes);
     const proj = projection(lines, pings);
     lines.forEach((l) => (l.xy = l.coords.map(proj)));
-    lines = chainOrder(lines);
+    let fixed = null;
+    if (start && start.features) {
+      const mine = new Set(prepareLines(start.features).map((l) => l.coords));
+      const idx = lines.map((l, i) => (mine.has(l.coords) ? i : -1)).filter((i) => i >= 0);
+      if (idx.length) fixed = { i: start.reverse ? idx[idx.length - 1] : idx[0], which: start.reverse ? 1 : 0 };
+    }
+    lines = chainOrder(lines, fixed);
     let offset = 0;
     lines.forEach((l) => {
       l.cum = [0];
@@ -197,14 +206,16 @@
   }
 
   // Orders the main-route lines start→finish: the route's start is the line
-  // end farthest from every other line's ends; then each next line is the one
-  // with an end nearest the current finish, reversed if drawn the other way.
-  function chainOrder(lines) {
-    if (lines.length < 2) return lines;
+  // end farthest from every other line's ends (or the one chosen on the admin
+  // page: fixed = { i, which }); then each next line is the one with an end
+  // nearest the current finish, reversed if drawn the other way.
+  function chainOrder(lines, fixed) {
+    const reverse1 = (l) => ({ coords: l.coords.slice().reverse(), xy: l.xy.slice().reverse(), flipped: !l.flipped });
+    if (lines.length < 2) return fixed && fixed.which === 1 ? lines.map(reverse1) : lines;
     const ends = (l) => [l.xy[0], l.xy[l.xy.length - 1]];
     const reverse = (l) => ({ coords: l.coords.slice().reverse(), xy: l.xy.slice().reverse(), flipped: !l.flipped });
-    let start = null;
-    lines.forEach((l, i) => {
+    let start = fixed ? { ...fixed } : null;
+    if (!fixed) lines.forEach((l, i) => {
       ends(l).forEach((pt, which) => {
         let near = Infinity;
         lines.forEach((o, j) => { if (j !== i) ends(o).forEach((q) => (near = Math.min(near, dist(pt, q)))); });
@@ -229,7 +240,7 @@
     // Both ends of a point-to-point route look alike; ride it the way most
     // files are drawn (so climbs stay climbs).
     const flipped = out.filter((l) => l.flipped).length;
-    if (flipped * 2 > out.length) return out.reverse().map(reverse);
+    if (!fixed && flipped * 2 > out.length) return out.reverse().map(reverse);
     return out;
   }
 

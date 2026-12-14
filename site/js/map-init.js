@@ -143,6 +143,7 @@ async function loadRide(summary) {
   const [routes, track] = await Promise.all([
     Promise.all(
       visible.map(async (r) => ({
+        id: r.id,
         name: r.name,
         role: r.role,
         data: await loadJSON(`${api}/rides/${ride.id}/routes/${r.id}?v=${r.version || ride.version}`).catch((e) => {
@@ -177,11 +178,14 @@ function addTimezones(track) {
 
 // Timezone at the start of the main route; used before any ping exists.
 function routeTimezone(ride) {
-  const main = ride.routes.find((r) => r.role === "main") || ride.routes[0];
-  const line = main?.data.features.find((f) => f.geometry.type !== "Point");
-  if (!line) return Intl.DateTimeFormat().resolvedOptions().timeZone;
-  let c = line.geometry.coordinates;
-  while (typeof c[0] !== "number") c = c[0];
+  const chosen = ride.start && ride.routes.find((r) => r.id === ride.start.route && r.role === "main");
+  const main = chosen || ride.routes.find((r) => r.role === "main") || ride.routes[0];
+  const lines = (main?.data.features || []).filter((f) => f.geometry.type !== "Point");
+  if (!lines.length) return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const fromEnd = !!(chosen && ride.start.reverse);
+  let c = (fromEnd ? lines[lines.length - 1] : lines[0]).geometry.coordinates;
+  if (fromEnd) { while (typeof c[c.length - 1][0] !== "number") c = c[c.length - 1]; c = c[c.length - 1]; }
+  else { while (typeof c[0] !== "number") c = c[0]; }
   return Geo.tzAt(c[0], c[1]);
 }
 

@@ -28,6 +28,7 @@
  *   GET    /admin/check
  *   POST   /admin/rides                       create  {name, startDate, startUtc, intervalMin, photosFolderId, note}
  *   PUT    /admin/rides/<id>                  update  any of the above, endUtc, routes (order/name/role/visible),
+ *                                             start {route, reverse} | null — where the ride starts,
  *                                             excluded [{from, to, label}] — removed time ranges: their pings,
  *                                             recorded-track points and photos are hidden everywhere (reversible)
  *                                             (role: "main" or "alt"; any number of each)
@@ -187,6 +188,7 @@ async function handleAdmin(request, env, url, p) {
       meta.role = url.searchParams.get("role") ? role : meta.role || role;
       meta.points = countPoints(geo);
       meta.firstPoint = firstPoint(geo);
+      meta.lastPoint = lastPoint(geo);
       meta.hasEle = hasEle(geo);
       meta.version = Date.now();
       if (!existing) ride.routes.push(meta);
@@ -196,6 +198,7 @@ async function handleAdmin(request, env, url, p) {
     if (m === "DELETE") {
       await env.RIDES.delete(`route:${ride.id}:${rid}`);
       ride.routes = ride.routes.filter((r) => r.id !== rid);
+      if (ride.start && ride.start.route === rid) ride.start = null;
       await saveRide(env, ride);
       return json(publicRide(ride));
     }
@@ -261,6 +264,11 @@ async function handleAdmin(request, env, url, p) {
 function applyRideFields(ride, body) {
   if ("name" in body) ride.name = cleanText(body.name, 80) || ride.name;
   if ("note" in body) ride.note = cleanText(body.note, 300);
+  // Where the ride starts: a main route and which end (null = work it out).
+  if ("start" in body) {
+    const s = body.start;
+    ride.start = s && typeof s.route === "string" && ride.routes.some((r) => r.id === s.route) ? { route: s.route, reverse: !!s.reverse } : null;
+  }
   if ("startDate" in body) ride.startDate = /^\d{4}-\d{2}-\d{2}$/.test(body.startDate || "") ? body.startDate : null;
   if ("startUtc" in body) ride.startUtc = body.startUtc ? parseDate(body.startUtc, "startUtc").toISOString() : null;
   if ("endUtc" in body) ride.endUtc = body.endUtc ? parseDate(body.endUtc, "endUtc").toISOString() : null;
@@ -412,6 +420,14 @@ function countPoints(geo) {
 function hasEle(geo) {
   const line = geo.features.find((f) => f.geometry.type === "LineString");
   return !!line && Number.isFinite(line.geometry.coordinates[0][2]);
+}
+
+function lastPoint(geo) {
+  const lines = geo.features.filter((f) => f.geometry.type !== "Point");
+  let c = lines[lines.length - 1].geometry.coordinates;
+  while (typeof c[c.length - 1][0] !== "number") c = c[c.length - 1];
+  const p = c[c.length - 1];
+  return [p[0], p[1]];
 }
 
 function firstPoint(geo) {

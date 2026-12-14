@@ -69,7 +69,7 @@ window.tracker = { ride: null, trail: [], trackData: null };
     $("back-link").href = `./?ride=${encodeURIComponent(ride.id)}`;
     const visible = (ride.routes || []).filter((r) => r.visible !== false);
     const [routes, track, trail] = await Promise.all([
-      Promise.all(visible.map(async (r) => ({ role: r.role, data: await getJson(`${A.api}/rides/${ride.id}/routes/${r.id}?v=${r.version || ride.version}`).catch(() => null) }))),
+      Promise.all(visible.map(async (r) => ({ id: r.id, role: r.role, data: await getJson(`${A.api}/rides/${ride.id}/routes/${r.id}?v=${r.version || ride.version}`).catch(() => null) }))),
       status === "planned" ? { features: [] } : getJson(`${A.api}/rides/${ride.id}/track${status === "archived" ? `?v=${ride.version}` : ""}`),
       ride.trailPoints > 0 ? getJson(`${A.api}/rides/${ride.id}/trail?v=${ride.trailVersion || ride.version}`).catch(() => []) : [],
     ]);
@@ -96,7 +96,8 @@ window.tracker = { ride: null, trail: [], trackData: null };
       return out;
     };
     const mains = A.routes.filter((r) => r.role !== "alt").flatMap((r) => r.data.features);
-    A.days = Progress.build(track.features, mains, split, trail);
+    const sr = ride.start && A.routes.find((r) => r.id === ride.start.route && r.role !== "alt");
+    A.days = Progress.build(track.features, mains, split, trail, sr ? { features: sr.data.features, reverse: !!ride.start.reverse } : null);
     A.colorOf = new Map(A.days.map((d) => [d.key, d.color]));
 
     // Photos, exactly as the map page places them.

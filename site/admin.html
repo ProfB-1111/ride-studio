@@ -147,6 +147,11 @@
       <button id="btn-preview" class="small" type="button">Preview on map</button>
       <span class="hint" style="margin:0">Blue: main · Brown: alternate</span>
     </div>
+    <div id="start-row" class="row" style="margin-top:10px" hidden>
+      <label for="start-route" style="font-weight:600">Ride starts at</label>
+      <select id="start-route" style="flex:1;min-width:0"></select>
+      <span class="hint" style="margin:0;flex-basis:100%">For a loop, pick the file the ride begins with and which way you ride it. Miles, days and the elevation profile count from there.</span>
+    </div>
     <div id="route-list" style="margin-top:10px"></div>
     <div class="row">
       <span class="btn file-btn small">Add route files (GPX, KML)<input id="route-file" type="file" multiple accept=".gpx,.kml,.geojson,.json,application/gpx+xml,application/vnd.google-earth.kml+xml" /></span>
@@ -185,7 +190,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@photostructure/tz-lookup@11.8.0/tz.js"></script>
 <script src="settings.js"></script>
 <script src="js/boot.js"></script>
-<script src="js/geo.js?v=202612140912"></script>
-<script src="js/admin.js?v=202612140912"></script>
+<script src="js/geo.js?v=202612140958"></script>
+<script src="js/admin.js?v=202612140958"></script>
 </body>
 </html>

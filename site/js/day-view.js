@@ -23,6 +23,13 @@ function fmtDist(meters) {
   return Units.fmtDist(meters);
 }
 
+// The start chosen on the admin page, if it's still a main route.
+function rideStart() {
+  const s = window.tracker.ride?.start;
+  const r = s && (window.tracker.ride?.routes || []).find((x) => x.id === s.route && x.role === "main");
+  return r ? { features: r.data.features, reverse: !!s.reverse } : null;
+}
+
 function mainRouteFeatures() {
   return (window.tracker.ride?.routes || [])
     .filter((r) => r.role === "main")
@@ -33,7 +40,7 @@ function mainRouteFeatures() {
 
 function buildDays() {
   const pings = sortedTrackFeatures(window.tracker.trackData.features);
-  const days = Progress.build(pings, mainRouteFeatures(), splitIntoTrackSegments, window.tracker.trail);
+  const days = Progress.build(pings, mainRouteFeatures(), splitIntoTrackSegments, window.tracker.trail, rideStart());
   // Days that only have photos (tracker off) still get a list entry.
   (window.tracker.photoDayKeys || []).forEach((k) => {
     if (!days.some((d) => d.key === k)) days.push({ key: k, color: "#888888", pings: [], paths: [], meters: 0 });
