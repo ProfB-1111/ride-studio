@@ -335,5 +335,63 @@
     };
   }
 
-  window.Geo = { startFinishIcons, parseRoute, parseTrack, simplify, hasElevation, tzAt, dateKey, clock, clockBoth, tzLabel, zonedToUtc, ROUTE_COLORS, routeLineOptions };
+  // Climb and descent along a line, robust to noisy elevation data (DEM
+  // spikes where a route hugs a cliff or the sea, GPS jitter, dense points).
+  // pts: [{d: metres along the line, e: metres}]. Resample every 20 m, take a
+  // 5-sample median (kills single spikes), a ~140 m moving average (kills
+  // jitter), then count only rises/falls of 4 m or more. Real climbs keep
+  // their size; sawtooth noise stops adding up.
+  function climbStats(pts) {
+    let run = -Infinity;   // distances must not go backwards (pings can)
+    const p = (pts || []).filter((q) => Number.isFinite(q.e) && Number.isFinite(q.d)).map((q) => ({ d: (run = Math.max(run, q.d)), e: q.e }));
+    if (p.length < 2) return { up: 0, down: 0 };
+    const d0 = p[0].d, span = p[p.length - 1].d - d0;
+    const STEP = Math.max(20, span / 20000), BAND = 4;
+    let es;
+    if (span < STEP * 6) es = p.map((q) => q.e);           // too short to smooth
+    else {
+      const n = Math.floor(span / STEP) + 1, grid = new Array(n);
+      for (let k = 0, j = 0; k < n; k++) {
+        const d = d0 + k * STEP;
+        while (j < p.length - 2 && p[j + 1].d < d) j++;
+        const a = p[j], b = p[j + 1], t = b.d > a.d ? Math.min(1, Math.max(0, (d - a.d) / (b.d - a.d))) : 0;
+        grid[k] = a.e + (b.e - a.e) * t;
+      }
+      grid.push(p[p.length - 1].e);
+      const med = grid.map((_, k) => {
+        const w = grid.slice(Math.max(0, k - 2), k + 3).sort((x, y) => x - y);
+        return w[w.length >> 1];
+      });
+      const R = Math.round(70 / STEP) || 1;
+      let sum = 0; const pre = [0];
+      med.forEach((v) => pre.push((sum += v)));
+      es = med.map((_, k) => {
+        const lo = Math.max(0, k - R), hi = Math.min(med.length - 1, k + R);
+        return (pre[hi + 1] - pre[lo]) / (hi - lo + 1);
+      });
+    }
+    let up = 0, down = 0, ref = es[0];
+    for (let k = 1; k < es.length; k++) {
+      const d = es[k] - ref;
+      if (d >= BAND) { up += d; ref = es[k]; }
+      else if (d <= -BAND) { down -= d; ref = es[k]; }
+    }
+    return { up, down };
+  }
+
+  // Same, for [lon, lat, ele] coordinates (distance worked out here).
+  function climbOfCoords(coords) {
+    let d = 0; const pts = [];
+    (coords || []).forEach((c, i) => {
+      if (i) {
+        const a = coords[i - 1], r = Math.PI / 180;
+        const x = (c[0] - a[0]) * r * Math.cos(((c[1] + a[1]) / 2) * r), y = (c[1] - a[1]) * r;
+        d += 6371000 * Math.sqrt(x * x + y * y);
+      }
+      pts.push({ d, e: c[2] });
+    });
+    return climbStats(pts);
+  }
+
+  window.Geo = { climbStats, climbOfCoords, startFinishIcons, parseRoute, parseTrack, simplify, hasElevation, tzAt, dateKey, clock, clockBoth, tzLabel, zonedToUtc, ROUTE_COLORS, routeLineOptions };
 })();

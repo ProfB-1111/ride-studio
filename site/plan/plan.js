@@ -22,7 +22,6 @@
   const DATA_CACHE = "plan-data-v1";
   const NET_TIMEOUT_MS = 5000;
   const TAP_PX = 44;          // a map tap this close to the route picks a point
-  const HYSTERESIS_M = 3;     // climb/descent ignore wiggles smaller than this
   const GLYPHS = "https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf";
   const SPRITE = "https://protomaps.github.io/basemaps-assets/sprites/v4/light";
   const PREF_KEY = "ridePlanner.v1";
@@ -161,15 +160,10 @@
     if (m1 < m0) [m0, m1] = [m1, m0];
     const inner = route.pts.filter((p) => p.m > m0 && p.m < m1);
     const pts = [pointAt(route, m0), ...inner, pointAt(route, m1)].filter((p) => p.e != null);
-    let up = 0, down = 0, hi = -Infinity, lo = Infinity;
-    let anchor = pts.length ? pts[0].e : null;
-    pts.forEach((p) => {
-      hi = Math.max(hi, p.e);
-      lo = Math.min(lo, p.e);
-      const d = p.e - anchor;
-      if (d >= HYSTERESIS_M) { up += d; anchor = p.e; }
-      else if (d <= -HYSTERESIS_M) { down -= d; anchor = p.e; }
-    });
+    let hi = -Infinity, lo = Infinity;
+    pts.forEach((p) => { hi = Math.max(hi, p.e); lo = Math.min(lo, p.e); });
+    // Smoothed, so noisy elevation (DEM spikes, jitter) doesn't add up to phantom climbing.
+    const { up, down } = Geo.climbStats(pts.map((p) => ({ d: p.m, e: p.e })));
     return { dist: m1 - m0, up, down, hi, lo, hasEle: pts.length > 1, m0, m1 };
   }
 

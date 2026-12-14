@@ -274,12 +274,7 @@
     P.scale = { x0, x1, W };
 
     // stats for what's in view
-    let up = 0, down = 0;
-    const sv = visible;
-    for (let i = 1; i < sv.length; i++) {
-      const d = sv[i].e - sv[i - 1].e;
-      if (d > 0) up += d; else down -= d;
-    }
+    const { up, down } = Geo.climbStats(visible.map((p) => ({ d: p.m, e: p.e })));
     $("profile-stats").textContent = `In view: ${Units.fmtDist(x1 - x0)} · ↑ ${Units.fmtElev(up)} · ↓ ${Units.fmtElev(down)}`;
   }
 

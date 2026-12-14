@@ -1221,18 +1221,8 @@
   // drag to see a spot on the map; tap to set A, tap again for B.
 
   const hasEle = (p) => p.filter((c) => Number.isFinite(c[2])).length >= p.length * 0.9;
-  // Climb and descent with a small dead band so GPS/DEM noise doesn't add up.
-  function climb(pts) {
-    let up = 0, down = 0, ref = null;
-    pts.forEach((c) => {
-      const e = c[2];
-      if (!Number.isFinite(e)) return;
-      if (ref == null) { ref = e; return; }
-      if (e - ref >= 3) { up += e - ref; ref = e; }
-      else if (ref - e >= 3) { down += ref - e; ref = e; }
-    });
-    return { up, down };
-  }
+  // Climb and descent, smoothed so GPS/DEM noise doesn't add up (see Geo.climbStats).
+  const climb = (pts) => Geo.climbOfCoords(pts);
   const fmtUpDown = (c) => `↑ ${Units.fmtElev(c.up)} ↓ ${Units.fmtElev(c.down)}`;
 
   const P = { f: null, pts: [], total: 0, ro: null, hover: null, busy: false };
