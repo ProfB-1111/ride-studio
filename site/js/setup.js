@@ -1,0 +1,296 @@
+/**
+ * setup.js — the setup guide (setup.html).
+ *
+ * Works out this copy's GitHub name and site address from where the page is
+ * served, fills them into the instructions, builds the exact text to paste
+ * into Google, Cloudflare and GitHub, and checks every piece ("Check my
+ * setup"). What's typed is remembered in this browser (not the password).
+ */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const KEY = "rideTrackerSetup.v1";
+  const FIELDS = ["mapshare", "gkey", "worker", "folder", "gh-user", "gh-repo"];
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { saved = {}; }
+  const remember = () => {
+    const out = {};
+    FIELDS.forEach((f) => ($(f) ? (out[f] = $(f).value.trim()) : null));
+    out.maps = mapsChoice();
+    try { localStorage.setItem(KEY, JSON.stringify(out)); } catch (e) { /* private window */ }
+  };
+
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => (t.hidden = true), 2200);
+  }
+
+  async function copy(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("Copied");
+    } catch (e) {
+      // Older browsers: select the text so it can be copied by hand.
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); toast("Copied"); } catch (err) { toast("Select the text and copy it"); }
+      ta.remove();
+    }
+  }
+
+  // ---------- where is this copy? ----------
+
+  function where() {
+    const host = location.hostname;
+    if (/\.github\.io$/i.test(host)) {
+      const user = host.split(".")[0];
+      const repo = location.pathname.split("/").filter(Boolean)[0] || "";
+      return { user, repo, own: true };
+    }
+    return { user: ($("gh-user").value || "").trim(), repo: ($("gh-repo").value || "").trim(), own: false };
+  }
+
+  const siteBase = (w) => (w.user && w.repo ? `https://${w.user}.github.io/${w.repo}/site/` : "");
+  const mapsChoice = () => document.querySelector('input[name="maps"]:checked')?.value || "free";
+
+  // "share.garmin.com/Name", a full link, or just "Name" → "Name"
+  function mapshareName(v) {
+    return String(v || "").trim().replace(/^https?:\/\//i, "").replace(/^share\.garmin\.com\//i, "").replace(/[/?#].*$/, "");
+  }
+  const workerUrl = () => {
+    let v = ($("worker").value || "").trim().replace(/\/+$/, "");
+    if (v && !/^https?:\/\//i.test(v)) v = `https://${v}`;
+    return v;
+  };
+
+  function refresh() {
+    const w = where();
+    const base = siteBase(w);
+    $("where-ok").hidden = !w.own;
+    $("where-not").hidden = w.own;
+    [["site-url", ""], ["admin-url", "admin.html"], ["site-url2", ""], ["admin-url2", "admin.html"]].forEach(([id, page]) => {
+      const a = $(id);
+      if (!a) return;
+      a.href = base ? base + page : "#";
+      if (id === "site-url" || id === "admin-url") a.textContent = base ? base + page : "(after step 1)";
+    });
+    $("referrer").textContent = w.user ? `https://${w.user}.github.io/*` : "https://YOUR-GITHUB-NAME.github.io/*";
+    $("edit-link").href = w.user && w.repo ? `https://github.com/${w.user}/${w.repo}/edit/main/site/settings.js` : "#";
+
+    const google = mapsChoice() === "google";
+    document.body.classList.toggle("free-maps", !google);
+    $("v-gname").textContent = google ? "GOOGLE_MAPS_KEY" : "GOOGLE_DRIVE_KEY";
+    $("v-gnote").textContent = google ? "Google Maps (and photos)" : "Photos only. Leave out if you skipped step 3.";
+    $("v-mapshare").textContent = mapshareName($("mapshare").value) || "(fill in step 2)";
+    $("v-gkey").textContent = ($("gkey").value || "").trim() || "(fill in step 3)";
+    $("settings-out").textContent =
+      `// Your tracker's one setting: the address of your Cloudflare Worker.\n` +
+      `// The setup page (setup.html) writes this line for you to paste in.\n` +
+      `window.TRACKER_SETTINGS = {\n  workerUrl: "${workerUrl().replace(/"/g, "")}",\n};\n`;
+    remember();
+  }
+
+  // ---------- checks ----------
+
+  function item(title) {
+    const li = document.createElement("li");
+    li.innerHTML = '<div class="t"></div><div class="fix"></div>';
+    li.querySelector(".t").textContent = `⏳ ${title}`;
+    $("checks").appendChild(li);
+    return {
+      ok(text) { li.className = "ok"; li.querySelector(".t").textContent = `✓ ${title}`; li.querySelector(".fix").textContent = text || ""; },
+      bad(text) { li.className = "bad"; li.querySelector(".t").textContent = `✗ ${title}`; li.querySelector(".fix").textContent = text; },
+      warn(text) { li.className = "warn"; li.querySelector(".t").textContent = `! ${title}`; li.querySelector(".fix").textContent = text; },
+    };
+  }
+
+  async function getJson(url, opts) {
+    const res = await fetch(url, { cache: "no-store", ...opts });
+    let body = null;
+    try { body = await res.json(); } catch (e) { /* not JSON */ }
+    return { status: res.status, ok: res.ok, body };
+  }
+
+  // Does Google Maps load with this key on this page? Google reports a bad
+  // key through window.gm_authFailure.
+  function testGoogleMaps(key) {
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (r) => { if (!done) { done = true; resolve(r); } };
+      window.gm_authFailure = () => finish({ ok: false });
+      window.__setupMapsCb = () => {
+        try {
+          const div = document.createElement("div");
+          div.style.cssText = "width:10px;height:10px;position:absolute;left:-99px";
+          document.body.appendChild(div);
+          new google.maps.Map(div, { center: { lat: 0, lng: 0 }, zoom: 2 });
+          setTimeout(() => finish({ ok: true }), 4000); // auth failures arrive within a few seconds
+        } catch (e) { finish({ ok: false }); }
+      };
+      const s = document.createElement("script");
+      s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&callback=__setupMapsCb&loading=async`;
+      s.onerror = () => finish({ ok: false, network: true });
+      document.head.appendChild(s);
+      setTimeout(() => finish({ ok: false, timeout: true }), 15000);
+    });
+  }
+
+  async function runChecks() {
+    $("checks").textContent = "";
+    $("all-done").hidden = true;
+    const w = where();
+    let allGood = true;
+    const fail = () => (allGood = false);
+
+    // 1. Website
+    const c1 = item("Your website is on");
+    if (w.own) c1.ok(`Your map: ${siteBase(w)}`);
+    else { c1.warn("Open this page on your own copy (step 1) for the full check."); fail(); }
+
+    // 5. settings.js on this site
+    const c5 = item("Website is connected to your Worker (step 5)");
+    let worker = "";
+    try {
+      const txt = await (await fetch(`settings.js?t=${Date.now()}`, { cache: "no-store" })).text();
+      worker = (/workerUrl:\s*"([^"]*)"/.exec(txt) || [])[1] || "";
+      if (!worker) { c5.bad("settings.js is still empty. Do step 5: copy the settings file, open settings.js on GitHub, paste, and commit. Then wait a minute and check again."); fail(); }
+      else if (workerUrl() && worker.replace(/\/+$/, "") !== workerUrl()) { c5.warn(`settings.js has ${worker}, but step 4 says ${workerUrl()}. If you just committed, wait a minute; otherwise redo step 5.`); fail(); }
+      else c5.ok(worker);
+    } catch (e) { c5.bad("Couldn't read settings.js on your site."); fail(); }
+    worker = (worker || workerUrl()).replace(/\/+$/, "");
+
+    // 4. Worker
+    const c4 = item("Your Cloudflare Worker answers (step 4)");
+    let cfg = null;
+    if (!worker) { c4.bad("No Worker address yet. Paste it at the end of step 4."); fail(); }
+    else {
+      try {
+        const r = await getJson(`${worker}/config`);
+        if (r.ok && r.body && "storage" in r.body) { cfg = r.body; c4.ok(); }
+        else if (r.ok) { c4.bad("The Worker answers, but it's still the 'Hello World' code. Do step 4.3: Edit code → paste the Worker code → Deploy."); fail(); }
+        else { c4.bad(`The Worker answered with an error (${r.status}). Paste the Worker code again and Deploy (step 4.3).`); fail(); }
+      } catch (e) { c4.bad("Can't reach the Worker. Check the address in step 4 (it ends in .workers.dev) and that you clicked Deploy."); fail(); }
+    }
+
+    if (cfg) {
+      const cs = item("Storage is connected (step 4.5)");
+      if (cfg.storage) cs.ok(); else { cs.bad("Worker → Bindings → Add binding → KV namespace. Name it exactly RIDES and pick your 'rides' storage. Then Deploy."); fail(); }
+
+      const cp = item("Admin password is set (step 4.6)");
+      if (cfg.adminPassword) cp.ok(); else { cp.bad("Worker → Settings → Variables and Secrets → Add → type Secret, name ADMIN_PASSWORD, value: your password. Then Deploy."); fail(); }
+
+      // Garmin
+      const cg = item("Garmin MapShare answers (step 2)");
+      if (!cfg.mapshareId) { cg.bad("MAPSHARE_ID isn't set in Cloudflare (step 4.6)."); fail(); }
+      else {
+        try {
+          const r = await getJson(`${worker}/mapshare-check`);
+          const b = r.body || {};
+          if (b.ok && b.points) cg.ok(`MapShare "${cfg.mapshareId}" found. Latest position: ${b.last ? new Date(b.last).toLocaleString() : "?"}.`);
+          else if (b.ok) cg.warn(`MapShare "${cfg.mapshareId}" found, but it has no positions yet. Turn on tracking on your device for a few minutes and check again.`);
+          else if (b.problem === "password") { cg.bad("Your MapShare has a password. Turn the password off on explore.garmin.com (Social → MapShare)."); fail(); }
+          else { cg.bad(`Garmin doesn't know "${cfg.mapshareId}". Check the MapShare name (the part after share.garmin.com/) and that MapShare is On. Fix MAPSHARE_ID in Cloudflare and Deploy.`); fail(); }
+        } catch (e) { cg.bad("Couldn't ask Garmin through your Worker. Try again in a minute."); fail(); }
+      }
+
+      // Maps
+      const cm = item(cfg.googleMapsKey ? "Google Maps works on your site (step 3)" : "Map: free map (OpenStreetMap)");
+      if (!cfg.googleMapsKey) cm.ok("No Google Maps key is set, so your tracker uses the free map.");
+      else if (!w.own) cm.warn("Open this page on your own copy to test the Google Maps key (Google only allows it on your site).");
+      else {
+        const r = await testGoogleMaps(cfg.googleMapsKey);
+        if (r.ok) cm.ok();
+        else { cm.bad(`Google refused the key on this site. In Google Cloud → Credentials → your key: Websites must include https://${w.user}.github.io/* ; API restrictions must include Maps JavaScript API; Maps JavaScript API must be enabled; and a billing account must be linked. Changes can take 5 minutes.`); fail(); }
+      }
+
+      // Photos
+      const key = cfg.googleDriveKey || cfg.googleMapsKey;
+      const folder = (/folders\/([A-Za-z0-9_-]{10,})/.exec($("folder").value) || /[?&]id=([A-Za-z0-9_-]{10,})/.exec($("folder").value) || [])[1];
+      const cd = item("Photos from Google Drive (steps 3 and 7)");
+      if (!key) cd.warn("No Google key set, so photos are off. Fine if you don't want photos; otherwise do step 3 and add the key in step 4.6.");
+      else if (!folder) cd.warn("Paste a photo folder link above to test photos (optional).");
+      else {
+        try {
+          const q = new URLSearchParams({ q: `'${folder}' in parents and trashed = false`, fields: "files(id)", pageSize: "50", key });
+          const r = await getJson(`https://www.googleapis.com/drive/v3/files?${q}`);
+          if (r.ok) {
+            const n = (r.body.files || []).length;
+            cd.ok(n ? `Folder works (${n}${n === 50 ? "+" : ""} files found).` : "Folder works but is empty, or isn't shared. Share → General access: Anyone with the link.");
+          } else if (r.status === 403) { cd.bad(`Google refused the key for Drive. In Google Cloud: enable Google Drive API; the key's Websites must include https://${w.user || "YOUR-GITHUB-NAME"}.github.io/* ; and its API restrictions must include Google Drive API.`); fail(); }
+          else if (r.status === 404) { cd.bad("That folder wasn't found. In Drive: Share → General access: Anyone with the link → Copy link, and paste it again."); fail(); }
+          else { cd.bad(`Google answered ${r.status}. Check the folder link and the key.`); fail(); }
+        } catch (e) { cd.bad("Couldn't reach Google Drive."); fail(); }
+      }
+
+      // Password (only if typed)
+      const pw = $("pw").value;
+      const ca = item("Admin page sign-in");
+      if (!pw) ca.warn("Type your admin password above to test it (optional).");
+      else {
+        try {
+          const r = await getJson(`${worker}/admin/check`, { headers: { Authorization: `Bearer ${pw}` } });
+          if (r.ok) ca.ok("Password accepted.");
+          else if (r.status === 401) { ca.bad("Wrong password. It must match ADMIN_PASSWORD in Cloudflare exactly (capitals count)."); fail(); }
+          else { ca.bad(`The Worker answered ${r.status}.`); fail(); }
+        } catch (e) { ca.bad("Couldn't reach the Worker."); fail(); }
+      }
+    } else allGood = false;
+
+    $("all-done").hidden = !allGood;
+    if (allGood) $("s7").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // ---------- "Ask an AI" ----------
+
+  const STEP_NAMES = {
+    2: "Garmin MapShare: turning MapShare on and public, finding my MapShare name",
+    3: "Google Cloud: making a project and an API key, enabling APIs, restricting the key to my website",
+    4: "Cloudflare: creating a Worker, pasting code, making a KV namespace, adding a binding called RIDES, and adding variables and a secret",
+    5: "GitHub: editing the file site/settings.js in my repository and committing the change",
+    6: "Running the setup checks",
+  };
+
+  function aiPrompt(step) {
+    const checks = [...document.querySelectorAll("#checks li")].map((li) => li.innerText.replace(/\n+/g, " — ")).join("\n");
+    return `I'm setting up a personal bike-ride tracking website from a template, and I'm not very technical. Please guide me one click at a time.
+
+The setup uses: a GitHub repository with GitHub Pages turned on (the website), a Cloudflare Worker with a Workers KV namespace (the backend), Garmin MapShare (my GPS positions), ${mapsChoice() === "google" ? "a Google Cloud API key for Google Maps and Google Drive" : "a free OpenStreetMap map, and a Google Cloud API key for Google Drive photos"}.
+
+I'm on this step: ${STEP_NAMES[step] || "setup"}.
+${checks ? `\nThe setup page's checks say:\n${checks}\n` : ""}
+I'll attach a screenshot of what I see. What exactly should I click or type next? (Don't ask me for passwords or keys; I'll type those myself.)`;
+  }
+
+  // ---------- start ----------
+
+  document.addEventListener("DOMContentLoaded", () => {
+    FIELDS.forEach((f) => { if ($(f) && saved[f]) $(f).value = saved[f]; });
+    if (saved.maps) { const r = document.querySelector(`input[name="maps"][value="${saved.maps}"]`); if (r) r.checked = true; }
+    if (!saved.worker && window.TRACKER_SETTINGS?.workerUrl) $("worker").value = window.TRACKER_SETTINGS.workerUrl;
+    FIELDS.forEach((f) => $(f)?.addEventListener("input", refresh));
+    document.querySelectorAll('input[name="maps"]').forEach((r) => r.addEventListener("change", refresh));
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.copy) copy(b.dataset.copy);
+      else if (b.dataset.copyFrom) copy($(b.dataset.copyFrom).textContent.trim() + (b.dataset.copyFrom === "settings-out" ? "\n" : ""));
+      else if (b.classList.contains("ai")) copy(aiPrompt(b.dataset.step)).then(() => toast("Copied: paste it into Claude or ChatGPT with a screenshot"));
+    });
+    $("copy-worker").addEventListener("click", async () => {
+      try {
+        const code = await (await fetch(`../worker/worker.js?t=${Date.now()}`, { cache: "no-store" })).text();
+        if (!/export default/.test(code)) throw new Error("not the Worker");
+        await copy(code);
+        $("worker-size").textContent = `(${code.split("\n").length.toLocaleString()} lines copied)`;
+      } catch (e) {
+        toast("Couldn't load the Worker code. Open this page on your own copy (step 1).");
+      }
+    });
+    $("run-check").addEventListener("click", () => runChecks());
+    refresh();
+  });
+})();

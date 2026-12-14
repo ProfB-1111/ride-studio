@@ -1,0 +1,431 @@
+/**
+ * photos.js
+ *
+ * Lists the ride's Google Drive folder, places each photo and video on the
+ * map by its capture time (interpolated between GPS pings, or along a
+ * recorded track), and shows them as markers and thumbnails.
+ *
+ * Photo times come from EXIF: local wall-clock time without a timezone. Each
+ * candidate timezone the ride passes through is tried; the one whose matched
+ * position lies in that same timezone wins.
+ *
+ * Drive doesn't report when a video was recorded, so its time comes from the
+ * file name: Pixel "PXL_20260713_180730123.mp4" is UTC; other Android
+ * "VID_20260713_180730.mp4" is local time. Otherwise Drive's modified time is
+ * used and the spot is marked approximate.
+ */
+
+// The Google key comes from the Worker settings (boot.js: driveKey()).
+const LEGACY_DRIVE_FOLDER_ID = "";
+
+// Further than this from the nearest ping → placement flagged approximate.
+const APPROX_THRESHOLD_MS = 2 * 60 * 60 * 1000;
+
+let photoInfoWindow = null;
+
+function ridePhotoFolderId() {
+  const ride = window.tracker.ride || {};
+  return ride.photosFolderId || (ride.legacyDefaultPhotos ? LEGACY_DRIVE_FOLDER_ID : null);
+}
+
+// Photos count when taken between the ride's start and end (admin page:
+// start date / archive time). Uploaded recorded tracks widen that to cover
+// the whole local days they span, so an early start or a late finish
+// still gets its photos.
+function inRideWindow(utcMs) {
+  const ride = window.tracker.ride || {};
+  let start = ride.startUtc ? Date.parse(ride.startUtc) : -Infinity;
+  let end = ride.endUtc ? Date.parse(ride.endUtc) : Infinity;
+  const trail = window.tracker.trail || [];
+  if (trail.length) {
+    const first = trail[0], last = trail[trail.length - 1];
+    start = Math.min(start, localMidnight(first[0] * 1000, first[1], first[2], 0));
+    end = Math.max(end, localMidnight(last[0] * 1000, last[1], last[2], 1));
+  }
+  return utcMs >= start && utcMs < end;
+}
+
+// Times removed on the admin page (accidental recordings).
+function isRemoved(utcMs) {
+  return (window.tracker.ride?.excluded || []).some((r) => utcMs >= Date.parse(r.from) && utcMs <= Date.parse(r.to));
+}
+
+// Midnight (UTC ms) starting the local day of utcMs at (lon, lat), or the next one.
+function localMidnight(utcMs, lon, lat, plusDays) {
+  const tz = Geo.tzAt(lon, lat);
+  const [y, m, d] = Geo.dateKey(utcMs, tz).split("-").map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + plusDays));
+  return Geo.zonedToUtc([next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate(), 0, 0, 0], tz);
+}
+
+async function fetchAllPhotoFiles(folderId) {
+  const files = [];
+  let pageToken = null;
+  do {
+    const params = new URLSearchParams({
+      q: `'${folderId}' in parents and (mimeType contains 'image/' or mimeType contains 'video/') and trashed = false`,
+      fields: "nextPageToken,files(id,name,mimeType,md5Checksum,thumbnailLink,modifiedTime,imageMediaMetadata(time),videoMediaMetadata(durationMillis,width,height))",
+      key: driveKey(),
+      pageSize: "1000",
+    });
+    if (pageToken) params.set("pageToken", pageToken);
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files?${params}`);
+    if (!res.ok) throw new Error(`Drive API error ${res.status} (is the folder shared "Anyone with the link"?)`);
+    const data = await res.json();
+    files.push(...(data.files || []));
+    pageToken = data.nextPageToken || null;
+  } while (pageToken);
+  return files;
+}
+
+// The same photo or video added to the folder twice shows once: identical
+// files (same MD5 checksum), or the same name apart from a copy suffix
+// ("IMG_1234 (1).jpg", "IMG_1234 copy.jpg") with the same capture time.
+// The copy without a suffix is kept.
+function dedupeFiles(files) {
+  const base = (name) => (name || "").toLowerCase().replace(/\.[^.]+$/, "").replace(/(\s*\(\d+\)|[\s_-]*copy(\s*\d+)?)$/, "").trim();
+  const isCopy = (name) => base(name) !== (name || "").toLowerCase().replace(/\.[^.]+$/, "").trim();
+  const ordered = files.slice().sort((a, b) => isCopy(a.name) - isCopy(b.name) || (a.name || "").length - (b.name || "").length);
+  const seen = new Set();
+  const kept = [];
+  let dropped = 0;
+  ordered.forEach((f) => {
+    const time = f.imageMediaMetadata?.time || (/(PXL|VID)_\d{8}_\d{6}/.exec(f.name || "") || [])[0] || "";
+    const keys = [f.md5Checksum && `md5:${f.md5Checksum}`, time && `name:${base(f.name)}|${time}`].filter(Boolean);
+    if (keys.some((k) => seen.has(k))) { dropped++; return; }
+    keys.forEach((k) => seen.add(k));
+    kept.push(f);
+  });
+  if (dropped) console.info(`photos: ${dropped} duplicate file(s) in the Drive folder not shown`);
+  return kept;
+}
+
+// GPS pings plus any recorded device track (dense, so photos land on the
+// roads actually ridden), sorted by time.
+function buildSortedTrack(trackData, trail) {
+  return (trackData?.features || [])
+    .map((f) => ({ t: Date.parse(f.properties.timestamp), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] }))
+    .concat((trail || []).map((q) => ({ t: q[0] * 1000, lat: q[2], lng: q[1] })))
+    .sort((a, b) => a.t - b.t);
+}
+
+// Position at the photo's time, interpolated between the track points either side.
+function matchPhotoLocation(utcMs, sortedTrack) {
+  if (!sortedTrack.length) return null;
+  let lo = 0, hi = sortedTrack.length; // first point at or after utcMs
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sortedTrack[mid].t < utcMs) lo = mid + 1;
+    else hi = mid;
+  }
+  const idx = lo === sortedTrack.length ? -1 : lo;
+  let before, after;
+  if (idx === -1) before = after = sortedTrack[sortedTrack.length - 1];
+  else if (idx === 0) before = after = sortedTrack[0];
+  else [before, after] = [sortedTrack[idx - 1], sortedTrack[idx]];
+
+  const nearest = Math.min(Math.abs(utcMs - before.t), Math.abs(utcMs - after.t));
+  const frac = before.t === after.t ? 0 : Math.max(0, Math.min(1, (utcMs - before.t) / (after.t - before.t)));
+  return {
+    lat: before.lat + (after.lat - before.lat) * frac,
+    lng: before.lng + (after.lng - before.lng) * frac,
+    approximate: nearest > APPROX_THRESHOLD_MS,
+  };
+}
+
+// "2026:07:16 08:00:00" (local, no zone) → { utcMs, tz, location }
+function placePhoto(exifTime, sortedTrack, candidateZones) {
+  const m = /^(\d{4}):(\d{2}):(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/.exec(exifTime || "");
+  if (!m) return null;
+  return placeLocalFields(m.slice(1).map(Number), sortedTrack, candidateZones);
+}
+
+// A UTC time → { utcMs, tz (at the matched spot), location }
+function placeUtc(utcMs, sortedTrack, approximate) {
+  const location = matchPhotoLocation(utcMs, sortedTrack);
+  if (!location) return null;
+  if (approximate) location.approximate = true;
+  return { utcMs, tz: Geo.tzAt(location.lng, location.lat), location };
+}
+
+// A video's time: from a Pixel / Android file name, else Drive's modified time.
+function placeVideo(file, sortedTrack, candidateZones) {
+  const m = /(PXL|VID)_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/.exec(file.name || "");
+  if (m) {
+    const f = m.slice(2).map(Number);
+    if (m[1] === "PXL") return placeUtc(Date.UTC(f[0], f[1] - 1, f[2], f[3], f[4], f[5]), sortedTrack, false);
+    return placeLocalFields(f, sortedTrack, candidateZones);
+  }
+  const t = Date.parse(file.modifiedTime || "");
+  return Number.isFinite(t) ? placeUtc(t, sortedTrack, true) : null;
+}
+
+function placeLocalFields(fields, sortedTrack, candidateZones) {
+  let fallback = null;
+  for (const tz of candidateZones) {
+    const utcMs = Geo.zonedToUtc(fields, tz);
+    const location = matchPhotoLocation(utcMs, sortedTrack);
+    if (!location) return null;
+    const result = { utcMs, tz, location };
+    if (Geo.tzAt(location.lng, location.lat) === tz) return result;
+    fallback = fallback || result;
+  }
+  return fallback;
+}
+
+// White badge ringed in the photo's day colour (dashed if approximate):
+// a camera for photos, a play triangle for videos.
+function cameraIconDataUrl(ring, approximate, video) {
+  const dash = approximate ? ' stroke-dasharray="4,2.5"' : "";
+  const glyph = video
+    ? `<path d="M10.6 8.6v8.8l7-4.4z" fill="#2a2f33"/>`
+    : `<path d="M8 10h2.2l1-1.6h3.6l1 1.6H18a1 1 0 0 1 1 1v5.4a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1z" fill="#2a2f33"/><circle cx="13" cy="14" r="1.9" fill="#ffffff"/>`;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 26 26">` +
+    `<circle cx="13" cy="13" r="10.5" fill="#ffffff" stroke="${ring}" stroke-width="3"${dash}/>` +
+    glyph + `</svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
+function photoTimeLabel(photo) {
+  return `${Geo.clock(photo.utcMs, photo.tz)} ${Geo.tzLabel(photo.utcMs, photo.tz)}`;
+}
+
+function dayColor(key) {
+  return (window.tracker.days || []).find((d) => d.key === key)?.color || "#888888";
+}
+
+// Large preview: Drive serves any size via the thumbnail's =s<px> suffix.
+function buildInfoWindowContent(photo) {
+  const wrap = document.createElement("div");
+  wrap.className = "photo-infowindow";
+  const link = document.createElement("a");
+  link.href = `https://drive.google.com/file/d/${encodeURIComponent(photo.id)}/view`;
+  link.target = "_blank";
+  link.rel = "noopener";
+  const img = document.createElement("img");
+  img.src = (photo.thumbnailLink || "").replace(/=s\d+$/, "=s1000");
+  img.alt = photo.name;
+  link.appendChild(img);
+  wrap.appendChild(link);
+  if (photo.video) {
+    // Tap the still to play it here: muted (wind noise), whole frame visible,
+    // unmute from the controls. Falls back to Drive's own player.
+    link.classList.add("video-still");
+    link.addEventListener("click", (e) => {
+      e.preventDefault();
+      const video = document.createElement("video");
+      video.src = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(photo.id)}?alt=media&key=${driveKey()}`;
+      video.poster = img.src;
+      video.muted = true;
+      video.defaultMuted = true;
+      video.autoplay = true;
+      video.controls = true;
+      video.playsInline = true;
+      video.preload = "metadata";
+      video.addEventListener("error", () => {
+        const frame = document.createElement("iframe");
+        frame.src = `https://drive.google.com/file/d/${encodeURIComponent(photo.id)}/preview`;
+        frame.allow = "autoplay; fullscreen";
+        frame.allowFullscreen = true;
+        frame.title = photo.name;
+        if (photo.width && photo.height) {
+          frame.style.aspectRatio = `${photo.width} / ${photo.height}`;
+          if (photo.height > photo.width) Object.assign(frame.style, { width: "auto", height: "min(62svh, 520px)", margin: "0 auto 6px" });
+        }
+        video.replaceWith(frame);
+      }, { once: true });
+      link.replaceWith(video);
+    });
+  }
+  wrap.appendChild(photoNav(photo));
+  const time = document.createElement("div");
+  time.className = "photo-time";
+  const dur = photo.video && photo.durationMs ? ` · ${fmtDuration(photo.durationMs)}` : "";
+  time.textContent = `${dayLabel(photo.dayKey)} · ${photoTimeLabel(photo)}${dur} · ${photo.video ? "tap to play (muted)" : "tap photo for full size"}`;
+  wrap.appendChild(time);
+  if (photo.approximate) {
+    const note = document.createElement("div");
+    note.className = "photo-approx-note";
+    note.textContent = photo.video && !photo.timeFromName
+      ? "Approximate spot: recording time not in the file name"
+      : "Approximate spot: no GPS ping near this time";
+    wrap.appendChild(note);
+  }
+  return wrap;
+}
+
+// The photos the arrows step through: the focused day's, or all, in time order.
+function photoSequence() {
+  const focus = window.tracker.currentDayKey;
+  return (window.tracker.photos || []).filter((p) => !focus || p.dayKey === focus).sort((a, b) => a.utcMs - b.utcMs);
+}
+
+// ‹ 3 / 17 › under the preview.
+function photoNav(photo) {
+  const seq = photoSequence();
+  const i = seq.indexOf(photo);
+  const nav = document.createElement("div");
+  nav.className = "photo-nav";
+  const btn = (label, target, aria) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.setAttribute("aria-label", aria);
+    b.disabled = !target;
+    if (target) b.addEventListener("click", () => showPhoto(target));
+    return b;
+  };
+  const count = document.createElement("span");
+  count.textContent = i >= 0 ? `${i + 1} / ${seq.length}` : "";
+  nav.append(btn("‹", seq[i - 1], "Previous photo"), count, btn("›", seq[i + 1], "Next photo"));
+  return nav;
+}
+
+function fmtDuration(ms) {
+  const s = Math.round(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function clearPhotoMarkers() {
+  (window.tracker.photoMarkers || []).forEach((m) => m.setMap(null));
+  window.tracker.photoMarkers = [];
+}
+
+function showPhoto(photo) {
+  if (!photoInfoWindow) {
+    const w = Math.min(420, Math.round(window.innerWidth * 0.86));
+    photoInfoWindow = new google.maps.InfoWindow({ maxWidth: w });
+  }
+  photoInfoWindow.setContent(buildInfoWindowContent(photo));
+  photoInfoWindow.open({ map: window.tracker.map, anchor: photo._marker });
+}
+
+// Every photo of the ride stays on the map; a focused day just fades the rest.
+function renderPhotoMarkers() {
+  clearPhotoMarkers();
+  const focus = window.tracker.currentDayKey;
+  window.tracker.photoMarkers = (window.tracker.photos || []).map((photo) => {
+    const marker = new google.maps.Marker({
+      position: { lat: photo.lat, lng: photo.lng },
+      map: window.tracker.map,
+      title: `${dayLabel(photo.dayKey)} ${photoTimeLabel(photo)}`,
+      zIndex: 20,
+      opacity: !focus || photo.dayKey === focus ? 1 : 0.45,
+      icon: { url: cameraIconDataUrl(dayColor(photo.dayKey), photo.approximate, photo.video), scaledSize: new google.maps.Size(32, 32), anchor: new google.maps.Point(16, 16) },
+    });
+    marker.addListener("click", () => showPhoto(photo));
+    photo._marker = marker;
+    return marker;
+  });
+}
+
+function renderPhotoList(photos, emptyText) {
+  const container = document.getElementById("photo-list");
+  container.innerHTML = "";
+  if (!photos.length) {
+    const p = document.createElement("p");
+    p.className = "muted";
+    p.textContent = emptyText || "No photos for this day.";
+    container.appendChild(p);
+    return;
+  }
+  photos
+    .slice()
+    .sort((a, b) => a.utcMs - b.utcMs)
+    .forEach((photo) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "photo-item" + (photo.approximate ? " approximate" : "") + (photo.video ? " video" : "");
+      item.style.setProperty("--day", dayColor(photo.dayKey));
+      const img = document.createElement("img");
+      img.src = photo.thumbnailLink;
+      img.alt = photo.name;
+      img.loading = "lazy";
+      item.appendChild(img);
+      const meta = document.createElement("div");
+      meta.className = "photo-item-meta";
+      const time = document.createElement("div");
+      time.className = "photo-item-time";
+      time.textContent = window.tracker.currentDayKey ? photoTimeLabel(photo) : `${dayLabel(photo.dayKey).replace(/^\w+, /, "")} ${Geo.clock(photo.utcMs, photo.tz)}`;
+      meta.appendChild(time);
+      if (photo.approximate) {
+        const approx = document.createElement("div");
+        approx.className = "photo-item-approx";
+        approx.textContent = "approx. spot";
+        meta.appendChild(approx);
+      }
+      item.appendChild(meta);
+      item.addEventListener("click", () => {
+        window.tracker.map.panTo({ lat: photo.lat, lng: photo.lng });
+        showPhoto(photo);
+        document.getElementById("map").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      container.appendChild(item);
+    });
+}
+
+// No day focused: all of the ride's photos. A focused day: just that day's.
+function renderPhotos() {
+  if (!window.tracker.photos) return;
+  const focus = window.tracker.currentDayKey;
+  const list = focus ? window.tracker.photos.filter((p) => p.dayKey === focus) : window.tracker.photos;
+  renderPhotoMarkers();
+  renderPhotoList(list, focus ? "No photos for this day." : "No photos yet.");
+}
+
+async function initPhotos() {
+  const albumLink = document.getElementById("album-link");
+  if (albumLink && window.tracker.ride?.id) albumLink.href = `album.html?ride=${encodeURIComponent(window.tracker.ride.id)}`;
+  const folderId = ridePhotoFolderId();
+  if (!folderId) {
+    window.tracker.photos = [];
+    renderPhotoList([], "No photo folder linked to this ride.");
+    return;
+  }
+  renderPhotoList([], "Loading photos…");
+
+  try {
+    const files = await fetchAllPhotoFiles(folderId);
+    const sortedTrack = buildSortedTrack(window.tracker.trackData, window.tracker.trail);
+    const zones = [...new Set(window.tracker.trackData.features.map((f) => f.properties.tz))];
+    if (!zones.length) zones.push(routeTimezone(window.tracker.ride));
+
+    const photos = [];
+    dedupeFiles(files).forEach((file) => {
+      const video = (file.mimeType || "").startsWith("video/");
+      const placed = video ? placeVideo(file, sortedTrack, zones) : placePhoto(file.imageMediaMetadata?.time, sortedTrack, zones);
+      if (!placed || !inRideWindow(placed.utcMs) || isRemoved(placed.utcMs)) return;
+      photos.push({
+        video,
+        timeFromName: video && /(PXL|VID)_\d{8}_\d{6}/.test(file.name || ""),
+        durationMs: Number(file.videoMediaMetadata?.durationMillis) || 0,
+        width: Number(file.videoMediaMetadata?.width) || 0,
+        height: Number(file.videoMediaMetadata?.height) || 0,
+        id: file.id,
+        name: file.name,
+        thumbnailLink: file.thumbnailLink,
+        utcMs: placed.utcMs,
+        tz: placed.tz,
+        dayKey: Geo.dateKey(placed.utcMs, placed.tz),
+        lat: placed.location.lat,
+        lng: placed.location.lng,
+        approximate: placed.location.approximate,
+      });
+    });
+
+    window.tracker.photos = photos;
+    const counts = {};
+    photos.forEach((p) => (counts[p.dayKey] = (counts[p.dayKey] || 0) + 1));
+    window.tracker.setPhotoDays(counts);
+    renderPhotos();
+  } catch (err) {
+    console.error(err);
+    window.tracker.photos = [];
+    renderPhotoList([], err.message);
+  }
+}
+
+document.addEventListener("tracker:data-loaded", initPhotos);
+document.addEventListener("tracker:track-updated", initPhotos); // new pings may place new photos
+document.addEventListener("tracker:day-selected", renderPhotos);

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Set up your ride tracker</title>
+<link rel="stylesheet" href="css/setup.css?v=1" />
+</head>
+<body>
+<main class="guide">
+  <header class="intro">
+    <h1>Set up your ride tracker</h1>
+    <p>This page walks you through getting your own live ride map running: a map that family and friends can open to see where you are, a private admin page for planning rides, and a photo album. Go through the steps in order. Each one says exactly what to click and what to copy.</p>
+    <p><b>Time:</b> about an hour, mostly creating accounts. <b>Cost:</b> free. (If you choose Google Maps in step 3, Google asks for a card.) You can stop at any point and come back: what you type on this page is remembered in this browser.</p>
+    <p class="aside">Stuck anywhere? Each step has an <b>Ask an AI</b> button. It copies a short note describing where you are; paste it into Claude or ChatGPT (free versions are fine) with a screenshot of what you see.</p>
+  </header>
+
+  <!-- 1 -->
+  <section class="step" id="s1">
+    <h2><span class="n">1</span> Your own copy of the website</h2>
+    <div id="where-ok" hidden>
+      <p class="ok">✓ Done. You're reading this on your own copy.</p>
+      <p>Your map will be at: <a id="site-url" href="#"></a><br />Your admin page: <a id="admin-url" href="#"></a></p>
+    </div>
+    <div id="where-not">
+      <p>You're reading the original copy, not yours yet. On GitHub:</p>
+      <ol>
+        <li>Make a free account at <a href="https://github.com/signup" target="_blank" rel="noopener">github.com</a> if you don't have one.</li>
+        <li>Open the page this guide came from and click the green <b>Use this template</b> button → <b>Create a new repository</b>. Give it a short name (for example <code>ride-tracker</code>), leave it <b>Public</b>, and click <b>Create repository</b>.</li>
+        <li>In your new copy: <b>Settings</b> → <b>Pages</b> (left menu). Under "Branch" choose <b>main</b> and <b>/ (root)</b>, then <b>Save</b>.</li>
+        <li>Wait 1–2 minutes, then open <code>https://YOUR-GITHUB-NAME.github.io/YOUR-COPY-NAME/site/setup.html</code> and carry on from there.</li>
+      </ol>
+      <details><summary>Testing on another address?</summary>
+        <p>Type your GitHub name and copy name: <input id="gh-user" placeholder="github name" /> / <input id="gh-repo" placeholder="copy name" /></p>
+      </details>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="step" id="s2">
+    <h2><span class="n">2</span> Garmin MapShare (your position)</h2>
+    <p>Your Garmin inReach device sends your position to Garmin. MapShare is Garmin's page for it; the tracker reads from it.</p>
+    <ol>
+      <li>Sign in at <a href="https://explore.garmin.com" target="_blank" rel="noopener">explore.garmin.com</a> with your Garmin account.</li>
+      <li>Open <b>Social</b> (or <b>MapShare</b>). Turn MapShare <b>On</b>.</li>
+      <li>Make it public: <b>no password</b>. The tracker can't read a MapShare that has a password.</li>
+      <li>Copy your MapShare address, which looks like <code>share.garmin.com/YourName</code>, and paste it here:<br />
+        <input id="mapshare" class="wide" placeholder="share.garmin.com/YourName" /></li>
+      <li>On the device, note your <b>tracking interval</b> (how often it sends your position, for example every 10 minutes). You'll enter the same number when you create a ride.</li>
+    </ol>
+    <button class="ai" data-step="2">Ask an AI</button>
+  </section>
+
+  <!-- 3 -->
+  <section class="step" id="s3">
+    <h2><span class="n">3</span> Choose your map, and get a Google key</h2>
+    <p>Pick the kind of map your tracker shows. You can switch later by changing one setting in step 4.</p>
+    <div class="choice">
+      <label class="opt"><input type="radio" name="maps" value="free" checked />
+        <span><b>Free map</b> (simplest). Terrain and street maps from OpenStreetMap. No card, no billing account.</span></label>
+      <label class="opt"><input type="radio" name="maps" value="google" />
+        <span><b>Google Maps</b>. Familiar look; zoom in to see hotels, shops and restaurants. A little more setup, and Google needs a card on file, though a personal tracker stays inside Google's free monthly allowance.</span></label>
+    </div>
+    <p>Either way, your photos come from a Google Drive folder, which needs a free Google "key" (no card needed for that part). If you don't want photos, you can skip this step.</p>
+    <ol>
+      <li>Open <a href="https://console.cloud.google.com" target="_blank" rel="noopener">console.cloud.google.com</a> and sign in with your Google account.</li>
+      <li>At the top, click the project menu → <b>New project</b>. Name it <code>Ride tracker</code> → <b>Create</b>, then make sure it's selected at the top.</li>
+      <li class="g-only">Menu ☰ → <b>Billing</b> → link a billing account (this is where the card goes).</li>
+      <li>Menu ☰ → <b>APIs &amp; Services</b> → <b>Library</b>. Search for and <b>Enable</b>:<br />
+        <span class="copyline"><code>Google Drive API</code><button class="copy" data-copy="Google Drive API">Copy</button></span>
+        <span class="g-only"><br /><span class="copyline"><code>Maps JavaScript API</code><button class="copy" data-copy="Maps JavaScript API">Copy</button></span></span></li>
+      <li><b>APIs &amp; Services</b> → <b>Credentials</b> → <b>Create credentials</b> → <b>API key</b>. Copy the key it shows and paste it here:<br />
+        <input id="gkey" class="wide" placeholder="AIza…" /></li>
+      <li>Click the key's name to edit it, so only your website can use it:
+        <ul>
+          <li><b>Application restrictions</b> → <b>Websites</b> → <b>Add</b>, and paste:<br />
+            <span class="copyline"><code id="referrer">https://YOUR-GITHUB-NAME.github.io/*</code><button class="copy" data-copy-from="referrer">Copy</button></span></li>
+          <li><b>API restrictions</b> → <b>Restrict key</b> → tick <b>Google Drive API</b><span class="g-only"> and <b>Maps JavaScript API</b></span>.</li>
+          <li><b>Save</b>.</li>
+        </ul></li>
+      <li class="g-only">Wise: <b>Billing</b> → <b>Budgets &amp; alerts</b> → <b>Create budget</b> → amount <code>5</code> (dollars), and keep the email alerts on.</li>
+    </ol>
+    <button class="ai" data-step="3">Ask an AI</button>
+  </section>
+
+  <!-- 4 -->
+  <section class="step" id="s4">
+    <h2><span class="n">4</span> Cloudflare Worker (the tracker's engine)</h2>
+    <p>A small free program at Cloudflare stores your rides and fetches your position from Garmin. You paste it in; you don't need to change anything in it. Cloudflare sometimes renames buttons slightly; look for the closest match.</p>
+    <ol>
+      <li>Make a free account at <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">dash.cloudflare.com</a>.</li>
+      <li><b>Create the Worker:</b> left menu <b>Workers &amp; Pages</b> (under Compute) → <b>Create</b> → <b>Start with Hello World</b>. Name it <code>ride-tracker</code> → <b>Deploy</b>.</li>
+      <li><b>Paste the code:</b> click <b>Edit code</b>. Click inside the code, select everything (Ctrl+A or ⌘A), delete it, and paste this instead:<br />
+        <button class="copy big" id="copy-worker">Copy the Worker code</button> <span id="worker-size" class="hint"></span><br />
+        Then click <b>Deploy</b> (top right).</li>
+      <li><b>Make storage:</b> left menu <b>Storage &amp; Databases</b> → <b>Workers KV</b> → <b>Create</b>. Name it <code>rides</code> → <b>Create</b>.</li>
+      <li><b>Connect the storage:</b> open your Worker again → <b>Bindings</b> tab → <b>Add binding</b> → <b>KV namespace</b>. For the variable name type exactly:
+        <span class="copyline"><code>RIDES</code><button class="copy" data-copy="RIDES">Copy</button></span>
+        and choose <b>rides</b> as the namespace → <b>Add binding</b>.</li>
+      <li><b>Add your settings:</b> Worker → <b>Settings</b> → <b>Variables and Secrets</b> → <b>Add</b>, once for each line below. Type: <b>Text</b> for the first two, <b>Secret</b> for the password.
+        <table class="vars">
+          <tr><th>Variable name</th><th>Value</th></tr>
+          <tr><td><span class="copyline"><code>MAPSHARE_ID</code><button class="copy" data-copy="MAPSHARE_ID">Copy</button></span></td><td><span class="copyline"><code id="v-mapshare">(fill in step 2)</code><button class="copy" data-copy-from="v-mapshare">Copy</button></span></td></tr>
+          <tr><td><span class="copyline"><code id="v-gname">GOOGLE_DRIVE_KEY</code><button class="copy" data-copy-from="v-gname">Copy</button></span></td><td><span class="copyline"><code id="v-gkey">(fill in step 3)</code><button class="copy" data-copy-from="v-gkey">Copy</button></span><div class="hint" id="v-gnote"></div></td></tr>
+          <tr><td><span class="copyline"><code>ADMIN_PASSWORD</code><button class="copy" data-copy="ADMIN_PASSWORD">Copy</button></span></td><td>A password you make up for your admin page. Type it straight into Cloudflare (it isn't shown here), and keep it somewhere safe.</td></tr>
+        </table>
+        Then click <b>Deploy</b> (or <b>Save and deploy</b>).</li>
+      <li><b>Your Worker's address:</b> on the Worker's page, find its address (it ends in <code>.workers.dev</code>), copy it and paste it here:<br />
+        <input id="worker" class="wide" placeholder="https://ride-tracker.yourname.workers.dev" /></li>
+    </ol>
+    <button class="ai" data-step="4">Ask an AI</button>
+  </section>
+
+  <!-- 5 -->
+  <section class="step" id="s5">
+    <h2><span class="n">5</span> Connect your website to the Worker</h2>
+    <p>One small file on your website holds the Worker's address.</p>
+    <ol>
+      <li>Copy the finished file:<br />
+        <pre id="settings-out"></pre>
+        <button class="copy big" data-copy-from="settings-out">Copy the settings file</button></li>
+      <li><a id="edit-link" href="#" target="_blank" rel="noopener"><b>Open settings.js on GitHub</b></a> (opens the editor; sign in if asked). Select everything in it, delete it, and paste.</li>
+      <li>Click <b>Commit changes…</b> and then <b>Commit changes</b> again.</li>
+      <li>Wait about a minute for the website to update.</li>
+    </ol>
+    <button class="ai" data-step="5">Ask an AI</button>
+  </section>
+
+  <!-- 6 -->
+  <section class="step" id="s6">
+    <h2><span class="n">6</span> Check everything</h2>
+    <p>This tests every piece and says exactly what to fix.</p>
+    <p class="inline">Optional extras for the check:<br />
+      Your admin password (only used for this check; not saved): <input id="pw" type="password" autocomplete="off" /><br />
+      A Google Drive photo folder link (see step 7): <input id="folder" class="wide" placeholder="https://drive.google.com/drive/folders/…" /></p>
+    <button id="run-check" class="primary">Check my setup</button>
+    <ul id="checks" class="checks"></ul>
+    <button class="ai" data-step="6">Ask an AI</button>
+  </section>
+
+  <!-- 7 -->
+  <section class="step" id="s7">
+    <h2><span class="n">7</span> Your first ride</h2>
+    <ol>
+      <li><b>Photo folder:</b> in Google Drive, make a folder for the ride's photos → <b>Share</b> → General access: <b>Anyone with the link</b>, <b>Viewer</b> → <b>Copy link</b>. Photos you put there appear on the map at the spot and time they were taken (videos too).</li>
+      <li>Open your <a id="admin-url2" href="#">admin page</a> and sign in with your admin password.</li>
+      <li><b>New ride</b>: give it a name, a start date, the same <b>GPS interval</b> as your device (step 2), and paste the photo folder link. <b>Save</b>.</li>
+      <li>Optional: add your planned route files (GPX) so they show on the map.</li>
+      <li>Do a short test: turn on tracking for a walk or a drive, and watch your <a id="site-url2" href="#">map</a>. When you turn tracking off, it should say "Done riding for today". Delete the test ride afterwards on the admin page.</li>
+      <li>Share your map link with family and friends. The photo album is linked at the top of the map.</li>
+    </ol>
+    <p class="ok" id="all-done" hidden>🎉 You're all set. Enjoy the ride!</p>
+  </section>
+
+  <footer class="foot"><p>Nothing typed on this page is sent anywhere except the checks in step 6, which ask your own Worker, Google and Garmin. The admin password is never stored here.</p></footer>
+</main>
+<div id="toast" class="toast" hidden></div>
+<script src="settings.js"></script>
+<script src="js/setup.js?v=1"></script>
+</body>
+</html>

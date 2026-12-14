@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Ride Tracker</title>
+<link rel="stylesheet" href="css/style.css?v=202612140447" />
+</head>
+<body>
+
+  <header class="topbar">
+    <select id="ride-select" class="ride-select" aria-label="Ride"></select>
+    <div id="status-line" class="status-line">Loading…</div>
+    <div id="next-update" class="next-update" aria-live="off" hidden></div>
+    <button id="weather-pill" class="weather-pill" type="button" hidden></button>
+    <div class="units" role="group" aria-label="Units">
+      <button type="button" data-units="imperial">mi</button><button type="button" data-units="metric">km</button>
+    </div>
+  </header>
+  <nav class="toplinks" aria-label="More">
+    <a id="album-link" href="album.html">Photo album</a>
+    <a data-mapshare-link href="https://share.garmin.com/" target="_blank" rel="noopener">Garmin MapShare ↗ <span class="toplinks-note">(backup if this page has trouble)</span></a>
+  </nav>
+
+  <div class="layout">
+    <main class="main-col">
+      <div class="map-wrap">
+        <div id="map"></div>
+        <div id="weather-card" class="weather-card" hidden>
+          <div class="wx-top">
+            <span class="wx-title">Weather at the latest position</span>
+            <button id="weather-close" class="wx-close" type="button" aria-label="Close weather">×</button>
+          </div>
+          <div id="weather-card-body"></div>
+        </div>
+        <div class="map-buttons">
+          <button id="btn-fit-route" class="btn" type="button">Whole route</button>
+          <button id="btn-fit-today" class="btn" type="button">Latest position</button>
+        </div>
+      </div>
+
+      <!-- Elevation profile: as ridden, then the route ahead; moves with the map both ways (profile.js) -->
+      <section class="profile" id="profile" hidden>
+        <div class="profile-head">
+          <span id="profile-title" class="profile-title">Elevation</span>
+          <span class="profile-clear-wrap"><button id="profile-clear" class="profile-clear" type="button" hidden>✕ Show all days</button></span>
+          <span id="profile-stats" class="profile-stats"></span>
+        </div>
+        <div class="profile-fig"><svg id="profile-svg" role="img" aria-label="Elevation profile"></svg></div>
+        <p id="profile-foot" class="profile-foot"></p>
+      </section>
+    </main>
+
+    <aside class="sidebar">
+      <p id="ride-note" class="ride-note"></p>
+
+      <section class="panel">
+        <h2>Days<span id="days-total"></span></h2>
+        <div id="day-list" class="day-list">
+          <!-- populated by day-view.js -->
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Photos</h2>
+        <div id="photo-list" class="photo-list">
+          <!-- populated by photos.js -->
+        </div>
+      </section>
+
+      <p class="legend">
+        <span class="lg"><span class="sw sw-main"></span>Planned route</span>
+        <span class="lg"><span class="sw sw-alt"></span>Alternate</span>
+        <span class="lg"><span class="sw sw-days"></span>Ridden, one colour per day</span>
+        <span class="lg"><span class="sw-bike" aria-hidden="true"></span>Latest position</span>
+        <span class="lg" id="legend-teleport" hidden><span class="sw-portal" aria-hidden="true"></span>Teleport (car, bus, train)</span>
+      </p>
+    </aside>
+  </div>
+
+  <!-- Timezone lookup from position (offline table, ~70 KB) -->
+  <script src="settings.js"></script>
+  <script src="js/boot.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@photostructure/tz-lookup@11.8.0/tz.js"></script>
+  <script src="js/units.js?v=202612140447"></script>
+  <script src="js/geo.js?v=202612140447"></script>
+  <script src="js/progress.js?v=202612140447"></script>
+  <script src="js/map-init.js?v=202612140447"></script>
+  <script src="js/day-view.js?v=202612140447"></script>
+  <script src="js/zoom-controls.js?v=202612140447"></script>
+  <script src="js/photos.js?v=202612140447"></script>
+  <script src="js/details.js?v=202612140447"></script>
+  <script src="js/weather.js?v=202612140447"></script>
+  <script src="js/profile.js?v=202612140447"></script>
+
+  <!-- Google Maps JS API (restricted key; billing on, daily quota capped) -->
+  <script>trackerBoot("initMap");</script>
+</body>
+</html>

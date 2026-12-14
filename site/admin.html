@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex" />
+<title>Ride admin</title>
+<style>
+  :root {
+    --bg: #14181a; --panel: #1d2326; --line: #2f383c; --text: #e7e9e5; --muted: #9aa4a8;
+    --accent: #c76b3e; --main: #3b82c4; --alt: #9cc3e6; --ok: #4caf6a; --bad: #e0675a;
+    --font: "Helvetica Neue", Arial, sans-serif; --mono: "SFMono-Regular", Consolas, monospace;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 var(--font); }
+  body { padding: calc(12px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) calc(96px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin: 4px 0 14px; }
+  h2 { font-size: 1rem; margin: 26px 0 10px; color: var(--muted); font-weight: 600; }
+  a { color: var(--alt); }
+  label { display: block; font-size: 0.9rem; color: var(--muted); margin: 14px 0 6px; }
+  input[type=text], input[type=url], input[type=password], input[type=date], input[type=number], textarea, select {
+    width: 100%; font: 16px var(--font); color: var(--text); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 11px 12px; min-height: 46px;
+  }
+  input[type=date] { color-scheme: dark; }
+  textarea { min-height: 70px; resize: vertical; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--main); outline-offset: 1px; }
+  .hint { font-size: 0.85rem; color: var(--muted); margin: 6px 0 0; }
+  .hint.ok { color: var(--ok); } .hint.bad { color: var(--bad); }
+  .trail-days { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+  .trail-days .hint { flex-basis: 100%; margin: 2px 0 0; }
+  .trail-day { padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+  .trail-day.ok { color: var(--ok); border-color: var(--ok); }
+  button.trail-day { font: inherit; min-height: 34px; padding: 5px 11px; background: none; color: var(--muted); }
+  button.trail-day.ok { color: var(--ok); }
+  button.trail-day.removed { color: var(--bad); border-color: var(--bad); border-style: dashed; text-decoration: line-through; }
+  button.trail-day.picked { outline: 2px solid var(--main); outline-offset: 1px; }
+  .day-action { flex-basis: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--panel); }
+  .day-action .hint { margin: 0 0 8px; color: var(--text); }
+  button, .btn { font: 600 16px var(--font); min-height: 46px; padding: 10px 16px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  button.primary { background: var(--main); border-color: var(--main); color: #fff; }
+  button.danger { color: var(--bad); }
+  button.danger.armed { background: var(--bad); border-color: var(--bad); color: #fff; }
+  button:disabled { opacity: 0.55; cursor: default; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .back { background: none; border: 0; padding: 8px 0; color: var(--alt); min-height: 40px; }
+  .card { width: 100%; text-align: left; display: block; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 14px; margin-bottom: 10px; font-weight: 400; }
+  .card b { display: block; font-size: 1.05rem; }
+  .card .meta { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
+  .pill { display: inline-block; font: 600 0.75rem var(--font); padding: 2px 8px; border-radius: 99px; vertical-align: 2px; margin-left: 6px; }
+  .pill.live { background: var(--ok); color: #0b1a10; }
+  .pill.planned { background: var(--main); color: #fff; }
+  .pill.archived { background: var(--line); color: var(--muted); }
+  .banner { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 0.95rem; }
+  .sketch { width: 100%; height: 190px; background: #0f1314; border: 1px solid var(--line); border-radius: 10px; display: block; }
+  .route { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .route-top { display: flex; gap: 10px; align-items: center; }
+  .swatch { width: 22px; height: 6px; border-radius: 3px; flex-shrink: 0; }
+  .route input[type=text] { min-height: 42px; padding: 8px 10px; }
+  .route-ctl { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+  .preview-wrap { margin-top: 10px; }
+  .preview-map { width: 100%; height: min(60svh, 420px); border-radius: 10px; border: 1px solid var(--line); background: #0f1314; }
+  .route.hl { border-color: var(--accent); }
+  .switch { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.9rem; margin: 0; min-height: 40px; }
+  .switch input { width: 22px; height: 22px; accent-color: var(--main); }
+  .small { min-height: 40px; padding: 8px 12px; font-size: 0.9rem; }
+  .file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
+  .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .savebar { position: fixed; left: 0; right: 0; bottom: 0; background: rgb(20 24 26 / 0.96); border-top: 1px solid var(--line);
+    padding: 10px max(14px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); }
+  .savebar .inner { max-width: 640px; margin: 0 auto; display: flex; gap: 10px; align-items: center; }
+  .savebar .msg { flex: 1; font-size: 0.9rem; color: var(--muted); }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    background: #2c3438; color: var(--text); padding: 10px 16px; border-radius: 8px; font-size: 0.95rem; max-width: 90vw; z-index: 9; }
+  .toast.bad { background: #5a2420; }
+  .muted { color: var(--muted); }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--muted); min-height: 40px; display: flex; align-items: center; }
+  [hidden] { display: none !important; }
+/* boot.js: shown when the tracker isn't connected yet */
+.setup-notice { position: relative; z-index: 50; background: #fff3cd; color: #3b2f00; padding: 12px 16px; font: 15px/1.4 system-ui, sans-serif; border-bottom: 1px solid #e0c97a; }
+.setup-notice a { color: #1e4fb4; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <!-- Sign in -->
+  <section id="view-login" hidden>
+    <h1>Ride admin</h1>
+    <form id="login-form">
+      <label for="login-url">Backend address</label>
+      <input id="login-url" type="url" placeholder="https://ride-tracker.….workers.dev" autocomplete="off" required />
+      <label for="login-pw">Password</label>
+      <input id="login-pw" type="password" autocomplete="current-password" required />
+      <p id="login-msg" class="hint"></p>
+      <div class="row" style="margin-top:14px"><button class="primary" type="submit">Sign in</button></div>
+    </form>
+  </section>
+
+  <!-- Ride list -->
+  <section id="view-list" hidden>
+    <div class="row" style="justify-content:space-between">
+      <h1>Rides</h1>
+      <button id="btn-new" class="primary" type="button">New ride</button>
+    </div>
+    <div id="ride-cards"></div>
+    <div id="import-box"></div>
+    <p class="hint"><a href="./" id="public-link">Open the public map</a> · <a href="album.html">Photo album</a> · <a href="setup.html">Setup guide</a> · <button id="btn-logout" class="back" type="button" style="font:inherit;color:var(--alt);text-decoration:underline">Sign out</button></p>
+  </section>
+
+  <!-- Ride editor -->
+  <section id="view-ride" hidden>
+    <button class="back" type="button" id="btn-back">‹ All rides</button>
+    <h1 id="ride-title">Ride</h1>
+    <div id="ride-banner" class="banner"></div>
+
+    <form id="ride-form">
+      <label for="f-name">Ride name</label>
+      <input id="f-name" type="text" maxlength="80" required />
+
+      <label for="f-start">Start date</label>
+      <input id="f-start" type="date" />
+      <p id="start-hint" class="hint"></p>
+
+      <label for="f-photos">Google Drive photo folder</label>
+      <input id="f-photos" type="url" placeholder="Paste the folder's share link" autocomplete="off" />
+      <p id="photos-hint" class="hint">Share the folder as "Anyone with the link: Viewer".</p>
+
+      <label for="f-interval">GPS update interval (minutes)</label>
+      <input id="f-interval" type="number" inputmode="numeric" min="1" max="240" step="1" />
+      <p class="hint">Match your device's tracking interval. The public map checks for a new position once per interval and shows a countdown to the next one.</p>
+
+      <label for="f-note">Note on the map (optional)</label>
+      <textarea id="f-note" maxlength="300"></textarea>
+    </form>
+
+    <h2>Routes</h2>
+    <svg id="sketch" class="sketch" role="img" aria-label="Sketch of the routes"></svg>
+    <div id="preview-wrap" class="preview-wrap" hidden>
+      <div id="preview-map" class="preview-map"></div>
+      <p id="preview-msg" class="hint">Tap <b>Locate</b> on a route to highlight it in orange.</p>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="btn-preview" class="small" type="button">Preview on map</button>
+      <span class="hint" style="margin:0">Deep blue: main · Dashed blue: alternate</span>
+    </div>
+    <div id="route-list" style="margin-top:10px"></div>
+    <div class="row">
+      <span class="btn file-btn small">Add route files (GPX, KML)<input id="route-file" type="file" multiple accept=".gpx,.kml,.geojson,.json,application/gpx+xml,application/vnd.google-earth.kml+xml" /></span>
+    </div>
+    <p id="route-msg" class="hint"></p>
+    <p class="hint">Routes without elevation in the file get it looked up automatically (Copernicus DEM GLO-90 via <a href="https://open-meteo.com/">Open-Meteo</a>).</p>
+
+    <h2>Days and recorded tracks</h2>
+    <p class="hint">Tap a day to remove it (an accidental recording, say): its pings, recorded track and photos are hidden; tap a struck-through day to restore it.</p>
+    <p class="hint">Optional. Export an activity as GPX from Garmin Connect or Strava (or copy it off the device) and add it here: the map then follows the roads you actually rode for those hours. Without one, the map joins your pings with straight lines. Add them any time, in any order, even after the ride; adding the same day again replaces it.</p>
+    <div id="trail-days" class="trail-days"></div>
+    <div class="row">
+      <span class="btn file-btn small">Add GPX files<input id="trail-file" type="file" multiple accept=".gpx,application/gpx+xml" /></span>
+      <button id="btn-trail-clear" class="small" type="button" hidden>Remove all</button>
+    </div>
+    <p id="trail-msg" class="hint"></p>
+
+    <h2>Ride status</h2>
+    <div id="status-actions" class="row"></div>
+    <details>
+      <summary>Delete this ride</summary>
+      <p class="hint">Removes the ride, its routes and its stored GPS track. Photos in Drive are not touched.</p>
+      <button id="btn-delete" class="danger" type="button">Delete ride</button>
+    </details>
+  </section>
+</main>
+
+<div class="savebar" id="savebar" hidden>
+  <div class="inner">
+    <span class="msg" id="save-msg">No unsaved changes</span>
+    <button id="btn-save" class="primary" type="button" disabled>Save</button>
+  </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@photostructure/tz-lookup@11.8.0/tz.js"></script>
+<script src="settings.js"></script>
+<script src="js/boot.js"></script>
+<script src="js/geo.js?v=202612140447"></script>
+<script src="js/admin.js?v=202612140447"></script>
+</body>
+</html>

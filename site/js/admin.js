@@ -1,0 +1,1018 @@
+/**
+ * admin.js — ride admin page (site/admin.html). Phone first.
+ *
+ * Talks to the backend Worker with the admin password. Route and status
+ * changes save immediately; name, date, photo folder and note use Save.
+ * Route files are parsed and simplified here (geo.js) before upload.
+ */
+{
+  // Google key and Worker address come from settings.js + the Worker (boot.js).
+  const LEGACY_DRIVE_FOLDER_ID = "";
+  const $ = (id) => document.getElementById(id);
+
+  const state = { api: "", pw: "", rides: [], ride: null, legacy: [], dirty: false };
+
+  // ---------- storage (best effort) ----------
+  const store = {
+    get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
+  };
+
+  // ---------- API ----------
+  async function api(method, path, body, query) {
+    const url = `${state.api}${path}${query ? "?" + new URLSearchParams(query) : ""}`;
+    const res = await fetch(url, {
+      method,
+      headers: { Authorization: `Bearer ${state.pw}`, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      cache: "no-store",
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+    return data;
+  }
+
+  function toast(msg, bad) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.toggle("bad", !!bad);
+    t.hidden = false;
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => (t.hidden = true), bad ? 6000 : 2500);
+  }
+
+  function show(view) {
+    ["login", "list", "ride"].forEach((v) => ($(`view-${v}`).hidden = v !== view));
+    $("savebar").hidden = view !== "ride";
+    window.scrollTo(0, 0);
+  }
+
+  async function busy(btn, fn) {
+    const old = btn && btn.textContent;
+    if (btn) { btn.disabled = true; btn.textContent = "Working…"; }
+    try { return await fn(); }
+    catch (e) { toast(e.message, true); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = old; } }
+  }
+
+  // ---------- helpers ----------
+  function statusOf(r) {
+    if (r.archived) return "archived";
+    if (r.startUtc && Date.parse(r.startUtc) <= Date.now()) return "live";
+    return "planned";
+  }
+  const STATUS_NAME = { live: "Live", planned: "Planned", archived: "Archived" };
+
+  function pill(status) {
+    const s = document.createElement("span");
+    s.className = `pill ${status}`;
+    s.textContent = STATUS_NAME[status];
+    return s;
+  }
+
+  function folderIdFrom(text) {
+    const t = (text || "").trim();
+    if (!t) return "";
+    const m = /\/folders\/([A-Za-z0-9_-]{10,})/.exec(t) || /[?&]id=([A-Za-z0-9_-]{10,})/.exec(t);
+    if (m) return m[1];
+    return /^[A-Za-z0-9_-]{10,80}$/.test(t) ? t : null;
+  }
+
+  function folderLink(id) {
+    return id ? `https://drive.google.com/drive/folders/${id}` : "";
+  }
+
+  // Timezone for the ride's start: the main route's first point.
+  function rideTimezone(ride) {
+    const main = (ride.routes || []).find((r) => r.role === "main") || (ride.routes || [])[0];
+    if (main?.firstPoint) return { tz: Geo.tzAt(main.firstPoint[0], main.firstPoint[1]), fromRoute: true, routeName: main.name };
+    return { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, fromRoute: false };
+  }
+
+  function startUtcFor(dateStr, ride) {
+    if (!dateStr) return null;
+    const [y, m, d] = dateStr.split("-").map(Number);
+    return new Date(Geo.zonedToUtc([y, m, d, 0, 0, 0], rideTimezone(ride).tz)).toISOString();
+  }
+
+  function fmtDate(utc, tz) {
+    if (!utc) return "no start date";
+    return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(new Date(utc));
+  }
+
+  // ---------- sign in ----------
+  async function boot() {
+    const cfg = await window.trackerReady;
+    state.legacy = [];
+    state.api = (store.get("admin.api") || cfg.workerUrl || "").replace(/\/$/, "");
+    state.pw = store.get("admin.pw");
+    $("login-url").value = state.api;
+    if (state.api && state.pw) {
+      try {
+        await api("GET", "/admin/check");
+        return openList();
+      } catch (e) { $("login-msg").textContent = e.message; }
+    }
+    show("login");
+  }
+
+  $("login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    state.api = $("login-url").value.trim().replace(/\/$/, "");
+    state.pw = $("login-pw").value;
+    const msg = $("login-msg");
+    msg.className = "hint";
+    msg.textContent = "Checking…";
+    try {
+      await api("GET", "/admin/check");
+      store.set("admin.api", state.api);
+      store.set("admin.pw", state.pw);
+      msg.textContent = "";
+      openList();
+    } catch (err) {
+      msg.className = "hint bad";
+      msg.textContent = err.message === "Failed to fetch" ? "Can't reach that address." : err.message;
+    }
+  });
+
+  $("btn-logout").addEventListener("click", () => {
+    store.del("admin.pw");
+    state.pw = "";
+    $("login-pw").value = "";
+    show("login");
+  });
+
+  // ---------- ride list ----------
+  async function openList() {
+    show("list");
+    location.hash = "";
+    const cards = $("ride-cards");
+    cards.textContent = "Loading…";
+    try {
+      state.rides = await api("GET", "/rides");
+    } catch (e) {
+      cards.textContent = e.message;
+      return;
+    }
+    cards.textContent = "";
+    if (!state.rides.length) {
+      const p = document.createElement("p");
+      p.className = "muted";
+      p.textContent = "No rides yet. Tap New ride to plan one.";
+      cards.appendChild(p);
+    }
+    state.rides.forEach((r) => {
+      const status = statusOf(r);
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "card";
+      const b = document.createElement("b");
+      b.textContent = r.name;
+      b.appendChild(pill(status));
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = r.startDate ? `Starts ${r.startDate}` : "No start date yet";
+      card.append(b, meta);
+      card.addEventListener("click", () => openRide(r.id));
+      cards.appendChild(card);
+    });
+    renderImport();
+  }
+
+  $("btn-new").addEventListener("click", (e) =>
+    busy(e.currentTarget, async () => {
+      const ride = await api("POST", "/admin/rides", { name: "New ride" });
+      await openRide(ride.id);
+      $("f-name").select();
+    }),
+  );
+
+  // (Kept from the original tracker: imports old static trips; none here.)
+  function renderImport() {
+    const box = $("import-box");
+    box.textContent = "";
+    const names = new Set(state.rides.map((r) => r.name));
+    state.legacy
+      .filter((t) => !names.has(t.name))
+      .forEach((t) => {
+        const card = document.createElement("div");
+        card.className = "banner";
+        card.style.marginTop = "14px";
+        const p = document.createElement("p");
+        p.style.margin = "0 0 10px";
+        p.textContent = `"${t.name}" is on the old site. Import it with its route, GPS track and photos?`;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "Import ride";
+        btn.addEventListener("click", () => busy(btn, () => importLegacy(t)));
+        card.append(p, btn);
+        box.appendChild(card);
+      });
+  }
+
+  async function importLegacy(t) {
+    const [route, track] = await Promise.all([
+      fetch(`../data/${t.route.file}`).then((r) => r.json()),
+      fetch(`../data/${t.track.file}`).then((r) => r.json()),
+    ]);
+    const lines = { type: "FeatureCollection", features: route.features.filter((f) => f.geometry.type !== "Point") };
+    lines.features.forEach((f) => (f.geometry.coordinates = Geo.simplify(f.geometry.coordinates, 5)));
+    const start = new Date(t.start);
+    let ride = await api("POST", "/admin/rides", {
+      name: t.name,
+      note: t.note || "",
+      photosFolderId: t.photosFolderId || LEGACY_DRIVE_FOLDER_ID,
+    });
+    ride = await api("PUT", `/admin/rides/${ride.id}/routes/main`, lines, { name: "Main route", role: "main" });
+    const startDate = start.toISOString().slice(0, 10);
+    ride = await api("PUT", `/admin/rides/${ride.id}`, { startDate, startUtc: startUtcFor(startDate, ride) });
+    await api("PUT", `/admin/rides/${ride.id}/track`, track, { mode: "replace" });
+    await api("POST", `/admin/rides/${ride.id}/archive`, { endUtc: t.end || new Date().toISOString() });
+    toast(`Imported ${t.name}`);
+    await openList();
+  }
+
+  // ---------- ride editor ----------
+  async function openRide(id) {
+    show("ride");
+    location.hash = `ride=${id}`;
+    $("ride-title").textContent = "Loading…";
+    try {
+      state.ride = await api("GET", `/rides/${encodeURIComponent(id)}`);
+    } catch (e) {
+      toast(e.message, true);
+      return openList();
+    }
+    fillForm();
+    if (!$("preview-wrap").hidden) closePreview();
+    renderRide();
+    checkPhotos();
+  }
+
+  function fillForm() {
+    const r = state.ride;
+    $("f-name").value = r.name || "";
+    $("f-start").value = r.startDate || "";
+    $("f-interval").value = r.intervalMin || 10;
+    $("f-photos").value = folderLink(r.photosFolderId);
+    $("f-note").value = r.note || "";
+    setDirty(false);
+  }
+
+  function renderRide() {
+    const r = state.ride;
+    r.status = statusOf(r);
+    $("ride-title").textContent = r.name;
+    renderBanner();
+    renderStartHint();
+    renderRoutes();
+    renderSketch();
+    renderStatusActions();
+    renderTrailDays();
+  }
+
+  async function renderBanner() {
+    const r = state.ride;
+    const el = $("ride-banner");
+    el.textContent = "";
+    el.appendChild(pill(r.status));
+    const text = document.createElement("span");
+    text.style.marginLeft = "8px";
+    const { tz } = rideTimezone(r);
+    if (r.status === "planned") text.textContent = r.startUtc ? `Starts ${fmtDate(r.startUtc, tz)}` : "Set a start date to schedule it.";
+    if (r.status === "archived") text.textContent = `${r.trackPoints ?? 0} GPS points stored`;
+    if (r.status === "live") {
+      text.textContent = "Checking Garmin…";
+      fetch(`${state.api}/rides/${r.id}/track`, { cache: "no-store" })
+        .then((res) => res.json())
+        .then((track) => {
+          const last = (track.features || []).at(-1);
+          if (!last) return (text.textContent = "Live: no pings yet since the start date");
+          const min = Math.round((Date.now() - Date.parse(last.properties.timestamp)) / 60000);
+          const age = min < 60 ? `${min} min` : min < 2880 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} days`;
+          text.textContent = `Live: ${track.features.length} pings, last one ${age} ago`;
+        })
+        .catch(() => (text.textContent = "Live: couldn't reach Garmin right now"));
+    }
+    el.appendChild(text);
+  }
+
+  function renderStartHint() {
+    const r = state.ride;
+    const dateStr = $("f-start").value;
+    const { tz, fromRoute } = rideTimezone(r);
+    const hint = $("start-hint");
+    if (!dateStr) {
+      hint.textContent = "GPS pings are shown from midnight on this date.";
+      return;
+    }
+    const utc = startUtcFor(dateStr, r);
+    hint.textContent = `Pings count from midnight ${Geo.tzLabel(Date.parse(utc), tz)} (${tz}${fromRoute ? `, from the start of "${rideTimezone(r).routeName}"` : ", your phone's zone until a main route is added"}).`;
+  }
+
+  // ---------- form saving ----------
+  function setDirty(d) {
+    state.dirty = d;
+    $("btn-save").disabled = !d;
+    $("save-msg").textContent = d ? "Unsaved changes" : "All changes saved";
+  }
+
+  ["f-name", "f-start", "f-interval", "f-photos", "f-note"].forEach((id) =>
+    $(id).addEventListener("input", () => {
+      setDirty(true);
+      if (id === "f-start") renderStartHint();
+      if (id === "f-photos") checkPhotos();
+    }),
+  );
+
+  $("btn-save").addEventListener("click", (e) =>
+    busy(e.currentTarget, async () => {
+      const folder = folderIdFrom($("f-photos").value);
+      if (folder === null) throw new Error("That doesn't look like a Drive folder link");
+      const startDate = $("f-start").value || null;
+      const intervalMin = Number($("f-interval").value);
+      if (!(intervalMin >= 1 && intervalMin <= 240)) throw new Error("Update interval must be 1–240 minutes");
+      state.ride = await api("PUT", `/admin/rides/${state.ride.id}`, {
+        name: $("f-name").value,
+        startDate,
+        intervalMin,
+        startUtc: startUtcFor(startDate, state.ride),
+        photosFolderId: folder,
+        note: $("f-note").value,
+      });
+      setDirty(false);
+      renderRide();
+      toast("Saved");
+    }),
+  );
+
+  window.addEventListener("beforeunload", (e) => {
+    if (state.dirty) e.preventDefault();
+  });
+
+  // Keep startUtc right when the main route (and so the timezone) changes.
+  async function resyncStart() {
+    const r = state.ride;
+    if (!r.startDate) return;
+    const startUtc = startUtcFor(r.startDate, r);
+    if (startUtc !== r.startUtc) state.ride = await api("PUT", `/admin/rides/${r.id}`, { startUtc });
+  }
+
+  // ---------- photos check ----------
+  async function checkPhotos() {
+    const hint = $("photos-hint");
+    const id = folderIdFrom($("f-photos").value);
+    hint.className = "hint";
+    if (id === "") return (hint.textContent = 'Share the folder as "Anyone with the link: Viewer".');
+    if (id === null) {
+      hint.className = "hint bad";
+      return (hint.textContent = "That doesn't look like a Drive folder link.");
+    }
+    hint.textContent = "Checking folder…";
+    try {
+      const params = new URLSearchParams({ q: `'${id}' in parents and mimeType contains 'image/' and trashed = false`, fields: "files(id)", pageSize: "1000", key: driveKey() });
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?${params}`);
+      if (!res.ok) throw new Error();
+      const n = (await res.json()).files.length;
+      hint.className = "hint ok";
+      hint.textContent = `Folder found: ${n}${n === 1000 ? "+" : ""} photo${n === 1 ? "" : "s"} visible to the public.`;
+    } catch (e) {
+      hint.className = "hint bad";
+      hint.textContent = 'Can\'t read this folder. Check it\'s shared as "Anyone with the link: Viewer".';
+    }
+  }
+
+  // ---------- routes ----------
+  function renderRoutes() {
+    const list = $("route-list");
+    list.textContent = "";
+    const routes = state.ride.routes || [];
+    if (!routes.length) {
+      const p = document.createElement("p");
+      p.className = "muted";
+      p.textContent = "No routes yet. Add one or more GPX/KML files; each starts as a main route.";
+      list.appendChild(p);
+    }
+    routes.forEach((r) => {
+      const box = document.createElement("div");
+      box.className = "route" + (preview.highlight === r.id ? " hl" : "");
+
+      const top = document.createElement("div");
+      top.className = "route-top";
+      const sw = document.createElement("span");
+      sw.className = "swatch";
+      sw.style.background = r.role === "main" ? Geo.ROUTE_COLORS.main : `repeating-linear-gradient(90deg, ${Geo.ROUTE_COLORS.alt} 0 5px, transparent 5px 8px)`;
+      if (r.visible === false) sw.style.opacity = "0.3";
+      const name = document.createElement("input");
+      name.type = "text";
+      name.value = r.name;
+      name.maxLength = 80;
+      name.setAttribute("aria-label", "Route name");
+      name.addEventListener("change", () => updateRoutes((x) => x.id === r.id && (x.name = name.value)));
+      top.append(sw, name);
+
+      const ctl = document.createElement("div");
+      ctl.className = "route-ctl";
+      const check = (label, checked, onChange) => {
+        const l = document.createElement("label");
+        l.className = "switch";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = checked;
+        cb.addEventListener("change", () => onChange(cb.checked));
+        l.append(cb, document.createTextNode(label));
+        return l;
+      };
+      const mainBox = check("Main route", r.role === "main", (on) =>
+        updateRoutes((x) => x.id === r.id && (x.role = on ? "main" : "alt"), true),
+      );
+      const shownBox = check("Shown", r.visible !== false, (on) => updateRoutes((x) => x.id === r.id && (x.visible = on)));
+      const locate = document.createElement("button");
+      locate.type = "button";
+      locate.className = "small";
+      locate.textContent = "Locate";
+      locate.addEventListener("click", () => openPreview(r.id));
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "danger small";
+      del.textContent = "Remove";
+      del.addEventListener("click", () => armThen(del, "Tap again to remove", () => removeRoute(r.id)));
+      const pts = document.createElement("span");
+      pts.className = "muted";
+      pts.style.fontSize = "0.85rem";
+      pts.textContent = `${(r.points || 0).toLocaleString()} pts`;
+      ctl.append(mainBox, shownBox, locate, del, pts);
+      if (r.hasEle !== true) {
+        const ele = document.createElement("button");
+        ele.type = "button";
+        ele.className = "small";
+        ele.textContent = "Add elevation";
+        ele.title = "Look up elevation along this route for the elevation profile";
+        ele.addEventListener("click", () => busy(ele, () => addElevation(r)));
+        ctl.appendChild(ele);
+      }
+
+      box.append(top, ctl);
+      list.appendChild(box);
+    });
+  }
+
+  async function updateRoutes(mutate, roleChanged) {
+    const routes = (state.ride.routes || []).map((r) => ({ ...r }));
+    routes.forEach(mutate);
+    await busy(null, async () => {
+      state.ride = await api("PUT", `/admin/rides/${state.ride.id}`, { routes });
+      if (roleChanged) await resyncStart();
+      renderRide();
+    });
+  }
+
+  async function removeRoute(rid) {
+    await busy(null, async () => {
+      state.ride = await api("DELETE", `/admin/rides/${state.ride.id}/routes/${rid}`);
+      routeCache.delete(rid);
+      if (preview.highlight === rid) preview.highlight = null;
+      await resyncStart();
+      renderRide();
+      toast("Route removed");
+    });
+  }
+
+  // Several files can be picked at once; each is added as a main route.
+  $("route-file").addEventListener("change", async (e) => {
+    const files = [...e.target.files];
+    e.target.value = "";
+    if (!files.length) return;
+    const msg = $("route-msg");
+    msg.className = "hint";
+    const added = [];
+    try {
+      for (const [i, file] of files.entries()) {
+        msg.textContent = `Reading ${file.name} (${i + 1} of ${files.length})…`;
+        const geo = Geo.parseRoute(await file.text(), file.name);
+        if (!Geo.hasElevation(geo)) {
+          try {
+            await fillElevation(geo, (t) => (msg.textContent = `Elevation for ${file.name}: ${t}`));
+          } catch (e) {
+            toast(`No elevation for ${file.name}: ${e.message}`, true); // upload anyway, it can be added later
+          }
+        }
+        const rid = `r-${Date.now().toString(36)}${i}`;
+        const name = file.name.replace(/\.(gpx|kml|geojson|json)$/i, "").replace(/[_-]+/g, " ").trim() || "Route";
+        state.ride = await api("PUT", `/admin/rides/${state.ride.id}/routes/${rid}`, geo, { name, role: "main", file: file.name });
+        routeCache.set(rid, geo);
+        added.push(name);
+      }
+      await resyncStart();
+      renderRide();
+      msg.className = "hint ok";
+      msg.textContent = `Added ${added.map((n) => `"${n}"`).join(", ")} as main route${added.length > 1 ? "s" : ""}. Untick "Main route" for alternates.`;
+    } catch (err) {
+      if (added.length) renderRide();
+      msg.className = "hint bad";
+      msg.textContent = (added.length ? `Added ${added.length}, then: ` : "") + err.message;
+    }
+  });
+
+  // ---------- route elevation (Copernicus DEM GLO-90 via Open-Meteo) ----------
+  // Open-Meteo's free tier allows < 600 calls/min, < 5,000/hour and
+  // < 10,000/day, and each point counts as a call. So: at most
+  // MAX_ELE_SAMPLES points per route (every 150 m on short routes, wider on
+  // long ones; the rest is interpolated by distance), sent 100 at a time,
+  // paced to ~500 points a minute, waiting a minute on a 429.
+  // Mutates geo in place. onProgress(text) reports what's happening.
+  const MIN_ELE_SPACING_M = 150;
+  const MAX_ELE_SAMPLES = 1500;
+  const ELE_REQUEST_GAP_MS = 12000; // 100 points every 12 s ≈ 500/min
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function fillElevation(geo, onProgress) {
+    const lines = geo.features.filter((f) => f.geometry.type === "LineString").map((f) => f.geometry.coordinates);
+    const cums = lines.map((line) => {
+      const lat0 = (line[0][1] * Math.PI) / 180, kx = 111320 * Math.cos(lat0), ky = 110540;
+      const cum = [0];
+      for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + Math.hypot((line[i][0] - line[i - 1][0]) * kx, (line[i][1] - line[i - 1][1]) * ky));
+      return cum;
+    });
+    const totalM = cums.reduce((sum, c) => sum + c[c.length - 1], 0);
+    const spacing = Math.max(MIN_ELE_SPACING_M, totalM / MAX_ELE_SAMPLES);
+
+    const jobs = []; // { line, i }
+    lines.forEach((line, li) => {
+      let next = 0;
+      line.forEach((c, i) => {
+        if (cums[li][i] >= next || i === line.length - 1) { jobs.push({ line, i }); next = cums[li][i] + spacing; }
+      });
+    });
+    const batches = [];
+    for (let k = 0; k < jobs.length; k += 100) batches.push(jobs.slice(k, k + 100));
+
+    for (let b = 0; b < batches.length; b++) {
+      const batch = batches[b];
+      const lat = batch.map((j) => j.line[j.i][1].toFixed(5)).join(",");
+      const lon = batch.map((j) => j.line[j.i][0].toFixed(5)).join(",");
+      const left = Math.ceil(((batches.length - b) * ELE_REQUEST_GAP_MS) / 60000);
+      onProgress?.(`${b * 100} of ${jobs.length} points, about ${left} min left…`);
+      const started = Date.now();
+      let res;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`);
+        if (res.status !== 429) break;
+        for (let w = 65; w > 0; w -= 5) {
+          onProgress?.(`the elevation service asked us to slow down, retrying in ${w} s…`);
+          await sleep(5000);
+        }
+      }
+      if (!res.ok) {
+        throw new Error(res.status === 429
+          ? "the elevation service's free limit is used up for now. Try again in an hour."
+          : `elevation service returned ${res.status}`);
+      }
+      const { elevation } = await res.json();
+      batch.forEach((j, k) => (j.ele = elevation[k]));
+      if (b < batches.length - 1) await sleep(Math.max(0, ELE_REQUEST_GAP_MS - (Date.now() - started)));
+    }
+
+    lines.forEach((line, li) => {
+      const cum = cums[li];
+      const samples = jobs.filter((j) => j.line === line);
+      let s = 0;
+      line.forEach((c, i) => {
+        while (s < samples.length - 2 && cum[samples[s + 1].i] < cum[i]) s++;
+        const a = samples[s], b = samples[Math.min(s + 1, samples.length - 1)];
+        const span = cum[b.i] - cum[a.i];
+        const t = span > 0 ? Math.min(1, Math.max(0, (cum[i] - cum[a.i]) / span)) : 0;
+        c[2] = Math.round((a.ele + (b.ele - a.ele) * t) * 10) / 10;
+      });
+    });
+    return geo;
+  }
+
+  async function addElevation(r) {
+    const msg = $("route-msg");
+    msg.className = "hint";
+    const [{ geo }] = await routeData([r]);
+    const copy = JSON.parse(JSON.stringify(geo));
+    if (!Geo.hasElevation(copy)) {
+      await fillElevation(copy, (t) => (msg.textContent = `Elevation for "${r.name}": ${t}`));
+    }
+    state.ride = await api("PUT", `/admin/rides/${state.ride.id}/routes/${r.id}`, copy, { name: r.name, role: r.role });
+    routeCache.set(r.id, copy);
+    renderRide();
+    msg.className = "hint ok";
+    msg.textContent = `Elevation added to "${r.name}".`;
+  }
+
+  // ---------- preview on the map (loaded only when asked for) ----------
+  const preview = { map: null, lines: [], highlight: null, loading: null };
+
+  function loadMaps() {
+    if (window.google?.maps?.Map) return Promise.resolve();
+    if (!preview.loading) {
+      // Google Maps or free maps, whichever this tracker uses (boot.js).
+      preview.loading = new Promise((resolve, reject) => {
+        window.__adminMapsReady = resolve;
+        window.trackerLoadMaps("__adminMapsReady").catch(reject);
+      });
+    }
+    return preview.loading;
+  }
+
+  async function openPreview(highlightId) {
+    $("preview-wrap").hidden = false;
+    $("sketch").toggleAttribute("hidden", true); // SVG has no .hidden property
+    $("btn-preview").textContent = "Hide map";
+    preview.highlight = highlightId || null;
+    try {
+      await loadMaps();
+      if (!preview.map) {
+        preview.map = new google.maps.Map($("preview-map"), {
+          center: { lat: 43, lng: -115 },
+          zoom: 5,
+          mapTypeId: "terrain",
+          gestureHandling: "greedy",
+          streetViewControl: false,
+        });
+      }
+      await drawPreview(true);
+      renderRoutes();
+      if (highlightId) $("preview-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (e) {
+      $("preview-msg").textContent = e.message;
+    }
+  }
+
+  function closePreview() {
+    $("preview-wrap").hidden = true;
+    $("sketch").toggleAttribute("hidden", false);
+    $("btn-preview").textContent = "Preview on map";
+    preview.highlight = null;
+    renderRoutes();
+  }
+
+  $("btn-preview").addEventListener("click", () => ($("preview-wrap").hidden ? openPreview() : closePreview()));
+
+  async function drawPreview(fit) {
+    if (!preview.map || $("preview-wrap").hidden) return;
+    const ride = state.ride;
+    const datas = await routeData(ride.routes || []);
+    if (state.ride !== ride) return;
+    preview.lines.forEach((l) => l.setMap(null));
+    preview.lines = [];
+    const all = new google.maps.LatLngBounds();
+    const hl = new google.maps.LatLngBounds();
+    let anyHl = false;
+    datas.forEach(({ route, geo }) => {
+      const isHl = preview.highlight === route.id;
+      const style = isHl
+        ? { strokeColor: "#c76b3e", strokeWeight: 6, strokeOpacity: 1, zIndex: 3 }
+        : route.role === "main"
+          ? Geo.routeLineOptions("main", route.visible === false ? 0.4 : 1)
+          : Geo.routeLineOptions("alt", route.visible === false ? 0.4 : 1);
+      (geo.features || []).forEach((f) => {
+        const g = f.geometry;
+        const paths = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
+        paths.forEach((p) => {
+          const path = p.map((c) => ({ lat: c[1], lng: c[0] }));
+          path.forEach((pt) => { all.extend(pt); if (isHl) { hl.extend(pt); anyHl = true; } });
+          const line = new google.maps.Polyline({ path, ...style, map: preview.map });
+          line.addListener("click", () => { preview.highlight = route.id; drawPreview(false); renderRoutes(); });
+          preview.lines.push(line);
+        });
+      });
+    });
+    const target = anyHl ? hl : all;
+    if (fit && !target.isEmpty()) preview.map.fitBounds(target, 24);
+    const name = (ride.routes || []).find((r) => r.id === preview.highlight)?.name;
+    $("preview-msg").textContent = name
+      ? `Orange: "${name}". Tap another line or Locate to switch. Faded lines are hidden from the public map.`
+      : "Tap Locate on a route (or a line on the map) to highlight it in orange. Faded lines are hidden from the public map.";
+  }
+
+  // ---------- route sketch (no map tiles: quick on a weak signal) ----------
+  const routeCache = new Map();
+  function routeData(routes) {
+    const ride = state.ride;
+    return Promise.all(
+      routes.map(async (r) => {
+        if (!routeCache.has(r.id)) {
+          try {
+            routeCache.set(r.id, await (await fetch(`${state.api}/rides/${ride.id}/routes/${r.id}?v=${r.version}`)).json());
+          } catch (e) { routeCache.set(r.id, { features: [] }); }
+        }
+        return { route: r, role: r.role, geo: routeCache.get(r.id) };
+      }),
+    );
+  }
+
+  async function renderSketch() {
+    drawPreview(false);
+    const svg = $("sketch");
+    const ride = state.ride;
+    const routes = (ride.routes || []).filter((r) => r.visible !== false);
+    svg.innerHTML = "";
+    if (!routes.length) return;
+    const datas = await routeData(routes);
+    if (state.ride !== ride) return;
+    const lines = [];
+    datas.forEach((d) =>
+      (d.geo.features || []).forEach((f) => {
+        const g = f.geometry;
+        if (g.type === "LineString") lines.push({ role: d.role, c: g.coordinates });
+        if (g.type === "MultiLineString") g.coordinates.forEach((c) => lines.push({ role: d.role, c }));
+      }),
+    );
+    if (!lines.length) return;
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    lines.forEach((l) => l.c.forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }));
+    const W = svg.clientWidth || 600, H = svg.clientHeight || 190, pad = 12;
+    const kx = Math.cos((((y0 + y1) / 2) * Math.PI) / 180);
+    const s = Math.min((W - 2 * pad) / Math.max((x1 - x0) * kx, 1e-6), (H - 2 * pad) / Math.max(y1 - y0, 1e-6));
+    const ox = (W - (x1 - x0) * kx * s) / 2, oy = (H - (y1 - y0) * s) / 2;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const step = (c) => Math.max(1, Math.floor(c.length / 1500));
+    const path = (c) => c.filter((_, i) => i % step(c) === 0 || i === c.length - 1)
+      .map(([x, y], i) => `${i ? "L" : "M"}${(ox + (x - x0) * kx * s).toFixed(1)},${(oy + (y1 - y) * s).toFixed(1)}`).join("");
+    lines
+      .sort((a, b) => (a.role === "main") - (b.role === "main"))
+      .forEach((l) => {
+        const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        p.setAttribute("d", path(l.c));
+        p.setAttribute("fill", "none");
+        p.setAttribute("stroke", l.role === "main" ? Geo.ROUTE_COLORS.main : Geo.ROUTE_COLORS.alt);
+        if (l.role !== "main") p.setAttribute("stroke-dasharray", "6 4");
+        p.setAttribute("stroke-width", l.role === "main" ? "3" : "2");
+        p.setAttribute("stroke-linejoin", "round");
+        svg.appendChild(p);
+      });
+  }
+
+  // ---------- status ----------
+  function renderStatusActions() {
+    const r = state.ride;
+    const box = $("status-actions");
+    box.textContent = "";
+    const add = (label, cls, fn) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = cls;
+      b.textContent = label;
+      b.addEventListener("click", () => fn(b));
+      box.appendChild(b);
+      return b;
+    };
+    if (r.status === "archived") {
+      add("Reopen as live", "", (b) => busy(b, async () => {
+        state.ride = await api("POST", `/admin/rides/${r.id}/unarchive`);
+        renderRide();
+        toast("Ride reopened");
+      }));
+    } else {
+      const note = document.createElement("p");
+      note.className = "hint";
+      note.style.flexBasis = "100%";
+      note.textContent = r.status === "live"
+        ? "Archive when the ride is over: Garmin's pings are copied into storage and the ride moves to past rides."
+        : "The ride goes live automatically at the start date.";
+      box.appendChild(note);
+      if (r.status === "live") {
+        add("Archive ride", "", (b) => armThen(b, "Tap again to archive", () => busy(b, async () => {
+          state.ride = await api("POST", `/admin/rides/${r.id}/archive`, {});
+          renderRide();
+          toast(`Archived with ${state.ride.trackPoints} GPS points`);
+        })));
+      }
+    }
+  }
+
+  // ---------- recorded tracks ----------
+
+  const TRAIL_SIMPLIFY_M = 5;    // drop points within 5 m of the line through their neighbours
+  const TRAIL_MAX_GAP_S = 300;   // but keep at least one point every 5 minutes
+
+  // GPX text → [[unixSec, lon, lat, ele?], …], thinned for storage.
+  function trailFromGpx(text, name) {
+    const pts = Geo.parseTrack(text, name)
+      .features.map((f) => [f.geometry.coordinates[0], f.geometry.coordinates[1], Math.round(Date.parse(f.properties.timestamp) / 1000), f.geometry.coordinates[2]])
+      .filter((p) => Number.isFinite(p[2]))
+      .sort((a, b) => a[2] - b[2]);
+    if (!pts.length) throw new Error(`${name}: no timestamped track points (export the activity as GPX)`);
+    const kept = new Set(Geo.simplify(pts, TRAIL_SIMPLIFY_M));
+    const out = [];
+    let last = -Infinity;
+    pts.forEach((p, i) => {
+      if (kept.has(p) || p[2] - last >= TRAIL_MAX_GAP_S || i === pts.length - 1) {
+        out.push(Number.isFinite(p[3]) ? [p[2], p[0], p[1], p[3]] : [p[2], p[0], p[1]]);
+        last = p[2];
+      }
+    });
+    return { points: out, raw: pts.length };
+  }
+
+  const dayLabel = (ms, tz) => new Date(ms).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: tz });
+
+  // Which riding days have a recorded track, and which still don't.
+  async function renderTrailDays() {
+    const r = state.ride;
+    const box = $("trail-days");
+    $("btn-trail-clear").hidden = !(r.trailPoints > 0);
+    box.textContent = r.status === "planned" && !(r.trailPoints > 0) ? "Nothing to add until the ride starts." : "Checking…";
+    if (r.status === "planned" && !(r.trailPoints > 0)) return;
+    try {
+      const [track, trail] = await Promise.all([
+        r.status === "planned" ? { features: [] } : fetch(`${state.api}/rides/${r.id}/track`, { cache: "no-store" }).then((x) => x.json()),
+        r.trailPoints > 0 ? fetch(`${state.api}/rides/${r.id}/trail?v=${r.trailVersion}`).then((x) => x.json()) : [],
+      ]);
+      if (state.ride !== r) return;
+      const days = new Map(); // key → {label, tz, pings, trail}
+      const add = (ms, lon, lat, field) => {
+        const tz = Geo.tzAt(lon, lat);
+        const key = Geo.dateKey(ms, tz);
+        if (!days.has(key)) days.set(key, { key, label: dayLabel(ms, tz), tz, pings: 0, trail: 0 });
+        days.get(key)[field]++;
+      };
+      (track.features || []).forEach((f) => add(Date.parse(f.properties.timestamp), ...f.geometry.coordinates.slice(0, 2), "pings"));
+      trail.forEach((q) => add(q[0] * 1000, q[1], q[2], "trail"));
+      box.textContent = "";
+      const removed = (r.excluded || []).map((x, i) => ({ ...x, i, sortKey: x.from }));
+      if (!days.size && !removed.length) return (box.textContent = "No GPS pings yet.");
+      // Days with data, and removed days (struck through), in date order.
+      const chips = [...days.values()].map((d) => ({ d, sortKey: new Date(Geo.zonedToUtc([...d.key.split("-").map(Number), 0, 0, 0], d.tz)).toISOString() }))
+        .concat(removed.map((x) => ({ x, sortKey: x.sortKey })))
+        .sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+      const panel = document.createElement("div");
+      panel.className = "day-action";
+      panel.hidden = true;
+      chips.forEach(({ d, x }) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        if (d) {
+          chip.className = "trail-day" + (d.trail ? " ok" : "");
+          chip.textContent = `${d.label} ${d.trail ? "✓" : "–"}`;
+          chip.title = (d.trail ? `${d.trail} recorded points` : "No recorded track yet: straight lines between pings") + " · tap to remove this day";
+          chip.addEventListener("click", () => showDayAction(panel, chip, { day: d }));
+        } else {
+          chip.className = "trail-day removed";
+          chip.textContent = x.label || fmtRange(x);
+          chip.title = "Removed · tap to restore";
+          chip.addEventListener("click", () => showDayAction(panel, chip, { removed: x }));
+        }
+        box.appendChild(chip);
+      });
+      box.appendChild(panel);
+      const missing = [...days.values()].filter((d) => !d.trail && d.pings > 1).length;
+      const note = document.createElement("p");
+      note.className = "hint";
+      note.textContent = missing ? `✓ = recorded track added · – = straight lines between pings (${missing} day${missing > 1 ? "s" : ""})` : "Every day has a recorded track.";
+      box.appendChild(note);
+    } catch (err) {
+      box.textContent = "Couldn't load the ride's days right now.";
+    }
+  }
+
+  // ---------- removing a day (accidental recordings) ----------
+
+  function fmtRange(x) {
+    const tz = rideTimezone(state.ride).tz;
+    const f = (iso) => new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+    return `${f(x.from)} – ${f(x.to)}`;
+  }
+
+  // The panel under the chips: remove a day, or restore a removed one.
+  function showDayAction(panel, chip, { day, removed }) {
+    const box = chip.parentElement;
+    box.querySelectorAll(".trail-day.picked").forEach((c) => c.classList.remove("picked"));
+    if (panel._for === chip && !panel.hidden) { panel.hidden = true; panel._for = null; return; }
+    chip.classList.add("picked");
+    panel._for = chip;
+    panel.hidden = false;
+    panel.textContent = "";
+    const text = document.createElement("p");
+    const row = document.createElement("div");
+    row.className = "row";
+    const go = document.createElement("button");
+    go.type = "button";
+    go.className = "small" + (day ? " danger" : "");
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "small";
+    cancel.textContent = "Cancel";
+    cancel.addEventListener("click", () => { panel.hidden = true; panel._for = null; chip.classList.remove("picked"); });
+    if (day) {
+      const parts = [day.pings && `${day.pings} GPS ping${day.pings > 1 ? "s" : ""}`, day.trail && "its recorded track"].filter(Boolean);
+      text.textContent = `Remove ${day.label}? Hides ${parts.join(" and ")} and any photos or videos taken that day, everywhere on the site. Nothing is deleted from Garmin or Drive, and you can restore it here.`;
+      go.textContent = `Remove ${day.label}`;
+      go.addEventListener("click", () => armThen(go, "Tap again to remove", () => busy(go, async () => {
+        const [y, m, d] = day.key.split("-").map(Number);
+        const next = new Date(Date.UTC(y, m - 1, d + 1));
+        const from = Geo.zonedToUtc([y, m, d, 0, 0, 0], day.tz);
+        const to = Geo.zonedToUtc([next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate(), 0, 0, 0], day.tz) - 1000;
+        const excluded = [...(state.ride.excluded || []), { from: new Date(from).toISOString(), to: new Date(to).toISOString(), label: day.label }];
+        state.ride = await api("PUT", `/admin/rides/${state.ride.id}`, { excluded });
+        renderRide();
+        toast(`${day.label} removed`);
+      })));
+    } else {
+      text.textContent = `${removed.label || "This time"} is removed (${fmtRange(removed)}). Restore its GPS pings, recorded track and photos?`;
+      go.textContent = "Restore";
+      go.addEventListener("click", () => busy(go, async () => {
+        const excluded = (state.ride.excluded || []).filter((x) => !(x.from === removed.from && x.to === removed.to));
+        state.ride = await api("PUT", `/admin/rides/${state.ride.id}`, { excluded });
+        renderRide();
+        toast(`${removed.label || "Range"} restored`);
+      }));
+    }
+    text.className = "hint";
+    row.append(go, cancel);
+    panel.append(text, row);
+  }
+
+  $("trail-file").addEventListener("change", async (e) => {
+    const files = [...e.target.files];
+    e.target.value = "";
+    if (!files.length) return;
+    const msg = $("trail-msg");
+    msg.className = "hint";
+    const done = [];
+    try {
+      for (const file of files) {
+        msg.textContent = `Reading ${file.name}…`;
+        const { points, raw } = trailFromGpx(await file.text(), file.name);
+        msg.textContent = `Uploading ${file.name} (${points.length.toLocaleString()} of ${raw.toLocaleString()} points kept)…`;
+        state.ride = await api("PUT", `/admin/rides/${state.ride.id}/trail`, { points });
+        done.push(file.name);
+      }
+      msg.className = "hint ok";
+      msg.textContent = `Added ${done.length} recorded track${done.length > 1 ? "s" : ""}.`;
+    } catch (err) {
+      msg.className = "hint bad";
+      msg.textContent = (done.length ? `Added ${done.join(", ")}. ` : "") + err.message;
+    }
+    renderRide();
+  });
+
+  $("btn-trail-clear").addEventListener("click", (e) =>
+    armThen(e.currentTarget, "Tap again to remove all", () =>
+      busy(e.currentTarget, async () => {
+        state.ride = await api("DELETE", `/admin/rides/${state.ride.id}/trail`);
+        $("trail-msg").textContent = "";
+        renderRide();
+        toast("Recorded tracks removed");
+      }),
+    ),
+  );
+
+  $("btn-delete").addEventListener("click", (e) =>
+    armThen(e.currentTarget, "Tap again to delete for good", () =>
+      busy(e.currentTarget, async () => {
+        await api("DELETE", `/admin/rides/${state.ride.id}`);
+        toast("Ride deleted");
+        state.ride = null;
+        openList();
+      }),
+    ),
+  );
+
+  $("btn-back").addEventListener("click", () => {
+    if (state.dirty && !$("btn-back").dataset.armed) {
+      $("btn-back").dataset.armed = "1";
+      $("btn-back").textContent = "‹ Leave without saving?";
+      return setTimeout(() => { delete $("btn-back").dataset.armed; $("btn-back").textContent = "‹ All rides"; }, 4000);
+    }
+    delete $("btn-back").dataset.armed;
+    $("btn-back").textContent = "‹ All rides";
+    setDirty(false);
+    openList();
+  });
+
+  // Two-tap confirm for anything destructive (dialogs don't work everywhere).
+  function armThen(btn, armedText, fn) {
+    if (btn.classList.contains("armed")) {
+      btn.classList.remove("armed");
+      clearTimeout(btn._t);
+      btn.textContent = btn._label;
+      return fn();
+    }
+    btn._label = btn.textContent;
+    btn.classList.add("armed", "danger");
+    btn.textContent = armedText;
+    btn._t = setTimeout(() => {
+      btn.classList.remove("armed");
+      btn.textContent = btn._label;
+    }, 4000);
+  }
+
+  // Open straight to a ride if the URL says so (#ride=<id>).
+  window.addEventListener("hashchange", () => {
+    const m = /^#ride=([a-z0-9-]+)$/.exec(location.hash);
+    if (m && state.pw && (!state.ride || state.ride.id !== m[1])) openRide(m[1]);
+  });
+
+  const initialHash = location.hash;
+  boot().then(() => {
+    const m = /^#ride=([a-z0-9-]+)$/.exec(initialHash);
+    if (m && state.pw && !$("view-list").hidden) openRide(m[1]);
+  });
+}

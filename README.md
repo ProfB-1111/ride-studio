@@ -1,0 +1,29 @@
+# Ride tracker kit
+
+Your own live map for a long bike ride: where you are, the route you planned, miles and climbing each day, weather where you are, and your photos placed along the way. It follows your Garmin inReach (or other Garmin MapShare device) automatically.
+
+Pages you get:
+
+- **Map**: the live map for friends and family (`site/`)
+- **Admin**: where you add routes, set the ride dates and connect a photo folder (`site/admin.html`)
+- **Photo album**: every photo and video from a ride (`site/album.html`)
+- **Setup guide**: step-by-step instructions with copy buttons and a "Check my setup" button (`site/setup.html`)
+
+## Getting started
+
+1. Click the green **Use this template** button at the top of this page → **Create a new repository**. Name it (for example `ride-tracker`), keep it **Public**, and click **Create repository**.
+2. In your new repository: **Settings** → **Pages** → under *Branch* choose **main** and **/ (root)** → **Save**.
+3. Wait about a minute, then open the setup guide in your browser:
+   `https://YOUR-GITHUB-NAME.github.io/YOUR-REPOSITORY-NAME/site/setup.html`
+
+The setup guide takes it from there.
+
+## Cost
+
+Free. GitHub Pages, Cloudflare Workers and Garmin MapShare are free for this. Maps are free too, unless you choose Google Maps in the setup guide, which needs a card on file with Google (a personal tracker normally stays within Google's free monthly allowance).
+
+## What's where (for the curious)
+
+- `site/settings.js`: the one setting on the website side (your Worker's address)
+- `worker/worker.js`: the small backend that runs on Cloudflare; its settings (MapShare name, keys, admin password) live in Cloudflare
+- Map data © OpenStreetMap contributors; terrain map © OpenTopoMap (CC-BY-SA); weather and elevation from Open-Meteo

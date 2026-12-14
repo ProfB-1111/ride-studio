@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Photo album · Ride Tracker</title>
+<link rel="stylesheet" href="css/album.css?v=202612140447" />
+</head>
+<body>
+  <header class="abar">
+    <a class="back" href="./" id="back-link">‹ Map</a>
+    <select id="ride-select" aria-label="Ride"></select>
+    <select id="day-select" aria-label="Day"></select>
+  </header>
+
+  <main class="alayout">
+    <section class="viewer" aria-label="Photo">
+      <div class="stage" id="stage"><p class="msg" id="msg">Loading photos…</p></div>
+      <div class="nav">
+        <button id="prev" type="button" aria-label="Previous photo" disabled>‹</button>
+        <div class="caption">
+          <div id="when"></div>
+          <div id="count" class="count"></div>
+        </div>
+        <button id="next" type="button" aria-label="Next photo" disabled>›</button>
+      </div>
+    </section>
+
+    <section class="where" aria-label="Where it was taken">
+      <div id="map"></div>
+      <div class="profile">
+        <div class="pf-head"><span id="pf-title"></span><span id="pf-stats"></span></div>
+        <svg id="pf" role="img" aria-label="Elevation profile of the photo's day"></svg>
+      </div>
+    </section>
+  </main>
+
+  <script src="settings.js"></script>
+  <script src="js/boot.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@photostructure/tz-lookup@11.8.0/tz.js"></script>
+  <script src="js/units.js?v=202612140447"></script>
+  <script src="js/geo.js?v=202612140447"></script>
+  <script src="js/progress.js?v=202612140447"></script>
+  <script src="js/photos.js?v=202612140447"></script>
+  <script src="js/album-page.js?v=202612140447"></script>
+  <script>trackerBoot("initAlbumMap");</script>
+</body>
+</html>

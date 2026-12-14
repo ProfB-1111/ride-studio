@@ -1,0 +1,319 @@
+/**
+ * album-page.js — the photo album page (album.html).
+ *
+ * The ride's photos and videos one at a time, in time order (all days, or
+ * one day from the Day menu). Below each: the map centred on where it was
+ * taken (ringed), and the elevation profile of that day with the spot marked.
+ * ‹ › buttons (or ← → keys) step; the address keeps ?ride=&day=&photo= so a
+ * view can be shared or reloaded.
+ *
+ * Reuses photos.js for listing the Drive folder and placing photos, so the
+ * album shows exactly what the map page does.
+ */
+
+// photos.js calls these from the map page; the album has its own.
+function dayLabel(key) {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(Date.UTC(y, m - 1, d));
+}
+
+window.tracker = { ride: null, trail: [], trackData: null };
+
+(function () {
+  const A = { api: "", rides: [], days: [], photos: [], seq: [], i: 0, map: null, ring: null, dots: [], ready: false };
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+
+  async function getJson(url) {
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error(`Couldn't load ${url.split("/").slice(-2).join("/")} (${res.status})`);
+    return res.json();
+  }
+
+  function message(text) {
+    $("stage").innerHTML = "";
+    const p = document.createElement("p");
+    p.className = "msg";
+    p.textContent = text;
+    $("stage").appendChild(p);
+  }
+
+  // ---------- data ----------
+
+  async function loadAll() {
+    const cfg = await window.trackerReady;
+    if (cfg.problem) throw new Error("This tracker isn't connected yet: open setup.html");
+    A.api = cfg.workerUrl;
+    A.rides = await getJson(`${A.api}/rides`);
+    const now = Date.now();
+    const pick = A.rides.find((r) => r.id === params.get("ride"))
+      || A.rides.find((r) => !r.archived && r.startUtc && Date.parse(r.startUtc) <= now)
+      || A.rides.slice().sort((a, b) => String(b.startUtc).localeCompare(String(a.startUtc)))[0];
+    const sel = $("ride-select");
+    A.rides.forEach((r) => {
+      const o = document.createElement("option");
+      o.value = r.id;
+      o.textContent = r.name;
+      sel.appendChild(o);
+    });
+    sel.value = pick?.id || "";
+    sel.addEventListener("change", () => { location.search = `?ride=${encodeURIComponent(sel.value)}`; });
+    if (!pick) return message("No rides yet.");
+    await loadRide(pick.id);
+  }
+
+  async function loadRide(id) {
+    const ride = await getJson(`${A.api}/rides/${encodeURIComponent(id)}`);
+    const status = ride.archived ? "archived" : ride.startUtc && Date.parse(ride.startUtc) <= Date.now() ? "live" : "planned";
+    ride.status = status;
+    $("back-link").href = `./?ride=${encodeURIComponent(ride.id)}`;
+    const visible = (ride.routes || []).filter((r) => r.visible !== false);
+    const [routes, track, trail] = await Promise.all([
+      Promise.all(visible.map(async (r) => ({ role: r.role, data: await getJson(`${A.api}/rides/${ride.id}/routes/${r.id}?v=${r.version || ride.version}`).catch(() => null) }))),
+      status === "planned" ? { features: [] } : getJson(`${A.api}/rides/${ride.id}/track${status === "archived" ? `?v=${ride.version}` : ""}`),
+      ride.trailPoints > 0 ? getJson(`${A.api}/rides/${ride.id}/trail?v=${ride.trailVersion || ride.version}`).catch(() => []) : [],
+    ]);
+    track.features.forEach((f) => (f.properties.tz = Geo.tzAt(f.geometry.coordinates[0], f.geometry.coordinates[1])));
+    track.features.sort((a, b) => a.properties.timestamp.localeCompare(b.properties.timestamp));
+    Object.assign(window.tracker, { ride, trackData: track, trail });
+    A.routes = routes.filter((r) => r.data);
+
+    const gapMin = Math.max(75, 4 * (ride.intervalMin || 10));
+    const split = (pts) => {
+      const out = [];
+      let cur = [];
+      pts.forEach((f, i) => {
+        if (i) {
+          const prev = pts[i - 1];
+          if ((Date.parse(f.properties.timestamp) - Date.parse(prev.properties.timestamp)) / 60000 > gapMin || /turned off/i.test(prev.properties.event || "")) {
+            out.push(cur);
+            cur = [];
+          }
+        }
+        cur.push(f);
+      });
+      if (cur.length) out.push(cur);
+      return out;
+    };
+    const mains = A.routes.filter((r) => r.role !== "alt").flatMap((r) => r.data.features);
+    A.days = Progress.build(track.features, mains, split, trail);
+    A.colorOf = new Map(A.days.map((d) => [d.key, d.color]));
+
+    // Photos, exactly as the map page places them.
+    const folder = ridePhotoFolderId();
+    if (!folder) return message("No photo folder is linked to this ride.");
+    const files = dedupeFiles(await fetchAllPhotoFiles(folder));
+    const sorted = buildSortedTrack(track, trail);
+    const zones = [...new Set(track.features.map((f) => f.properties.tz))];
+    if (!zones.length) zones.push(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    A.photos = [];
+    files.forEach((file) => {
+      const video = (file.mimeType || "").startsWith("video/");
+      const placed = video ? placeVideo(file, sorted, zones) : placePhoto(file.imageMediaMetadata?.time, sorted, zones);
+      if (!placed || !inRideWindow(placed.utcMs) || isRemoved(placed.utcMs)) return;
+      A.photos.push({
+        id: file.id, name: file.name, video, thumbnailLink: file.thumbnailLink,
+        durationMs: Number(file.videoMediaMetadata?.durationMillis) || 0,
+        utcMs: placed.utcMs, tz: placed.tz, dayKey: Geo.dateKey(placed.utcMs, placed.tz),
+        lat: placed.location.lat, lng: placed.location.lng, approximate: placed.location.approximate,
+      });
+    });
+    A.photos.sort((a, b) => a.utcMs - b.utcMs);
+    if (!A.photos.length) return message("No photos for this ride yet.");
+
+    // Day menu: all days, or one day that has photos.
+    const daySel = $("day-select");
+    const counts = {};
+    A.photos.forEach((p) => (counts[p.dayKey] = (counts[p.dayKey] || 0) + 1));
+    daySel.innerHTML = "";
+    const all = document.createElement("option");
+    all.value = "";
+    all.textContent = `All days · ${A.photos.length}`;
+    daySel.appendChild(all);
+    Object.keys(counts).sort().forEach((k) => {
+      const o = document.createElement("option");
+      o.value = k;
+      o.textContent = `${dayLabel(k)} · ${counts[k]}`;
+      daySel.appendChild(o);
+    });
+    daySel.value = counts[params.get("day")] ? params.get("day") : "";
+    daySel.addEventListener("change", () => setSequence(null));
+
+    const want = A.photos.find((p) => p.id === params.get("photo"));
+    setSequence(want);
+    A.ready = true;
+    drawMapData();
+  }
+
+  function setSequence(keep) {
+    const day = $("day-select").value;
+    A.seq = A.photos.filter((p) => !day || p.dayKey === day);
+    A.i = Math.max(0, keep ? A.seq.indexOf(keep) : 0);
+    show();
+  }
+
+  // ---------- viewer ----------
+
+  function show() {
+    const p = A.seq[A.i];
+    if (!p) return;
+    const stage = $("stage");
+    stage.innerHTML = "";
+    const big = (p.thumbnailLink || "").replace(/=s\d+$/, "=s1600");
+    if (p.video) {
+      const v = document.createElement("video");
+      v.src = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(p.id)}?alt=media&key=${driveKey()}`;
+      v.poster = big;
+      v.muted = true; // wind noise; unmute from the controls
+      v.controls = true;
+      v.playsInline = true;
+      v.preload = "metadata";
+      v.addEventListener("error", () => {
+        const f = document.createElement("iframe");
+        f.src = `https://drive.google.com/file/d/${encodeURIComponent(p.id)}/preview`;
+        f.allow = "autoplay; fullscreen";
+        f.allowFullscreen = true;
+        f.title = p.name;
+        v.replaceWith(f);
+      }, { once: true });
+      stage.appendChild(v);
+    } else {
+      const a = document.createElement("a");
+      a.href = `https://drive.google.com/file/d/${encodeURIComponent(p.id)}/view`;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.title = "Open full size";
+      const img = document.createElement("img");
+      img.src = big;
+      img.alt = p.name;
+      a.appendChild(img);
+      stage.appendChild(a);
+    }
+    [A.seq[A.i - 1], A.seq[A.i + 1]].forEach((n) => { if (n && !n.video) new Image().src = (n.thumbnailLink || "").replace(/=s\d+$/, "=s1600"); });
+
+    const dur = p.video && p.durationMs ? ` · ${fmtDuration(p.durationMs)}` : "";
+    $("when").textContent = `${dayLabel(p.dayKey)} · ${photoTimeLabel(p)}${dur}${p.approximate ? " · approximate spot" : ""}`;
+    $("count").textContent = `${A.i + 1} / ${A.seq.length}`;
+    $("prev").disabled = A.i === 0;
+    $("next").disabled = A.i === A.seq.length - 1;
+    const q = new URLSearchParams({ ride: window.tracker.ride.id, ...($("day-select").value ? { day: $("day-select").value } : {}), photo: p.id });
+    history.replaceState(null, "", `?${q}`);
+    followOnMap(p);
+    drawProfile(p);
+  }
+
+  function step(d) {
+    const n = A.i + d;
+    if (n < 0 || n >= A.seq.length) return;
+    A.i = n;
+    show();
+  }
+
+  // ---------- map ----------
+
+  window.initAlbumMap = function () {
+    A.map = new google.maps.Map($("map"), {
+      center: { lat: 44, lng: -120 }, zoom: 6, mapTypeId: "terrain",
+      streetViewControl: false, fullscreenControl: false, mapTypeControl: false, clickableIcons: false,
+    });
+    drawMapData();
+  };
+
+  function drawMapData() {
+    if (!A.map || !A.ready || A.drawn) return;
+    A.drawn = true;
+    const ll = (c) => ({ lat: c[1], lng: c[0] });
+    A.routes.forEach((r) => r.data.features.forEach((f) => {
+      const g = f.geometry;
+      const parts = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
+      parts.forEach((c) => new google.maps.Polyline({ path: c.map(ll), map: A.map, ...Geo.routeLineOptions(r.role === "alt" ? "alt" : "main", 0.7) }));
+    }));
+    A.days.forEach((d) => (d.paths || []).forEach((p) => new google.maps.Polyline({ path: p.coords.map(ll), map: A.map, strokeColor: d.color, strokeWeight: 3.5, strokeOpacity: 0.95, zIndex: 3 })));
+    A.photos.forEach((p) => {
+      const m = new google.maps.Marker({
+        position: { lat: p.lat, lng: p.lng }, map: A.map, zIndex: 10, title: `${dayLabel(p.dayKey)} ${photoTimeLabel(p)}`,
+        icon: { path: google.maps.SymbolPath.CIRCLE, scale: 5, fillColor: "#ffffff", fillOpacity: 1, strokeColor: A.colorOf.get(p.dayKey) || "#888", strokeWeight: 3 },
+      });
+      m.addListener("click", () => {
+        if ($("day-select").value && $("day-select").value !== p.dayKey) $("day-select").value = "";
+        setSequence(p);
+      });
+    });
+    if (A.seq[A.i]) followOnMap(A.seq[A.i]);
+  }
+
+  function followOnMap(p) {
+    if (!A.map) return;
+    if (!A.ring) {
+      A.ring = new google.maps.Marker({
+        map: A.map, clickable: false, zIndex: 60,
+        icon: { path: google.maps.SymbolPath.CIRCLE, scale: 13, fillColor: "#ff6a00", fillOpacity: 0.25, strokeColor: "#ff6a00", strokeWeight: 4 },
+      });
+    }
+    A.ring.setPosition({ lat: p.lat, lng: p.lng });
+    if ((A.map.getZoom() || 0) < 11) A.map.setZoom(12);
+    A.map.panTo({ lat: p.lat, lng: p.lng });
+  }
+
+  // ---------- profile of the photo's day ----------
+
+  function drawProfile(p) {
+    const svg = $("pf");
+    const W = svg.clientWidth || 360, H = svg.clientHeight || 110;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const pts = (A.days.ridden || []).filter((r) => r.key === p.dayKey && r.e != null);
+    if (pts.length < 2) {
+      svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="pf-axis">No elevation for this day</text>`;
+      $("pf-title").textContent = dayLabel(p.dayKey);
+      $("pf-stats").textContent = "";
+      return;
+    }
+    const m0 = pts[0].m, m1 = Math.max(pts[pts.length - 1].m, m0 + 1);
+    const es = pts.map((q) => q.e);
+    let e0 = Math.min(...es), e1 = Math.max(...es);
+    const pad = Math.max(15, (e1 - e0) * 0.12);
+    e0 -= pad; e1 += pad;
+    const L = 42, R = 8, T = 8, B = 16;
+    const X = (m) => L + ((m - m0) / (m1 - m0)) * (W - L - R);
+    const Y = (e) => T + (1 - (e - e0) / (e1 - e0)) * (H - T - B);
+    const col = A.colorOf.get(p.dayKey) || "#4a90e2";
+    const step = Math.max(1, Math.floor(pts.length / (W * 1.5)));
+    const thin = pts.filter((_, i) => i % step === 0 || i === pts.length - 1);
+    const line = thin.map((q, i) => `${i ? "L" : "M"}${X(q.m).toFixed(1)},${Y(q.e).toFixed(1)}`).join("");
+    let out = "";
+    const niceStep = (range, n) => { const raw = Math.max(range, 1e-6) / n, mag = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => s >= raw); };
+    const eS = niceStep(Units.elev(e1) - Units.elev(e0), 3);
+    for (let v = Math.ceil(Units.elev(e0) / eS) * eS; v <= Units.elev(e1); v += eS) {
+      const y = Y(Units.metric ? v : v / 3.28084);
+      out += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" class="pf-grid"/><text x="${L - 5}" y="${y + 3}" text-anchor="end" class="pf-axis">${(Math.round(v) || 0).toLocaleString("en-US")}</text>`;
+    }
+    const dS = niceStep(Units.dist(m1 - m0), Math.max(3, Math.floor(W / 90)));
+    for (let v = 0; v <= Units.dist(m1 - m0) + 1e-9; v += dS) {
+      const m = m0 + (Units.metric ? v * 1000 : v * 1609.344);
+      out += `<text x="${X(m)}" y="${H - 3}" text-anchor="middle" class="pf-axis">${+v.toFixed(1)}</text>`;
+    }
+    out += `<path d="${line}L${X(thin[thin.length - 1].m)},${H - B}L${X(thin[0].m)},${H - B}Z" fill="${col}" fill-opacity="0.22"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.5"/>`;
+    // The photo's spot: the ridden point nearest its time.
+    const near = pts.reduce((best, q) => (Math.abs(q.t - p.utcMs) < Math.abs(best.t - p.utcMs) ? q : best), pts[0]);
+    const x = X(near.m);
+    out += `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="3 2"/><circle cx="${x}" cy="${Y(near.e)}" r="6" fill="#ffffff" stroke="#14181a" stroke-width="2.5"/>`;
+    svg.innerHTML = out;
+    $("pf-title").textContent = `${dayLabel(p.dayKey)} · ${Units.fmtDist(m1 - m0)} ridden`;
+    $("pf-stats").textContent = `here: ${Units.fmtDist(near.m - m0)} into the day · ${Units.fmtElev(near.e)}`;
+  }
+
+  // ---------- start ----------
+
+  document.addEventListener("DOMContentLoaded", () => {
+    $("prev").addEventListener("click", () => step(-1));
+    $("next").addEventListener("click", () => step(1));
+    document.addEventListener("keydown", (e) => {
+      if (e.target.closest?.("select, input")) return;
+      if (e.key === "ArrowLeft") step(-1);
+      if (e.key === "ArrowRight") step(1);
+    });
+    document.addEventListener("tracker:units-changed", () => A.seq[A.i] && drawProfile(A.seq[A.i]));
+    new ResizeObserver(() => A.seq[A.i] && drawProfile(A.seq[A.i])).observe($("pf"));
+    loadAll().catch((err) => { console.error(err); message(err.message); });
+  });
+})();

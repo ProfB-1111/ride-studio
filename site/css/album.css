@@ -1,0 +1,50 @@
+/* Photo album page (album.html): the photo large on top; below it the map
+   and the elevation profile of that day, both following the photo.
+   Wide screens: photo on the left, map + profile on the right. */
+:root {
+  --bg: #14181a; --panel: #1d2326; --line: #2f383c; --text: #e7e9e5; --muted: #9aa4a8;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 15px/1.4 var(--font); display: flex; flex-direction: column; overflow: hidden; }
+
+.abar { display: flex; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); }
+.abar .back { color: var(--text); text-decoration: none; font-weight: 600; white-space: nowrap; padding: 8px 4px; }
+.abar select { flex: 1; font: 600 14px var(--font); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 40px; }
+
+.alayout { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.viewer { flex: 1 1 55%; min-height: 0; display: flex; flex-direction: column; background: #0d1011; }
+.stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.stage a { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; }
+.stage img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.stage video, .stage iframe { width: 100%; height: 100%; border: 0; background: #000; object-fit: contain; }
+.msg { color: var(--muted); padding: 20px; text-align: center; }
+
+.nav { display: flex; align-items: center; gap: 8px; padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left)); border-top: 1px solid var(--line); background: var(--bg); }
+.nav button { width: 58px; height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 700 26px/1 var(--font); cursor: pointer; }
+.nav button:disabled { opacity: 0.3; cursor: default; }
+.caption { flex: 1; text-align: center; font-size: 0.88rem; }
+.count { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.where { flex: 0 0 auto; display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+#map { height: 24svh; min-height: 140px; background: #2a3033; }
+.profile { padding: 4px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left)); }
+.pf-head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.75rem; color: var(--muted); }
+#pf { display: block; width: 100%; height: 110px; }
+.pf-axis { fill: var(--muted); font: 10px var(--font); }
+.pf-grid { stroke: var(--line); stroke-width: 1; }
+
+@media (min-width: 900px) {
+  .alayout { flex-direction: row; }
+  .viewer { flex: 1 1 60%; }
+  .where { flex: 0 0 40%; border-top: 0; border-left: 1px solid var(--line); }
+  #map { flex: 1; height: auto; }
+  #pf { height: 170px; }
+}
+
+/* boot.js: shown when the tracker isn't connected yet */
+.setup-notice { position: relative; z-index: 50; background: #fff3cd; color: #3b2f00; padding: 12px 16px; font: 15px/1.4 system-ui, sans-serif; border-bottom: 1px solid #e0c97a; }
+.setup-notice a { color: #1e4fb4; font-weight: 600; }
