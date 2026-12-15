@@ -870,6 +870,15 @@
   }
 
   $("btn-build").addEventListener("click", buildNow);
+
+  // Which saved copy of the planner this phone is running (from the offline
+  // cache's name, e.g. plan-app-v28), shown small at the bottom of the page.
+  try {
+    caches.keys().then((keys) => {
+      const v = keys.map((k) => /^plan-app-v(\d+)$/.exec(k)?.[1]).filter(Boolean).map(Number).sort((a, b) => b - a)[0];
+      if (v) $("app-ver").textContent = `· planner version ${v}`;
+    }).catch(() => {});
+  } catch (e) { /* no cache support */ }
   $("build-pw").addEventListener("submit", (e) => {
     e.preventDefault();
     const pw = $("build-pw-in").value;
