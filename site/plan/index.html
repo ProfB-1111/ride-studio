@@ -9,7 +9,7 @@
   <link rel="icon" href="icon-192.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="plan.css?v=202612150116" />
+  <link rel="stylesheet" href="plan.css?v=202612150125" />
 </head>
 <body>
   <!-- First screen: the map (pinned at the top), the tool buttons, the A–B
@@ -28,7 +28,7 @@
     <div class="tools">
       <button id="btn-a-here" type="button" title="A = my location">A = me</button>
       <button id="btn-split" type="button" aria-pressed="false" title="Split at C">Split C</button>
-      <button id="btn-swap" type="button" title="Swap A and B">Swap</button>
+      <button id="btn-swap" type="button" title="Swap A and B" aria-label="Swap A and B">A ⇄ B</button>
       <button id="btn-fit" type="button" title="Fit A–B">Fit A–B</button>
       <button id="btn-whole" type="button" title="Whole route">Whole</button>
       <button id="btn-clear" type="button" title="Clear A and B">Clear</button>
@@ -45,6 +45,7 @@
         <span class="pf-zoom"><button id="pf-out" type="button" aria-label="Zoom profile out">−</button><button id="pf-in" type="button" aria-label="Zoom profile in">+</button></span>
       </div>
       <div class="profile"><svg id="profile" role="img" aria-label="Elevation profile of the route"></svg></div>
+      <p id="s-pos" class="pos"></p>
     </section>
     <div class="more" aria-hidden="true">▾ rides, routes and offline maps</div>
   </div>
@@ -84,6 +85,6 @@
   <script src="../js/units.js?v=202612141238"></script>
   <script src="../js/geo.js?v=202612142344"></script>
   <script src="../js/progress.js?v=202612141238"></script>
-  <script src="plan.js?v=202612150116"></script>
+  <script src="plan.js?v=202612150125"></script>
 </body>
 </html>

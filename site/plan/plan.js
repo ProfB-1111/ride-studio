@@ -504,6 +504,7 @@
       ["s-dist", "s-up", "s-down"].forEach((id) => set(id, "–"));
       $("stats").hidden = true;
       $("hint").hidden = false;
+      set("s-pos", S.a != null && r ? `Along the route: A ${fmtDist(S.a)} of ${fmtDist(r.totalM)}` : "");
       $("hint").textContent = !r ? "This ride has no routes yet." : S.a == null ? "Tap the route or the profile to set A, then B. Tap another line to switch routes." : "Now tap the route to set B.";
     } else {
       const st = statsBetween(r, S.a, S.b);
@@ -512,6 +513,7 @@
       set("s-down", st.hasEle ? `↓ ${Units.fmtElev(st.down)}` : "–");
       $("stats").hidden = false;
       $("hint").hidden = true;
+      set("s-pos", `Along the route: A ${fmtDist(S.a)} · B ${fmtDist(S.b)} of ${fmtDist(r.totalM)}`);
     }
     $("btn-split").setAttribute("aria-pressed", String(!!(r && S.c != null)));
     drawProfile();
