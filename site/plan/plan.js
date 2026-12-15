@@ -1174,6 +1174,16 @@
     profileGestures();
     $("btn-a-here").addEventListener("click", () => locate(true));
     $("btn-locate").addEventListener("click", () => locate(false));
+    // Full-screen map (the page's own, so it works on every phone); Esc or
+    // the button again returns.
+    const setFull = (on) => {
+      document.body.classList.toggle("map-full", on);
+      $("btn-full").setAttribute("aria-pressed", String(on));
+      $("btn-full").title = on ? "Exit full screen" : "Full-screen map";
+      requestAnimationFrame(() => S.map.resize());
+    };
+    $("btn-full").addEventListener("click", () => setFull(!document.body.classList.contains("map-full")));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("map-full")) setFull(false); });
     $("btn-swap").addEventListener("click", () => { [S.a, S.b] = [S.b, S.a]; update(); });
     $("btn-clear").addEventListener("click", () => { S.a = S.b = S.c = null; update(); });
     $("btn-split").addEventListener("click", () => {

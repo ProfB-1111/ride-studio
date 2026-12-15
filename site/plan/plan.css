@@ -13,7 +13,7 @@ body { background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); o
 /* Phone: bar + map pinned at the top (46% of the screen); the profile and
    totals fill the rest of the first screen; the page scrolls under the map. */
 .screen { display: contents; }
-.top-fixed { position: sticky; top: 0; z-index: 5; height: 42vh; height: 42svh; display: flex; flex-direction: column; background: var(--bg); padding-top: env(safe-area-inset-top); }
+.top-fixed { position: sticky; top: 0; z-index: 5; height: 48vh; height: 48svh; display: flex; flex-direction: column; background: var(--bg); padding-top: env(safe-area-inset-top); }
 
 /* Ride choice + units, at the top of the scrolling part. */
 .ride-row { display: flex; align-items: center; gap: 8px; }
@@ -40,11 +40,19 @@ body { background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); o
 .more { text-align: center; font-size: 0.7rem; color: var(--muted); padding: 0 0 max(4px, env(safe-area-inset-bottom)); }
 .map-wrap { position: relative; flex: 1; min-height: 120px; }
 .pf-band { flex: 0 0 auto; padding: 4px max(10px, env(safe-area-inset-right)) 2px max(10px, env(safe-area-inset-left)); border-top: 1px solid var(--line); background: var(--bg); }
-.pf-band .profile { margin: 2px 0 0; height: clamp(140px, calc(58svh - 170px), 400px); }
+.pf-band .profile { margin: 2px 0 0; height: clamp(130px, calc(52svh - 170px), 400px); }
 /* Where A and B are along the route, under the profile. */
 .pos { margin: 0; min-height: 18px; font-size: 0.8rem; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
 #map { position: absolute; inset: 0; background: #2a3033; }
 .map-note { position: absolute; left: 10px; right: 64px; bottom: 34px; cursor: pointer; background: rgba(20, 24, 26, 0.88); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; }
+/* Full-screen map: a square button under the zoom buttons; the map then
+   covers the whole screen until it's tapped again. */
+.map-btn { position: absolute; top: 84px; right: 10px; z-index: 2; width: 29px; height: 29px; padding: 0; display: grid; place-items: center; border-radius: 4px; border: 0; background: #fff; color: #333; box-shadow: 0 0 0 2px rgba(0,0,0,.1); cursor: pointer; }
+.map-btn .i-close { display: none; }
+body.map-full .map-btn .i-open { display: none; }
+body.map-full .map-btn .i-close { display: inline; }
+body.map-full { overflow: hidden; }
+body.map-full .top-fixed { position: fixed; inset: 0; height: 100vh; height: 100dvh; z-index: 30; }
 .fab { position: absolute; right: 10px; bottom: 30px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 20px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
 
 .sheet { padding: 10px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); border-top: 1px solid var(--line); background: var(--bg); }
