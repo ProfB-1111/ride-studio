@@ -9,59 +9,55 @@
   <link rel="icon" href="icon-192.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="plan.css?v=202612142359" />
+  <link rel="stylesheet" href="plan.css?v=202612150116" />
 </head>
 <body>
-  <!-- The bar and map stay pinned at the top; below them the elevation
-       profile and A–B totals fill the first screen, and everything else
-       scrolls up under the map. -->
+  <!-- First screen: the map (pinned at the top), the tool buttons, the A–B
+       totals with the profile zoom, and the elevation profile. Ride choice,
+       units, routes and offline maps scroll up under the map. -->
   <div class="screen">
     <div class="top-fixed">
-    <header class="bar">
-      <select id="ride" aria-label="Ride"></select>
-      <span id="net" class="pill" data-state="">…</span>
-      <div class="units" role="group" aria-label="Units">
-        <button type="button" data-units="imperial">mi</button>
-        <button type="button" data-units="metric">km</button>
-      </div>
-    </header>
-
       <div class="map-wrap">
         <div id="map"></div>
+        <span id="net" class="net" data-state="" role="status"><i></i><b>…</b></span>
         <div id="map-note" class="map-note" hidden></div>
         <button id="btn-locate" class="fab" type="button" title="Show my location" aria-label="Show my location">◎</button>
       </div>
     </div>
-      <section class="pf-band" aria-label="Elevation profile">
-        <div class="pf-head"><span id="pf-range" class="hint"></span><span class="pf-zoom"><button id="pf-out" type="button" aria-label="Zoom profile out">−</button><button id="pf-in" type="button" aria-label="Zoom profile in">+</button></span></div>
-        <div class="profile"><svg id="profile" role="img" aria-label="Elevation profile of the route"></svg></div>
-      </section>
 
-    <div class="stats-big" id="stats">
-      <div class="stat big"><span class="k">Distance A–B</span><span class="v" id="s-dist">–</span></div>
-      <div class="stat big"><span class="k">Climb</span><span class="v" id="s-up">–</span></div>
-      <div class="stat big"><span class="k">Descent</span><span class="v" id="s-down">–</span></div>
+    <div class="tools">
+      <button id="btn-a-here" type="button" title="A = my location">A = me</button>
+      <button id="btn-split" type="button" aria-pressed="false" title="Split at C">Split C</button>
+      <button id="btn-swap" type="button" title="Swap A and B">Swap</button>
+      <button id="btn-fit" type="button" title="Fit A–B">Fit A–B</button>
+      <button id="btn-whole" type="button" title="Whole route">Whole</button>
+      <button id="btn-clear" type="button" title="Clear A and B">Clear</button>
     </div>
-    <div class="more" aria-hidden="true">▾ scroll for routes, tools and offline maps</div>
+
+    <section class="pf-band" aria-label="Elevation profile">
+      <div class="pf-head">
+        <div class="stats-big" id="stats">
+          <div class="stat big"><span class="k">Distance A–B</span><span class="v" id="s-dist">–</span></div>
+          <div class="stat big"><span class="k">Climb</span><span class="v" id="s-up">–</span></div>
+          <div class="stat big"><span class="k">Descent</span><span class="v" id="s-down">–</span></div>
+        </div>
+        <p id="hint" class="hint pf-hint">Tap the route or the profile to set A, then B.</p>
+        <span class="pf-zoom"><button id="pf-out" type="button" aria-label="Zoom profile out">−</button><button id="pf-in" type="button" aria-label="Zoom profile in">+</button></span>
+      </div>
+      <div class="profile"><svg id="profile" role="img" aria-label="Elevation profile of the route"></svg></div>
+    </section>
+    <div class="more" aria-hidden="true">▾ rides, routes and offline maps</div>
   </div>
 
   <section class="sheet" aria-label="Planning">
-    <div class="stats">
-      <div class="stat"><span class="k">High / low</span><span class="v" id="s-hilo">–</span></div>
-      <div class="stat"><span class="k">Along the route</span><span class="v" id="s-pos">–</span></div>
-    </div>
-    <p id="hint" class="hint">Tap the map route or the profile to set point A, then point B. Move them by dragging their pins on the map or their circles above the profile. Tap a different route line to switch to it.</p>
-
-    <div class="row">
-      <button id="btn-a-here" type="button">A = my location</button>
-      <button id="btn-split" type="button" aria-pressed="false">Split at C</button>
-      <button id="btn-swap" type="button">Swap A/B</button>
-      <button id="btn-fit" type="button">Fit A–B</button>
-      <button id="btn-whole" type="button">Whole route</button>
-      <button id="btn-clear" type="button">Clear</button>
+    <div class="ride-row">
+      <select id="ride" aria-label="Ride"></select>
+      <div class="units" role="group" aria-label="Units">
+        <button type="button" data-units="imperial">mi</button>
+        <button type="button" data-units="metric">km</button>
+      </div>
     </div>
 
-    <div class="rt-head"><span>Routes</span><span>Offline</span></div>
     <div class="route-list" id="route-tabs"></div>
 
     <details class="offline" id="offline" open>
@@ -88,6 +84,6 @@
   <script src="../js/units.js?v=202612141238"></script>
   <script src="../js/geo.js?v=202612142344"></script>
   <script src="../js/progress.js?v=202612141238"></script>
-  <script src="plan.js?v=202612150047"></script>
+  <script src="plan.js?v=202612150116"></script>
 </body>
 </html>

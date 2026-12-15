@@ -70,7 +70,8 @@
   function setNet() {
     const el = $("net");
     el.dataset.state = navigator.onLine ? "online" : "offline";
-    el.textContent = navigator.onLine ? "Online" : "Offline";
+    el.querySelector("b").textContent = navigator.onLine ? "Online" : "Offline";
+    el.title = navigator.onLine ? "Online" : "Offline: using what's saved on this phone";
   }
 
   // ---------- route geometry ----------
@@ -498,18 +499,18 @@
     syncMarkers();
     refreshMapData();
     const set = (id, v) => ($(id).textContent = v);
+    // Until A and B are both set, a short hint stands where the totals go.
     if (!r || S.a == null || S.b == null) {
-      ["s-dist", "s-up", "s-down", "s-hilo"].forEach((id) => set(id, "–"));
-      set("s-pos", S.a != null && r ? `A ${fmtDist(S.a)} of ${fmtDist(r.totalM)}` : "–");
+      ["s-dist", "s-up", "s-down"].forEach((id) => set(id, "–"));
+      $("stats").hidden = true;
       $("hint").hidden = false;
-      $("hint").textContent = !r ? "This ride has no routes yet." : S.a == null ? "Tap the map route or the profile to set point A, then point B. Move them by dragging their pins on the map or their circles above the profile." : "Now tap the route to set point B.";
+      $("hint").textContent = !r ? "This ride has no routes yet." : S.a == null ? "Tap the route or the profile to set A, then B. Tap another line to switch routes." : "Now tap the route to set B.";
     } else {
       const st = statsBetween(r, S.a, S.b);
       set("s-dist", fmtDist(st.dist));
       set("s-up", st.hasEle ? `↑ ${Units.fmtElev(st.up)}` : "no elevation");
       set("s-down", st.hasEle ? `↓ ${Units.fmtElev(st.down)}` : "–");
-      set("s-hilo", st.hasEle ? `${Units.fmtElev(st.hi)} / ${Units.fmtElev(st.lo)}` : "–");
-      set("s-pos", `A ${fmtDist(S.a)} · B ${fmtDist(S.b)} of ${fmtDist(r.totalM)}`);
+      $("stats").hidden = false;
       $("hint").hidden = true;
     }
     $("btn-split").setAttribute("aria-pressed", String(!!(r && S.c != null)));
@@ -528,7 +529,6 @@
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     if (!r || !r.hasEle) {
       svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="pf-axis">${r ? "No elevation for this route (add it on the admin page)" : ""}</text>`;
-      $("pf-range").textContent = "";
       return;
     }
     const [v0, v1] = viewOf(r);
@@ -590,7 +590,6 @@
     out += "</g>";
     svg.innerHTML = out;
     const fine = (m) => `${Units.dist(m).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
-    $("pf-range").textContent = S.view ? `Profile: ${fine(v0)} – ${fine(v1)} ${Units.distUnit()} (${fmtDist(v1 - v0)} shown)` : `Profile: whole route (${fmtDist(r.totalM)})`;
     S.profileX = (clientX) => {
       const rect = svg.getBoundingClientRect();
       return Math.max(0, Math.min(r.totalM, v0 + ((clientX - rect.left - PM.l) / (W - PM.l - PM.r)) * (v1 - v0)));
@@ -1079,7 +1078,24 @@
       }
       rows.push(row);
     }
-    box.replaceChildren(...rows);
+    // Main and alternate routes in their own fold-out sections; open or closed
+    // is remembered on this phone.
+    const open = prefs().rtOpen || {};
+    const groups = [["main", "Main routes", rows.filter((x) => !x.classList.contains("alt"))], ["alt", "Alternate routes", rows.filter((x) => x.classList.contains("alt"))]]
+      .filter(([, , list]) => list.length)
+      .map(([key, title, list]) => {
+        const d = document.createElement("details");
+        d.className = `rt-group ${key}`;
+        d.open = open[key] !== false; // open unless closed before
+        const sum = document.createElement("summary");
+        sum.innerHTML = `<span class="g-sw"></span><span class="g-title"></span><span class="g-count"></span><span class="g-off">Offline</span>`;
+        sum.querySelector(".g-title").textContent = title;
+        sum.querySelector(".g-count").textContent = String(list.length);
+        d.append(sum, ...list);
+        d.addEventListener("toggle", () => prefs({ rtOpen: { ...(prefs().rtOpen || {}), [key]: d.open } }));
+        return d;
+      });
+    box.replaceChildren(...groups);
     renderOfflineSummary();
   }
 
