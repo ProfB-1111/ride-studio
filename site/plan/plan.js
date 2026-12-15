@@ -443,9 +443,22 @@
     const r = S.routes[S.routeIdx];
     const bounds = S.map.getBounds?.();
     if (!r || !bounds) return;
-    let lo = Infinity, hi = -Infinity;
-    r.pts.forEach((p) => { if (bounds.contains([p.lon, p.lat])) { lo = Math.min(lo, p.m); hi = Math.max(hi, p.m); } });
-    if (!(hi > lo)) return;
+    // The route can enter the view more than once (a loop's start and end, an
+    // out-and-back): take the stretch nearest the middle of the map, not
+    // everything from the first to the last point in view.
+    const c = S.map.getCenter(), kx = Math.cos((c.lat * Math.PI) / 180);
+    const runs = [];
+    let run = null;
+    r.pts.forEach((p) => {
+      if (bounds.contains([p.lon, p.lat])) {
+        if (!run) runs.push((run = { lo: p.m, hi: p.m, near: Infinity }));
+        run.hi = p.m;
+        run.near = Math.min(run.near, ((p.lon - c.lng) * kx) ** 2 + (p.lat - c.lat) ** 2);
+      } else run = null;
+    });
+    const best = runs.filter((x) => x.hi > x.lo).sort((a, b) => a.near - b.near)[0];
+    if (!best) return;
+    const { lo, hi } = best;
     const pad = (hi - lo) * 0.03;
     setView(r, lo - pad, hi + pad);
   }
