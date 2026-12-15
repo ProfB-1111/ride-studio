@@ -19,7 +19,10 @@ body { background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); o
 .ride-row { display: flex; align-items: center; gap: 8px; }
 .ride-row select { flex: 1; font: 600 15px var(--font); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 40px; }
 /* Online / offline: a small badge in the map's top-left corner. */
-.net { position: absolute; top: 8px; left: 8px; z-index: 2; display: flex; align-items: center; gap: 5px; padding: 2px 8px 2px 6px; border-radius: 999px; background: rgba(20, 24, 26, 0.78); font-size: 11px; line-height: 18px; color: var(--muted); pointer-events: none; }
+.net { position: absolute; top: 8px; left: 8px; z-index: 2; display: flex; align-items: center; gap: 5px; padding: 3px 9px 3px 7px; border-radius: 999px; border: 1px solid transparent; background: rgba(20, 24, 26, 0.78); font: 11px/18px var(--font); color: var(--muted); cursor: pointer; }
+.net[data-state="preview"] { border-color: #f0b429; }
+.net[data-state="preview"] i { background: #f0b429; }
+.net[data-state="preview"] b { color: #f0b429; }
 .net i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .net[data-state="online"] i { background: var(--ok); }
 .net[data-state="offline"] i { background: #f0b429; }

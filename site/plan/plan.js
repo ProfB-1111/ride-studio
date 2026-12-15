@@ -69,9 +69,12 @@
 
   function setNet() {
     const el = $("net");
-    el.dataset.state = navigator.onLine ? "online" : "offline";
-    el.querySelector("b").textContent = navigator.onLine ? "Online" : "Offline";
-    el.title = navigator.onLine ? "Online" : "Offline: using what's saved on this phone";
+    // Three looks: online, offline (no signal), and "offline view": online,
+    // but showing only the maps saved on this phone, to check them.
+    const st = !navigator.onLine ? "offline" : S.preview ? "preview" : "online";
+    el.dataset.state = st;
+    el.querySelector("b").textContent = { online: "Online", offline: "Offline", preview: "Offline view" }[st];
+    el.title = { online: "Online. Tap to see only the maps saved on this phone", offline: "Offline: using what's saved on this phone", preview: "Showing only the maps saved on this phone. Tap to go back online" }[st];
   }
 
   // ---------- route geometry ----------
@@ -194,7 +197,8 @@
     maplibregl.addProtocol("ridemap", rideMapProtocol);
     S.map = new maplibregl.Map({ container: "map", style: baseStyle(null), center: [-120.5, 44], zoom: 6, attributionControl: { compact: true } });
     S.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-    S.map.addControl(new maplibregl.ScaleControl({ unit: Units.metric ? "metric" : "imperial" }), "bottom-left");
+    S.scale = new maplibregl.ScaleControl({ unit: Units.metric ? "metric" : "imperial" });
+    S.map.addControl(S.scale, "bottom-left");
     S.map.on("click", onMapClick);
     // Pointer cursor over route lines (desktop): they can be tapped.
     ["routes-main", "routes-alt"].forEach((id) => {
@@ -253,7 +257,7 @@
       if (hit) {
         archives.push(new pmtiles.PMTiles(new pmtiles.FileSource(new File([await hit.blob()], `${S.ride.id}--${r.rid}.pmtiles`))));
         stored++;
-      } else if (navigator.onLine && S.metaBy[r.rid]) {
+      } else if (navigator.onLine && !S.preview && S.metaBy[r.rid]) {
         archives.push(new pmtiles.PMTiles(tilesUrl(r.rid)));
       }
     }
@@ -264,9 +268,12 @@
     S.mapGen = (S.mapGen || 0) + 1;
     S.map.setStyle(baseStyle(archives.length ? `ridemap://g${S.mapGen}` : null), { diff: false }); // full reload, so our layers are re-added on style.load
     const note = $("map-note");
-    note.hidden = !!archives.length && (stored > 0 || navigator.onLine);
+    const online = navigator.onLine && !S.preview;
+    note.hidden = !!archives.length && (stored > 0 || online);
     note.onclick = () => (note.hidden = true);
-    note.textContent = navigator.onLine
+    note.textContent = S.preview && navigator.onLine
+      ? "Offline view: no map saved on this phone for this ride, so only the routes show. Tick routes under Offline to save their maps."
+      : online
       ? "No offline map built for this ride yet. It's built once a day, or now: scroll down to Offline map → Build maps now."
       : "No map saved on this phone for this ride: only the routes are shown. Tick routes under Offline next time you have signal.";
   }
@@ -1194,7 +1201,15 @@
     });
     $("btn-fit").addEventListener("click", fitSelection);
     $("btn-whole").addEventListener("click", () => { S.view = null; S.holdMap = Date.now(); drawProfile(); fitPoints(S.routes[S.routeIdx]?.pts || [], true); });
-    document.addEventListener("tracker:units-changed", () => { renderRouteList(); update(); });
+    document.addEventListener("tracker:units-changed", () => { S.scale?.setUnit(Units.metric ? "metric" : "imperial"); renderRouteList(); update(); });
+    // Tap the badge: switch between online and "offline view" (only saved maps).
+    $("net").addEventListener("click", () => {
+      if (!navigator.onLine) return toast("No signal: already showing only the maps saved on this phone");
+      S.preview = !S.preview;
+      setNet();
+      if (S.ride) setBasemap();
+      toast(S.preview ? "Offline view: only maps saved on this phone. Tap the badge again to go back." : "Back online");
+    });
     new ResizeObserver(() => drawProfile()).observe($("profile"));
 
     try {
