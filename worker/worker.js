@@ -35,7 +35,8 @@
  *   POST   /admin/build-maps                  start the "Offline map" GitHub workflow now (needs the optional
  *                                             secret GITHUB_TOKEN: a fine-grained token for this repo with
  *                                             Actions read & write) {repo?}
- *   GET    /admin/build-maps                  latest run of that workflow {status, conclusion, created, url}
+ *   GET    /admin/build-maps                  latest run of that workflow {status, conclusion, created, url,
+ *                                             tokenExpires (ISO or null), tokenProblem?}
  *   POST   /admin/rides                       create  {name, startDate, startUtc, intervalMin, photosFolderId, note}
  *   PUT    /admin/rides/<id>                  update  any of the above, endUtc, routes (order/name/role/visible),
  *                                             start {route, reverse} | null — where the ride starts,
@@ -779,9 +780,14 @@ async function buildMaps(request, env, url, method) {
   }
   if (method !== "GET") throw httpError(405, "GET or POST");
   const res = await gh("/runs?per_page=1");
+  if (res.status === 401) return { status: "token", tokenProblem: "GitHub didn't accept the token (expired or revoked?)" };
   if (!res.ok) throw httpError(502, `GitHub answered ${res.status}`);
+  // GitHub says when a fine-grained token expires, e.g. "2027-12-15 09:00:00 +0900" (absent: never).
+  const exp = (res.headers.get("github-authentication-token-expiration") || "").trim()
+    .replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) ?(?:UTC|([+-]\d\d)(\d\d))$/, (_, d, t, h, m) => `${d}T${t}${h ? `${h}:${m}` : "Z"}`);
+  const tokenExpires = exp && !Number.isNaN(Date.parse(exp)) ? new Date(exp).toISOString() : null;
   const run = ((await res.json()).workflow_runs || [])[0];
-  return run ? { status: run.status, conclusion: run.conclusion, created: run.created_at, url: run.html_url } : { status: "none" };
+  return { tokenExpires, ...(run ? { status: run.status, conclusion: run.conclusion, created: run.created_at, url: run.html_url } : { status: "none" }) };
 }
 
 function corsHeaders() {

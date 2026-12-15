@@ -823,6 +823,7 @@
         return buildMsg("That admin password didn't work. Try again:");
       }
       if (e.status === 501) return buildMsg(`One-tap builds aren't set up yet, so ${ghLink()}.`);
+      if (/token/i.test(e.message)) return buildMsg(`${escH(e.message)}. The admin page shows how to renew it; for now, ${ghLink()}.`);
       return buildMsg(`${escH(e.message)}. You can also ${ghLink()}.`);
     }
     watchBuild(Date.now());
@@ -841,7 +842,8 @@
           await loadMetas();
           await setBasemap();
           renderRouteList();
-          buildMsg("Maps are ready. Tick a route under Offline to keep its map on the phone.");
+          const left = run.tokenExpires ? Math.ceil((Date.parse(run.tokenExpires) - Date.now()) / 86400000) : null;
+          buildMsg("Maps are ready. Tick a route under Offline to keep its map on the phone." + (left != null && left <= 30 ? ` (The GitHub token behind this button expires in ${left} day${left === 1 ? "" : "s"}; the admin page shows how to renew it.)` : ""));
           return toast("Maps ready");
         }
         buildMsg(`Building maps: ${!ours ? "starting" : run.status === "queued" ? "waiting for GitHub" : "running"} (${mins} min). Usually 2–5 minutes; you can keep using the planner.`);
@@ -1110,8 +1112,13 @@
     S.view = null;
     renderRouteList();
     update();
-    // Show the whole chosen route on the (pinned) map; the page stays where it is.
-    fitPoints(S.routes[i].pts, true);
+    // With A and B placed, stay on that stretch (map and profile); otherwise
+    // show the whole chosen route. The page stays where it is.
+    if (S.a != null && S.b != null) {
+      const lo = Math.min(S.a, S.b), hi = Math.max(S.a, S.b), pad = Math.max(300, (hi - lo) * 0.15);
+      setView(r, lo - pad, hi + pad);
+      mapFromView();
+    } else fitPoints(r.pts, true);
   }
 
   async function start() {

@@ -157,7 +157,7 @@
           <p>Without this, the button sends you to GitHub's own <b>Run workflow</b> page. With it, the planner starts the build itself and loads the maps when they're ready (2 to 5 minutes).</p>
           <ol>
             <li>On GitHub: your profile photo → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
-            <li>Name it <code>Ride tracker map builds</code>. Expiration: up to a year (put a reminder in your calendar). Repository access: <b>Only select repositories</b> → your tracker copy.</li>
+            <li>Name it <code>Ride tracker map builds</code>. Expiration: up to a year (your admin page reminds you 30 days before it runs out, with the steps to renew it). Repository access: <b>Only select repositories</b> → your tracker copy.</li>
             <li><b>Permissions</b> → <b>Repository permissions</b> → <b>Actions</b>: <b>Read and write</b>. Nothing else.</li>
             <li><b>Generate token</b>, then copy it (GitHub shows it only once).</li>
             <li>In Cloudflare: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>, type <b>Secret</b>, named <span class="copyline"><code>GITHUB_TOKEN</code><button class="copy" data-copy="GITHUB_TOKEN">Copy</button></span>, paste the token, then <b>Deploy</b>.</li>

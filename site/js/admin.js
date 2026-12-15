@@ -191,9 +191,35 @@
     toast(privOn ? "Password changed" : "Your map is now private");
   }).then(renderPrivacy));
 
+
+  // ---------- GitHub token for the planner's "Build maps now" ----------
+  // The Worker reports when its GITHUB_TOKEN secret expires (GitHub sends the
+  // date with every answer). 30 days before, and once it stops working, the
+  // ride list shows how to renew it. No token set up: nothing shown.
+  let tokenChecked = false;
+  async function checkMapToken() {
+    if (tokenChecked) return;
+    tokenChecked = true;
+    let info;
+    try { info = await api("GET", "/admin/build-maps", undefined, { repo: /\.github\.io$/i.test(location.hostname) ? `${location.hostname.split(".")[0]}/${location.pathname.split("/").filter(Boolean)[0] || ""}` : "" }); } catch (e) { return; }
+    const left = info.tokenExpires ? Math.ceil((Date.parse(info.tokenExpires) - Date.now()) / 86400000) : null;
+    const dead = !!info.tokenProblem || (left != null && left <= 0);
+    if (!dead && (left == null || left > 30)) return;
+    const when = info.tokenExpires ? new Date(info.tokenExpires).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+    const el = $("token-note");
+    el.innerHTML = `<b>${dead ? "The GitHub token for “Build maps now” has stopped working" : `The GitHub token for “Build maps now” expires ${when} (in ${left} day${left === 1 ? "" : "s"})`}.</b>
+      ${dead ? "Until it's renewed, the planner's button sends you to GitHub instead (maps are still built once a day)." : "Renew it now and nothing changes for you:"}
+      <ol>
+        <li>On GitHub: <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">Settings → Developer settings → Fine-grained tokens</a> → <b>Ride tracker map builds</b> → <b>Regenerate token</b> (pick a new expiration, up to a year) → copy it.</li>
+        <li>In <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a>: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <code>GITHUB_TOKEN</code> → <b>Edit</b> → paste → <b>Deploy</b>.</li>
+      </ol>`;
+    el.hidden = false;
+  }
+
   // ---------- ride list ----------
   async function openList() {
     show("list");
+    checkMapToken();
     renderPrivacy();
     location.hash = "";
     const cards = $("ride-cards");
