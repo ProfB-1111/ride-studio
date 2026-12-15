@@ -319,10 +319,7 @@
       const h = near(idx);
       if (h && h.px <= TAP_PX && (!best || h.px < best.px)) best = h;
     });
-    if (best) {
-      selectRoute(best.idx);
-      return toast(`Switched to ${S.routes[best.idx].label}. Tap it again to set points.`);
-    }
+    if (best) return selectRoute(best.idx);   // the highlighted line shows the switch
     if (cur) toast("Tap closer to the route");
   }
 
