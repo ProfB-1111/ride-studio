@@ -601,14 +601,16 @@ function garminDate(d) {
 // remember which worked.
 let MAPSHARE_PASSWORD = "";
 let garminUser = null; // "" or the MapShare name, once one has worked
+let lastAuthUser = null; // user name the latest garminFetch got in with (null: none)
 async function garminFetch(url) {
   const plain = { "User-Agent": "ride-tracker" };
+  lastAuthUser = null;
   if (!MAPSHARE_PASSWORD) return fetch(url, { headers: plain });
   const users = garminUser != null ? [garminUser] : ["", MAPSHARE_ID];
   let res;
   for (const u of users) {
     res = await fetch(url, { headers: { ...plain, Authorization: `Basic ${btoa(`${u}:${MAPSHARE_PASSWORD}`)}` } });
-    if (res.status !== 401 && res.status !== 403) { garminUser = u; res.authUser = u; return res; }
+    if (res.status !== 401 && res.status !== 403) { garminUser = u; lastAuthUser = u; return res; }
   }
   garminUser = null;
   return res;
@@ -668,6 +670,7 @@ async function offlineMap(request, owner, repo, name) {
   if (!/^[a-z0-9-]{1,100}\.(pmtiles|json)$/.test(name)) throw httpError(404, "Not found");
   const origin = request.headers.get("Origin");
   if (origin && !new RegExp(`^https://${owner}\\.github\\.io$`, "i").test(origin)) throw httpError(403, "Not for this site");
+  /** @type {Record<string, string>} */
   const headers = {};
   const range = request.headers.get("Range");
   if (range) headers.Range = range;
@@ -807,7 +810,5 @@ function json(body, status = 200, extra = {}) {
 }
 
 function httpError(status, message) {
-  const e = new Error(message);
-  e.status = status;
-  return e;
+  return Object.assign(new Error(message), { status });
 }
