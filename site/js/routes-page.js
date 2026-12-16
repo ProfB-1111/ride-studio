@@ -137,6 +137,7 @@
         const pc = partColor(f, pi);
         const line = new google.maps.Polyline({ map: W.map, path: part.map(ll), strokeColor: pc, strokeOpacity: W.sel && !isSel ? 0.55 : 0.95, strokeWeight: isSel ? 5 : 3.5, zIndex: isSel ? 4 : 3 });
         line.addListener("click", (e) => (W.adding ? placePoi(e.latLng) : onLineClick(f, e.latLng)));
+        line.addListener("contextmenu", (e) => quickPoi(e));
         W.objs.push(line);
         // Start: green dot; finish: checkered flag (shows which way it's drawn).
         const ic = Geo.startFinishIcons(isSel ? 1 : 0.8);
@@ -356,9 +357,14 @@
     });
     const checked = W.files.filter((f) => f.visible);
     $("btn-export-sel").disabled = !checked.length;
-    const kind = fmtNow() === "route" ? "route" : "track";
-    $("btn-export-sel").textContent = checked.length === 1 ? `${baseName(checked[0])} as a ${kind}` : `Each checked file as a ${kind}`;
-    $("btn-export-all").textContent = `Checked files in one ${kind} .gpx`;
+    const kind = { route: "route", notes: "notes" }[fmtNow()] || "track";
+    if (kind === "notes") {
+      $("btn-export-sel").textContent = checked.length === 1 ? `${baseName(checked[0])}'s notes` : "Each checked file's notes";
+      $("btn-export-all").textContent = "Checked files' notes in one .gpx";
+    } else {
+      $("btn-export-sel").textContent = checked.length === 1 ? `${baseName(checked[0])} as a ${kind}` : `Each checked file as a ${kind}`;
+      $("btn-export-all").textContent = `Checked files in one ${kind} .gpx`;
+    }
     renderFmtInfo();
     $("btn-export-all").disabled = checked.length < 2;
     if (typeof updateSendButtons === "function" && $("send-target").options.length) updateSendButtons();
@@ -762,6 +768,17 @@
     if (t) { t.scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() => t.focus({ preventScroll: true }), 300); }
   }
 
+  function quickPoi(e) {
+    if (!e || !e.latLng) return;
+    e.domEvent?.preventDefault?.();
+    placePoi(e.latLng);
+    const q = W.pois[W.pois.length - 1];
+    toast("Note added where you clicked: type its name below", 5000, () => {
+      W.pois = W.pois.filter((x) => x.id !== q.id);
+      save(); renderPois(); renderProfile();
+    });
+  }
+
   function importWaypoints(text, fileId) {
     if (!/<wpt\b/i.test(text)) return;
     const doc = new DOMParser().parseFromString(text, "application/xml");
@@ -1090,8 +1107,10 @@
     if (!el) return;
     if (!canPickFolder) { el.textContent = "Saves to your browser's Downloads folder. (Choosing a folder works in Chrome or Edge on a computer.)"; return; }
     let t, r;
-    try { [t, r] = await Promise.all([kvGet("dir.track"), kvGet("dir.route")]); } catch (e) { /* none */ }
-    el.textContent = `You'll pick the folder each time, starting in the last one used. Tracks: ${t ? `"${t.name}"` : "not chosen yet"} · Routes: ${r ? `"${r.name}"` : "not chosen yet"}.`;
+    let w;
+    try { [t, r, w] = await Promise.all([kvGet("dir.track"), kvGet("dir.route"), kvGet("dir.notes")]); } catch (e) { /* none */ }
+    const nm = (d) => (d ? `"${d.name}"` : "not chosen yet");
+    el.textContent = `You'll pick the folder each time, starting in the last one used. Tracks: ${nm(t)} · Routes: ${nm(r)} · Notes: ${nm(w)}.`;
   }
 
   async function downloadEach() {
@@ -1101,6 +1120,12 @@
     const files = W.files.filter((f) => f.visible);
     const out = []; // { name, text }
     const routeNotes = [];
+    // Notes only: waypoints, no line, so the routes already on the GPS stay put.
+    if (fmt === "notes") {
+      files.forEach((f) => { const p = poisFor([f]); if (p.length) out.push({ text: gpxDoc({ pois: p }), name: `${baseName(f)}_wpt.gpx` }); });
+      if (!out.length) return toast("The checked files have no notes yet");
+      return saveFiles(dir, out);
+    }
     for (const f of files) {
       if (fmt === "route") {
         const { rtes, dev } = routePieces(f);
@@ -1124,6 +1149,11 @@
     const dir = await pickFolder(fmt);
     if (dir === "cancel") return;
     const files = W.files.filter((f) => f.visible);
+    if (fmt === "notes") {
+      const p = poisForAll(files);
+      if (!p.length) return toast("The checked files have no notes yet");
+      return saveFiles(dir, [{ text: gpxDoc({ pois: p }), name: "Notes_wpt.gpx" }]);
+    }
     if (fmt === "route") {
       const rtes = files.flatMap((f) => routePieces(f).rtes);
       return saveFiles(dir, [{ text: gpxDoc({ rtes, pois: poisForAll(files) }), name: "Routes_rte.gpx" }]);
@@ -1143,6 +1173,10 @@
     if (!el) return;
     if (!files.length) { el.textContent = ""; return; }
     const route = fmtNow() === "route";
+    if (fmtNow() === "notes") {
+      el.textContent = files.map((f) => `${baseName(f)}: ${poisFor([f]).length} note${poisFor([f]).length === 1 ? "" : "s"}`).join(" · ") + " → waypoints only, no line.";
+      return;
+    }
     el.textContent = files.map((f) => {
       const P = pointCount(f.parts);
       if (route) return `${baseName(f)}: ${P.toLocaleString("en-US")} points → ${f.parts.length > 1 ? `${f.parts.length} routes` : "1 route"} of up to ${ROUTE_MAX}`;
@@ -1543,6 +1577,9 @@
       mapTypeControlOptions: { mapTypeIds: ["roadmap", "terrain", "hybrid"] },
     });
     W.map.addListener("click", (e) => { if (W.adding) placePoi(e.latLng); });
+    // Right-click (long-press on a phone): a note right there, e.g. on a shop
+    // or campsite you can see on the map. You type its name.
+    W.map.addListener("contextmenu", (e) => quickPoi(e));
     renderAll(true);
   };
 
