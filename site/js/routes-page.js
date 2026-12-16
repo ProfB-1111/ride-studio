@@ -1634,10 +1634,14 @@
   window.initWorkshopMap = function () {
     W.map = new google.maps.Map($("map"), {
       center: { lat: 44, lng: -120 }, zoom: 6, mapTypeId: "terrain",
-      streetViewControl: false, fullscreenControl: false, clickableIcons: false,
+      streetViewControl: false, fullscreenControl: false, clickableIcons: true, // tap a place icon: Google's info card
       mapTypeControlOptions: { mapTypeIds: ["roadmap", "terrain", "hybrid"] },
     });
-    W.map.addListener("click", (e) => { if (W.adding) placePoi(e.latLng); });
+    W.map.addListener("click", (e) => {
+      if (!W.adding) return; // a place icon opens Google's card by itself
+      if (e.placeId) e.stop?.(); // adding a note: no card, the note goes there
+      placePoi(e.latLng);
+    });
     // Right-click (long-press on a phone): a note right there, e.g. on a shop
     // or campsite you can see on the map. You type its name.
     W.map.addListener("contextmenu", (e) => quickPoi(e));
