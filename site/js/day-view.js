@@ -152,7 +152,7 @@ function drawCamps(map) {
   });
 }
 
-// ---------- teleports (car / bus / train between two stretches of riding) ----------
+// ---------- teleports (car / bus / train / ferry between two stretches of riding) ----------
 
 const PORTAL_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24">' +
@@ -173,7 +173,7 @@ function teleportContent(t) {
   p1.textContent = `${when(t.fromT, t.fromTz)} → ${when(t.toT, t.toTz)}`;
   const p2 = document.createElement("div");
   p2.className = "teleport-note";
-  p2.textContent = "By car, bus, train (or a very fast bike). These miles aren't counted as ridden.";
+  p2.textContent = "By car, bus, train, ferry (or a very fast bike). These miles aren't counted as ridden.";
   wrap.append(h, p1, p2);
   return wrap;
 }

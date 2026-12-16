@@ -231,6 +231,10 @@ html, body {
 
 .sw-camp { display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: middle; background: center / contain no-repeat url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%2211%22 fill=%22%232f5d3a%22 stroke=%22%23ffffff%22 stroke-width=%222%22/%3E%3Cpath d=%22M5 17.5 12 6l7 11.5z%22 fill=%22%23f4b942%22 stroke=%22%23ffffff%22 stroke-width=%221.2%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M12 9.5 9.6 17.5h4.8z%22 fill=%22%232f5d3a%22/%3E%3C/svg%3E"); }
 .sw-portal { display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: middle; background: center / contain no-repeat url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3CradialGradient id='p'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='0.4' stop-color='%237ee8fa'/%3E%3Cstop offset='1' stop-color='%237b2ff7'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='12' cy='12' r='10.5' fill='url(%23p)' stroke='%23ffffff' stroke-width='2'/%3E%3Cpath d='M12 12a1.4 1.4 0 0 1 2.8 0a2.8 2.8 0 0 1-5.6 0a4.2 4.2 0 0 1 8.4 0a5.6 5.6 0 0 1-11.2 0' fill='none' stroke='%23ffffff' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E"); }
+/* Teleport sparkles on the elevation profile twinkle gently. */
+.pf-spark { transform-box: fill-box; transform-origin: center; animation: pf-twinkle 2.4s ease-in-out infinite; }
+@keyframes pf-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.6); } }
+@media (prefers-reduced-motion: reduce) { .pf-spark { animation: none; } }
 .teleport-info { font-family: var(--font-body); color: #14181a; font-size: 0.85rem; line-height: 1.4; }
 .teleport-title { font-weight: 700; font-size: 0.95rem; margin-bottom: 2px; }
 .teleport-note { color: #6b7478; font-size: 0.78rem; margin-top: 4px; }
@@ -249,6 +253,7 @@ html, body {
 .profile-foot { margin: 2px 0 0; font-size: 0.7rem; color: var(--muted); }
 .pf-grid { stroke: var(--panel-border); stroke-width: 1; }
 .pf-axis { fill: var(--muted); font: 11px var(--font-body); }
+.pf-tp-label { fill: #cdb6ff; font-weight: 600; paint-order: stroke; stroke: #14181a; stroke-width: 3px; stroke-linejoin: round; }
 .pf-cross { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 3; }
 .pf-hover { stroke: #ff6a00; stroke-width: 1; stroke-opacity: 0.8; pointer-events: none; }
 .pf-label { fill: var(--text); font: 600 12px var(--font-body); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }

@@ -18,7 +18,7 @@
  *   days.ridden = [{m, e, c, key, f, brk}]  pings + recorded points in order
  *                (see the end of build) — the elevation profile's "as ridden" part
  *   days.teleports = [{from, to, meters, m, fromT, toT, fromTz, toTz, fromKey, toKey}]
- *                jumps between breaks in the track (car, bus, train; not counted as ridden)
+ *                jumps between breaks in the track (car, bus, train, ferry; not counted as ridden)
  *   Each ping also gets properties.rideMeters / dayMeters (distance actually
  *   ridden so far: whole ride / today) and routeMeters (position along the
  *   planned route, or null when off it).
@@ -40,7 +40,7 @@
   const MAX_WIND_RATIO = 10;     //   and ≤ 10× the straight-line distance + 2 km (switchbacks)
   const WIND_SLACK_M = 2000;
   const FILE_GAP_M = 2000;       // consecutive route files whose ends are this close are joined
-  // A break in the track counts as a "teleport" (car, bus, train) when the
+  // A break in the track counts as a "teleport" (car, bus, train, ferry) when the
   // rider reappears ≥ 10 km away and either turned tracking off first, was
   // gone more than 6 h, or would have needed > 30 km/h to ride it.
   const TELEPORT_MIN_M = 10000;

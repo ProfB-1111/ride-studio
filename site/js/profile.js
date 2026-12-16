@@ -234,19 +234,27 @@
       const tx = X(t.m);
       const i = lowerBound(ridden, t.m);
       const before = ridden[i], after = ridden.filter((p) => p.m <= t.m + 1).pop();
+      let top = M.t + 12;
       if (before && after) {
-        out += `<line x1="${tx}" x2="${tx}" y1="${Y(before.e)}" y2="${Y(after.e)}" stroke="#7b2ff7" stroke-width="1.5" stroke-dasharray="2 3"/>`;
+        // A dotted hop over the jump, a portal at the top of it and a few
+        // twinkling sparkles: the profile's version of the map's portals.
+        const y1 = Y(before.e), y2 = Y(after.e);
+        top = Math.max(M.t + 12, Math.min(y1, y2) - 34);
+        out += `<path d="M${tx} ${y1} C${tx - 22} ${top - 8} ${tx + 22} ${top - 8} ${tx} ${y2}" fill="none" stroke="#7b2ff7" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="0.1 5"/>`;
+        out += `<g transform="translate(${tx},${top})"><circle r="7.5" fill="url(#pf-portal)" stroke="#fff" stroke-width="1.5"/>` +
+          `<path d="M0 0a1 1 0 0 1 2 0a2 2 0 0 1-4 0a3 3 0 0 1 6 0" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/></g>`;
+        const star = (x, y, s, d) => `<path class="pf-spark" style="animation-delay:${d}s" d="M${x} ${y - s}L${x + s * 0.28} ${y - s * 0.28}L${x + s} ${y}L${x + s * 0.28} ${y + s * 0.28}L${x} ${y + s}L${x - s * 0.28} ${y + s * 0.28}L${x - s} ${y}L${x - s * 0.28} ${y - s * 0.28}Z" fill="#ffd84d"/>`;
+        out += star(tx + 13, top - 9, 4.5, 0) + star(tx - 14, top - 2, 3.2, 0.6) + star(tx + 10, top + 10, 2.6, 1.2);
       }
       const g = groups[groups.length - 1];
       if (g && tx - g.x < 90) { g.n++; g.metres += t.meters; }
-      else groups.push({ x: tx, n: 1, metres: t.meters });
+      else groups.push({ x: tx, n: 1, metres: t.meters, top });
     });
+    // label beside the portal at the top of the (first) hop
     groups.forEach((g) => {
-      out += `<g transform="translate(${g.x},${M.t + 9})"><circle r="8" fill="url(#pf-portal)" stroke="#fff" stroke-width="1.5"/>` +
-        `<path d="M0 0a1 1 0 0 1 2 0a2 2 0 0 1-4 0a3 3 0 0 1 6 0a4 4 0 0 1-8 0" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/></g>`;
-      const right = g.x > W - 130;
+      const right = g.x > W - 150;
       const text = g.n === 1 ? `${Units.fmtDist(g.metres)} teleport` : `${g.n} teleports · ${Units.fmtDist(g.metres)}`;
-      out += `<text x="${right ? g.x - 11 : g.x + 11}" y="${M.t + 13}" text-anchor="${right ? "end" : "start"}" class="pf-axis">${text}</text>`;
+      out += `<text x="${right ? g.x - 20 : g.x + 20}" y="${g.top + 4}" text-anchor="${right ? "end" : "start"}" class="pf-axis pf-tp-label">${text}</text>`;
     });
 
     // hover dot (from the mouse on the profile or the map)
