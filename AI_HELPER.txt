@@ -64,6 +64,10 @@ After changing anything in Cloudflare, the Worker must be **deployed** again for
 
 A page for editing GPX files in the browser: load files, select one to edit, tap its line to set points A and B, then split, delete or keep a stretch, reverse, merge files, recolour parts, add notes (waypoints), and download as a Track (for a Garmin device; split into parts over 10,000 points) or a Route (for Garmin MapShare; up to 200 points). Files are kept in that browser only. "Send to the tracker" appears once I'm signed in on my admin page on the same device; it sends the checked files to a ride as main or alternate routes.
 
+## Notes (workshop → GPS and planner)
+
+In the route workshop I can make a notes file, right-click the map to add notes, download them as a waypoints-only GPX (Notes only) for my GPS, and send them to the planner. Notes sent to the planner are private: only shown on my devices signed in on the admin page.
+
 ## Ride Studio (site/studio.html)
 
 One page with links to every page (map, album, admin, workshop, planner, setup guide) plus MapShare, Cloudflare, my GitHub copy and Google keys. The admin page, workshop and planner link to it at the bottom.

@@ -122,3 +122,6 @@ button.primary { background: #1e4fb4; border-color: #1e4fb4; color: #fff; }
 .wlink:hover { text-decoration: underline; }
 .wbar strong { margin-right: 6px; }
 .wbar a.wlink:last-of-type { margin-right: auto; }
+
+/* A notes file has no line, so line tools are hidden while editing it. */
+.edit.notes-file > .row, .edit.notes-file #parts, .edit.notes-file #merge { display: none; }

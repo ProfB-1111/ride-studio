@@ -61,7 +61,7 @@
     try {
       const d = await db();
       const tx = d.transaction("kv", "readwrite").objectStore("kv");
-      tx.put(W.files.map(({ id, name, color, partColors, visible, parts }) => ({ id, name, color, partColors, visible, parts })), "files");
+      tx.put(W.files.map(({ id, name, color, partColors, visible, parts, notesOnly }) => ({ id, name, color, partColors, visible, parts, ...(notesOnly ? { notesOnly } : {}) })), "files");
       tx.put(W.pois || [], "pois");
     } catch (e) { /* private mode: works for this visit only */ }
   }
@@ -91,7 +91,9 @@
     for (const file of list) {
       try {
         const text = await file.text();
-        const geo = Geo.parseRoute(text, file.name);
+        let geo;
+        try { geo = Geo.parseRoute(text, file.name); }
+        catch (e) { if (/<wpt\b/i.test(text)) geo = { features: [] }; else throw e; } // waypoints only: a notes file
         const parts = [];
         geo.features.forEach((f) => {
           const g = f.geometry || {};
@@ -99,9 +101,11 @@
           if (g.type === "MultiLineString") g.coordinates.forEach((c) => parts.push(c));
         });
         const usable = parts.filter((p) => p.length > 1);
-        if (!usable.length) throw new Error("no route or track lines in it");
+        // Waypoints only (e.g. a notes file downloaded earlier): a notes file.
+        const notesOnly = !usable.length && /<wpt\b/i.test(text);
+        if (!usable.length && !notesOnly) throw new Error("no route or track lines (or waypoints) in it");
         const id = W.seq++;
-        const nf = { id, name: file.name, color: COLORS[(id - 1) % COLORS.length], visible: true, parts: usable, history: [] };
+        const nf = { id, name: file.name, color: COLORS[(id - 1) % COLORS.length], visible: true, parts: usable, history: [], ...(notesOnly ? { notesOnly: true } : {}) };
         importWaypoints(text, id);
         ensurePartColors(nf);
         W.files.push(nf);
@@ -111,6 +115,19 @@
     }
     save();
     renderAll(true);
+  }
+
+  // A notes file: no line, just a home for notes (waypoints) you add, so they
+  // can be downloaded as "Notes only" without touching any route.
+  function newNotesFile() {
+    const id = W.seq++;
+    const used = new Set(W.files.map((f) => baseName(f)));
+    let n = 1;
+    while (used.has(`Notes_${n}`)) n++;
+    W.files.push({ id, name: `Notes_${n}.gpx`, color: COLORS[(id - 1) % COLORS.length], visible: true, parts: [], history: [], notesOnly: true });
+    save();
+    select(id);
+    toast(`Notes_${n} is ready: right-click the map (long-press on a phone) to add notes to it`, 6000);
   }
 
   // ---------- drawing ----------
@@ -322,7 +339,8 @@
       const sub = document.createElement("span");
       sub.className = "sub";
       const pts = f.parts.reduce((s, p) => s + p.length, 0);
-      sub.textContent = `${fmt(fileLength(f))} · ${pts.toLocaleString("en-US")} points${f.parts.length > 1 ? ` · ${f.parts.length} parts` : ""}${W.sel === f.id ? " · editing" : " · tap to edit"}`;
+      if (f.notesOnly) { const n = W.pois.filter((q) => q.fileId === f.id).length; sub.textContent = `Notes file · ${n} note${n === 1 ? "" : "s"}${W.sel === f.id ? " · adding notes" : " · tap to add notes"}`; }
+      else sub.textContent = `${fmt(fileLength(f))} · ${pts.toLocaleString("en-US")} points${f.parts.length > 1 ? ` · ${f.parts.length} parts` : ""}${W.sel === f.id ? " · editing" : " · tap to edit"}`;
       pick.append(nm, sub);
       pick.addEventListener("click", () => select(W.sel === f.id ? null : f.id));
       const vis = document.createElement("input");
@@ -640,6 +658,12 @@
     const rn = $("edit-rename");
     if (document.activeElement !== rn) rn.value = f.name.replace(/\.(gpx|kml|geojson|json)$/i, "");
     $("btn-undo").disabled = !f.history.length;
+    // A notes file has no line: only its name and the hint apply.
+    $("edit").classList.toggle("notes-file", !!f.notesOnly);
+    if (f.notesOnly) {
+      $("edit-hint").textContent = "A notes file: right-click the map (long-press on a phone) to add notes to it. Download it with Notes only: just waypoints, so the routes on your Garmin stay as they are.";
+      return;
+    }
     renderParts(f);
     const box = $("edit-actions");
     box.textContent = "";
@@ -796,6 +820,7 @@
   }
 
   function renderPois() {
+    if ($("send-target")?.options.length) updateSendButtons(); // note count on "Send notes"
     // map pins
     W.poiObjs.forEach((m) => m.setMap(null));
     W.poiObjs = [];
@@ -1127,6 +1152,11 @@
       return saveFiles(dir, out);
     }
     for (const f of files) {
+      if (f.notesOnly) { // no line: its notes as waypoints, whatever the format
+        const p = poisFor([f]);
+        if (p.length) out.push({ text: gpxDoc({ pois: p }), name: `${baseName(f)}_wpt.gpx` });
+        continue;
+      }
       if (fmt === "route") {
         const { rtes, dev } = routePieces(f);
         out.push({ text: gpxDoc({ rtes, pois: poisFor([f]) }), name: `${baseName(f)}_rte.gpx` });
@@ -1155,11 +1185,11 @@
       return saveFiles(dir, [{ text: gpxDoc({ pois: p }), name: "Notes_wpt.gpx" }]);
     }
     if (fmt === "route") {
-      const rtes = files.flatMap((f) => routePieces(f).rtes);
+      const rtes = files.filter((f) => !f.notesOnly).flatMap((f) => routePieces(f).rtes);
       return saveFiles(dir, [{ text: gpxDoc({ rtes, pois: poisForAll(files) }), name: "Routes_rte.gpx" }]);
     }
     const trks = [];
-    for (const f of files) {
+    for (const f of files.filter((x) => !x.notesOnly)) {
       const pieces = await trackPieces(f);
       if (!pieces) return;
       trks.push(...pieces);
@@ -1178,6 +1208,7 @@
       return;
     }
     el.textContent = files.map((f) => {
+      if (f.notesOnly) { const n = poisFor([f]).length; return `${baseName(f)}: ${n} note${n === 1 ? "" : "s"}, waypoints only`; }
       const P = pointCount(f.parts);
       if (route) return `${baseName(f)}: ${P.toLocaleString("en-US")} points → ${f.parts.length > 1 ? `${f.parts.length} routes` : "1 route"} of up to ${ROUTE_MAX}`;
       if (P <= TRACK_MAX) return `${baseName(f)}: ${P.toLocaleString("en-US")} points, 1 track`;
@@ -1205,7 +1236,7 @@
 
   function renderMerge(f) {
     const sel = $("merge-file");
-    const others = W.files.filter((x) => x.id !== f.id);
+    const others = W.files.filter((x) => x.id !== f.id && !x.notesOnly);
     const keep = sel.value;
     sel.textContent = "";
     if (!others.length) sel.append(new Option("Add another file first", ""));
@@ -1509,7 +1540,7 @@
   }
 
   // The Send button sends the files checked in the Files list.
-  const sendFiles = () => W.files.filter((f) => f.visible);
+  const sendFiles = () => W.files.filter((f) => f.visible && !f.notesOnly); // notes files never go to the tracker
   function updateSendButtons() {
     if (!$("send-form") || $("send-form").hidden) return;
     const files = sendFiles();
@@ -1521,6 +1552,36 @@
     btn.textContent = !files.length ? "Check a file in the Files list to send it" : rep ? `Replace "${old?.name}" with ${what}` : `Send ${what} as new ${target === "new:alt" ? "alternate" : "main"} route${files.length > 1 ? "s" : ""}`;
     btn.disabled = !T.ride || !files.length || (rep && files.length > 1);
     btn.title = rep && files.length > 1 ? "Replace works with one file at a time: leave only one file checked" : "";
+    const notes = notesToSend();
+    $("btn-send-notes").disabled = !T.ride || !notes.length;
+    $("btn-send-notes").textContent = notes.length ? `Send ${notes.length} note${notes.length === 1 ? "" : "s"} to the planner` : "Send notes to the planner (check a file with notes)";
+  }
+
+  // Notes of the checked files (route files and notes files), for the planner.
+  // They stay private: only the planner on a device signed in as admin shows them.
+  function notesToSend() {
+    const files = W.files.filter((f) => f.visible);
+    return poisFor(files).map((q) => {
+      const k = KINDS[q.kind] || KINDS.note;
+      return { id: q.id, lat: q.lat, lng: q.lng, title: q.title || k.label, note: q.note || "", kind: q.kind, letter: k.letter, color: k.color, src: baseName(fileOf(q)) };
+    });
+  }
+  async function sendNotes() {
+    const msg = $("send-msg"), ride = T.ride;
+    const notes = notesToSend();
+    if (!ride || !notes.length) return;
+    const sources = [...new Set(W.files.filter((f) => f.visible).map(baseName))];
+    msg.className = "hint";
+    msg.textContent = "Sending notes…";
+    try {
+      const r = await tapi("PUT", `/admin/rides/${ride.id}/notes`, { notes, sources });
+      msg.className = "hint ok";
+      msg.textContent = `Sent ${r.sent} note${r.sent === 1 ? "" : "s"} to ${ride.name}'s planner (${r.count} in all). Only you see them: in the planner, on devices signed in on the admin page. Reopen the planner with signal to load them.`;
+      toast(`${r.sent} note${r.sent === 1 ? "" : "s"} sent to the planner`);
+    } catch (err) {
+      msg.className = "hint bad";
+      msg.textContent = /404|Not found/i.test(err.message) ? "Your Worker needs updating for notes: paste the new worker.js into Cloudflare, then try again." : err.message;
+    }
   }
 
   // Route name as the admin page makes it from a file name.
@@ -1584,6 +1645,8 @@
   };
 
   document.addEventListener("DOMContentLoaded", async () => {
+    $("btn-new-notes").addEventListener("click", newNotesFile);
+    $("btn-send-notes").addEventListener("click", sendNotes);
     $("file-in").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; addFiles(fs); });
     $("btn-reverse").addEventListener("click", () => edit((f) => { f.parts = f.parts.reverse().map((p) => p.slice().reverse()); }, "Direction reversed"));
     $("btn-undo").addEventListener("click", () => {

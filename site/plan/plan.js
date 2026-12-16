@@ -313,6 +313,7 @@
   // Tap on the chosen route: set A / B. Tap on another route line (main or
   // alternate): switch to that route. The chosen route wins when both are close.
   function onMapClick(e) {
+    if (e.originalEvent?.target?.closest?.(".note-pin")) return; // a note's pin: just its pop-up
     const near = (idx) => {
       const sn = snap(S.routes[idx], e.lngLat.lng, e.lngLat.lat);
       if (!sn) return null;
@@ -974,9 +975,51 @@
     return (live || next || rides[0])?.id;
   }
 
+  // ---------- private notes (sent from the route workshop) ----------
+  // Fetched with the admin password saved on this device (so only you see
+  // them), kept for offline use, and drawn as small lettered pins.
+  S.noteMarkers = [];
+  async function loadNotes(rideId) {
+    const key = `plan.notes.${rideId}`;
+    let notes = null;
+    let pw = "";
+    try { pw = localStorage.getItem("admin.pw") || ""; } catch (e) { /* none */ }
+    if (navigator.onLine && pw) {
+      try {
+        const res = await fetch(`${S.api}/admin/rides/${encodeURIComponent(rideId)}/notes`, { headers: { Authorization: `Bearer ${pw}` }, cache: "no-store" });
+        if (res.ok) {
+          notes = (await res.json()).notes || [];
+          try { localStorage.setItem(key, JSON.stringify(notes)); } catch (e) { /* full */ }
+        }
+      } catch (e) { /* offline after all */ }
+    }
+    if (!notes) { try { notes = JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) { notes = []; } }
+    if (S.ride?.id !== rideId) return;
+    S.noteMarkers.forEach((m) => m.remove());
+    S.noteMarkers = notes.map((n) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "note-pin";
+      el.style.background = n.color || "#ffd400";
+      el.textContent = n.letter || "i";
+      el.title = n.title || "Note";
+      const box = document.createElement("div");
+      box.className = "note-pop";
+      const t = document.createElement("b");
+      t.textContent = n.title || "Note";
+      box.append(t);
+      if (n.note) { const p = document.createElement("p"); p.textContent = n.note; box.append(p); }
+      return new maplibregl.Marker({ element: el, anchor: "center" })
+        .setLngLat([n.lng, n.lat])
+        .setPopup(new maplibregl.Popup({ offset: 14, maxWidth: "240px", closeButton: false }).setDOMContent(box))
+        .addTo(S.map);
+    });
+  }
+
   async function loadRide(id) {
     prefs({ ride: id });
     S.ride = await cachedJson(`${S.api}/rides/${id}`);
+    loadNotes(S.ride.id);
     const visible = (S.ride.routes || []).filter((r) => r.visible !== false);
     const loaded = await Promise.all(visible.map(async (r) => {
       try { return { meta: r, geo: await cachedJson(`${S.api}/rides/${S.ride.id}/routes/${r.id}?v=${r.version || S.ride.version}`) }; }

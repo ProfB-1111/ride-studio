@@ -148,3 +148,9 @@ button:disabled { opacity: 0.5; }
 .build-pw { display: flex; gap: 6px; flex: 1 1 100%; }
 .build-pw[hidden] { display: none; }
 .build-pw input { flex: 1; font: 16px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 42px; }
+
+/* Private notes from the workshop: small lettered pins and their pop-up. */
+.note-pin { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.5); color: #14181a; font: 700 11px/18px var(--font); text-align: center; cursor: pointer; }
+.note-pop { color: #14181a; font: 13px/1.4 var(--font); }
+.note-pop b { display: block; font-size: 14px; }
+.note-pop p { margin: 4px 0 0; white-space: pre-wrap; }

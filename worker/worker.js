@@ -35,6 +35,7 @@
  *   POST   /admin/build-maps                  start the "Offline map" GitHub workflow now (needs the optional
  *                                             secret GITHUB_TOKEN: a fine-grained token for this repo with
  *                                             Actions read & write) {repo?}
+ *   GET/PUT /admin/rides/:id/notes            private notes for the planner {notes, sources, clear?}
  *   GET    /admin/build-maps                  latest run of that workflow {status, conclusion, created, url,
  *                                             tokenExpires (ISO or null), tokenProblem?}
  *   POST   /admin/rides                       create  {name, startDate, startUtc, intervalMin, photosFolderId, note}
@@ -195,6 +196,25 @@ async function handleAdmin(request, env, url, p) {
 
   const ride = await getRide(env, p[1]);
 
+  // Private notes for this ride, sent from the route workshop. Only the
+  // planner on a device signed in as admin shows them; never the public map.
+  if (p[2] === "notes" && p.length === 3) {
+    const key = `notes:${ride.id}`;
+    const stored = JSON.parse((await env.RIDES.get(key)) || "[]");
+    if (m === "GET") return json({ notes: stored }, 200, { "Cache-Control": "no-store" });
+    if (m === "PUT") {
+      // Notes from the files sent (sources) replace those files' earlier
+      // notes; notes from other files stay. clear: true empties the list.
+      const body = await readJson(request);
+      const sources = new Set((Array.isArray(body.sources) ? body.sources : []).map((x) => cleanText(x, 120)));
+      const fresh = cleanNotes(body.notes);
+      const notes = body.clear ? fresh : stored.filter((n) => !sources.has(n.src)).concat(fresh).slice(0, 3000);
+      await env.RIDES.put(key, JSON.stringify(notes));
+      return json({ ok: true, count: notes.length, sent: fresh.length });
+    }
+    throw httpError(405, "GET or PUT");
+  }
+
   if (p.length === 2) {
     if (m === "PUT") {
       const body = await readJson(request);
@@ -209,6 +229,7 @@ async function handleAdmin(request, env, url, p) {
         env.RIDES.delete(`track:${ride.id}`),
         env.RIDES.delete(`trail:${ride.id}`),
         env.RIDES.delete(`ride:${ride.id}`),
+        env.RIDES.delete(`notes:${ride.id}`),
       ]);
       await writeIndex(env, (await getIndex(env)).filter((r) => r.id !== ride.id));
       return json({ ok: true });
@@ -791,6 +812,21 @@ async function buildMaps(request, env, url, method) {
   const tokenExpires = exp && !Number.isNaN(Date.parse(exp)) ? new Date(exp).toISOString() : null;
   const run = ((await res.json()).workflow_runs || [])[0];
   return { tokenExpires, ...(run ? { status: run.status, conclusion: run.conclusion, created: run.created_at, url: run.html_url } : { status: "none" }) };
+}
+
+function cleanNotes(list) {
+  const num = (v, lo, hi) => (Number.isFinite(+v) && +v >= lo && +v <= hi ? +v : null);
+  return (Array.isArray(list) ? list : []).slice(0, 3000).map((n) => ({
+    id: cleanText(n.id, 40),
+    lat: num(n.lat, -90, 90),
+    lng: num(n.lng, -180, 180),
+    title: cleanText(n.title, 80),
+    note: cleanText(n.note, 600),
+    kind: cleanText(n.kind, 20),
+    letter: cleanText(n.letter, 2),
+    color: /^#[0-9a-f]{6}$/i.test(n.color || "") ? n.color : "#ffd400",
+    src: cleanText(n.src, 120),
+  })).filter((n) => n.lat != null && n.lng != null);
 }
 
 function corsHeaders() {

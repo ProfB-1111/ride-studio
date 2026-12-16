@@ -13,6 +13,7 @@
     <a class="wlink" href="admin.html">Admin</a>
     <button id="btn-add-poi" type="button" class="poi-add">+ Note on map</button>
     <label class="add btn">Add GPX / KML files<input id="file-in" type="file" multiple accept=".gpx,.kml,.geojson,.json" /></label>
+    <button id="btn-new-notes" type="button" class="add">+ New notes file</button>
     <div class="units" role="group" aria-label="Units">
       <button type="button" data-units="imperial">mi</button>
       <button type="button" data-units="metric">km</button>
@@ -99,6 +100,7 @@
         <label>Send as <select id="send-target"></select></label>
         <div class="row">
           <button id="btn-send" type="button" class="primary" disabled>Send</button>
+          <button id="btn-send-notes" type="button" disabled>Send notes to the planner</button>
         </div>
         <p class="hint" id="send-msg"></p>
       </div>
@@ -127,7 +129,7 @@
   <script src="js/boot.js?v=202612141238"></script>
   <script src="js/units.js?v=202612141238"></script>
   <script src="js/geo.js?v=202612142344"></script>
-  <script src="js/routes-page.js?v=202612160902"></script>
+  <script src="js/routes-page.js?v=202612160915"></script>
   <!-- Google Maps if this tracker has a Google Maps key, else the free map.
        Works on its own too, before the tracker is set up. -->
   <script>window.trackerLoadMaps("initWorkshopMap").catch(() => { document.getElementById("map").textContent = "The map couldn't load. Check your internet connection and reload."; });</script>
