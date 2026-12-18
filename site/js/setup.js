@@ -44,6 +44,19 @@
 
   // ---------- where is this copy? ----------
 
+  // Read on the template's own site (before someone has a copy), the feature
+  // list's links would open empty pages, so show them as plain names.
+  const ORIGINAL = /^profb-1111\.github\.io$/i.test(location.hostname) && /^\/ride-studio\//i.test(location.pathname);
+  if (ORIGINAL) {
+    document.querySelectorAll("#features a[href]:not([href^='http']):not([href^='#'])").forEach((a) => {
+      const b = document.createElement("b");
+      b.textContent = a.textContent;
+      a.replaceWith(b);
+    });
+    const p = document.querySelector("#features > p");
+    if (p) p.textContent = "What your copy will have once it's set up:";
+  }
+
   function where() {
     const host = location.hostname;
     if (/\.github\.io$/i.test(host)) {
