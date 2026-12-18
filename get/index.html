@@ -4,9 +4,9 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Get Ride Studio</title>
-<meta name="description" content="A free live tracking map for your Garmin inReach, with a photo album, route workshop and offline ride planner. Your own copy, on free accounts." />
+<meta name="description" content="A free live tracking map for your Garmin inReach (or SPOT, beta), with a photo album, route workshop and offline ride planner. Your own copy, on free accounts." />
 <meta property="og:title" content="Ride Studio: a live map for your bikepacking ride" />
-<meta property="og:description" content="Free live tracking map for Garmin inReach riders, plus a photo album, route workshop and offline planner." />
+<meta property="og:description" content="Free live tracking map for Garmin inReach (and SPOT) riders, plus a photo album, route workshop and offline planner." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet" />
 <style>
@@ -101,7 +101,7 @@ dialog.zoom img { width: 100%; height: 100%; object-fit: contain; display: block
 <header class="hero">
   <div class="wrap">
     <h1>Ride Studio</h1>
-    <p class="lede">A live map of your bikepacking ride for family and friends, from your Garmin inReach. Plus a photo album, a route workshop and a planner that works offline at camp.</p>
+    <p class="lede">A live map of your bikepacking ride for family and friends, from your Garmin inReach (or SPOT, beta). Plus a photo album, a route workshop and a planner that works offline at camp.</p>
     <div class="ctas">
       <a class="btn go" href="../site/setup.html">Get your own copy</a>
       <a class="btn alt" href="#see">Everything it can do</a>
@@ -145,7 +145,7 @@ dialog.zoom img { width: 100%; height: 100%; object-fit: contain; display: block
       <ol class="steps">
         <li><div><b>Make your copy</b><p>Tap <i>Get your own copy</i> and follow step 1 of the guide. GitHub makes a copy of Ride Studio in your account and puts it online.</p></div></li>
         <li><div><b>Connect your tracker</b><p>Paste one file into Cloudflare and type your MapShare name (or SPOT feed ID). Your map now follows your device.</p></div></li>
-        <li><div><b>Share the link and ride</b><p>Send family and friends your map's address. It updates as your inReach sends positions.</p></div></li>
+        <li><div><b>Share the link and ride</b><p>Send family and friends your map's address. It updates as your tracker sends positions.</p></div></li>
       </ol>
     </div>
   </div>
@@ -170,7 +170,7 @@ dialog.zoom img { width: 100%; height: 100%; object-fit: contain; display: block
   <div class="tour-bar"><div class="wrap"><h2 id="tour-h">Everything it can do</h2><button class="x" type="button" data-close aria-label="Close">✕</button></div>
     <div class="wrap"><nav class="tour-nav" aria-label="Sections"><a href="#see-map">Live map</a><a href="#see-photos">Photos</a><a href="#see-planner">Offline planner</a><a href="#see-admin">Admin</a><a href="#see-workshop">Route workshop</a><a href="#see-setup">Setup</a></nav></div></div>
   <section class="tsec" id="see-map"><div class="wrap">
-    <h3>Live map</h3><p class="lead">The page you share with family and friends. It follows your inReach on its own.</p>
+    <h3>Live map</h3><p class="lead">The page you share with family and friends. It follows your inReach (or SPOT) on its own.</p>
     <div class="tgrid"><div><div class="pager"><button type="button" data-step="-1" aria-label="Previous screenshot">‹</button><button type="button" data-step="1" aria-label="Next screenshot">›</button><span class="count">1 of 4</span></div><div class="shots"><figure><button type="button" data-zoom="shots/map-overview.jpg" aria-label="Enlarge: A whole ride: each day in its own colour, photos, camps, and the elevation profile, with a hop wherever a ferry or bus took over."><img src="shots/map-overview.jpg" alt="A whole ride: each day in its own colour, photos, camps, and the elevation profile, with a hop wherever a ferry or bus took over." loading="lazy"></button><figcaption>A whole ride: each day in its own colour, photos, camps, and the elevation profile, with a hop wherever a ferry or bus took over.</figcaption></figure><figure><button type="button" data-zoom="shots/map-dot.jpg" aria-label="Enlarge: Tap any GPS dot for the time (yours and the viewer's), speed, elevation and miles so far."><img src="shots/map-dot.jpg" alt="Tap any GPS dot for the time (yours and the viewer's), speed, elevation and miles so far." loading="lazy"></button><figcaption>Tap any GPS dot for the time (yours and the viewer's), speed, elevation and miles so far.</figcaption></figure><figure><button type="button" data-zoom="shots/map-camp.jpg" aria-label="Enlarge: A tent wherever you turned tracking off for the night."><img src="shots/map-camp.jpg" alt="A tent wherever you turned tracking off for the night." loading="lazy"></button><figcaption>A tent wherever you turned tracking off for the night.</figcaption></figure><figure><button type="button" data-zoom="shots/weather.jpg?v=2" aria-label="Enlarge: During a ride: the weather where you are, for the next few hours and tonight."><img src="shots/weather.jpg?v=2" alt="During a ride: the weather where you are, for the next few hours and tonight." loading="lazy"></button><figcaption>During a ride: the weather where you are, for the next few hours and tonight.</figcaption></figure></div></div><div><ul class="tlist"><li><b>Live position</b>, refreshed on its own, with a countdown to the next update.</li><li><b>Status at a glance</b>: Riding, No update for a while, Done riding for today, Starts on a date, Ride finished.</li><li><b>Each day in its own colour</b>, with distance and photo count per day.</li><li><b>Camp tents</b> and <b>teleport hops</b> (car, bus, train, ferry), which aren't counted as ridden.</li><li><b>Elevation profile</b> of what you've ridden, then the route ahead; it moves with the map.</li><li><b>Planned route</b> and <b>alternates</b>, <b>mi / km</b> and °F / °C, and a MapShare backup link.</li></ul><p class="tnote">Screenshots show the optional Google map; without a Google key the free map looks much the same.</p></div></div>
   </div></section>
   <section class="tsec" id="see-photos"><div class="wrap">

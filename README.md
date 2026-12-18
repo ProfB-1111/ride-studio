@@ -46,12 +46,12 @@ Something not working, or an idea? Use **Send feedback** on your admin page or R
 
 ## Cost
 
-Free. GitHub Pages, Cloudflare Workers and Garmin MapShare are free for this. Maps are free too, unless you choose Google Maps in the setup guide, which needs a card on file with Google (a personal tracker normally stays within Google's free monthly allowance).
+Free. GitHub Pages, Cloudflare Workers, Garmin MapShare and SPOT's XML Feed are free for this (your device's own satellite plan aside), as are Google Drive and iCloud Shared Albums for photos. Maps are free too, unless you choose Google Maps in the setup guide, which needs a card on file with Google (a personal tracker normally stays within Google's free monthly allowance).
 
 ## What's where (for the curious)
 
-- `site/settings.js`: the website-side settings (your Worker's address, and your MapShare name for the backup link)
+- `site/settings.js`: the website-side settings (your Worker's address, and your MapShare name for the backup link; empty with SPOT)
 - `site/version.json`: which version of the kit this is (the admin page compares it with the latest)
 - `.github/workflows/update.yml` / `undo-update.yml`: get the latest version / put the previous one back
-- `worker/worker.js`: the small backend that runs on Cloudflare; its settings (MapShare name, keys, admin password) live in Cloudflare
+- `worker/worker.js`: the small backend that runs on Cloudflare; its settings (MapShare name or SPOT Feed ID, keys, admin password) live in Cloudflare
 - Map data © OpenStreetMap contributors; terrain map © OpenTopoMap (CC-BY-SA); weather and elevation from Open-Meteo

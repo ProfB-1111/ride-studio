@@ -487,7 +487,8 @@
     if (r.status === "planned") text.textContent = r.startUtc ? `Starts ${fmtDate(r.startUtc, tz)}` : "Set a start date to schedule it.";
     if (r.status === "archived") text.textContent = `${r.trackPoints ?? 0} GPS points stored`;
     if (r.status === "live") {
-      text.textContent = "Checking Garmin…";
+      const service = window.TRACKER_BOOT?.device === "spot" ? "SPOT" : "Garmin";
+      text.textContent = `Checking ${service}…`;
       fetch(`${state.api}/rides/${r.id}/track`, { cache: "no-store" })
         .then((res) => res.json())
         .then((track) => {
@@ -497,7 +498,7 @@
           const age = min < 60 ? `${min} min` : min < 2880 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} days`;
           text.textContent = `Live: ${track.features.length} pings, last one ${age} ago`;
         })
-        .catch(() => (text.textContent = "Live: couldn't reach Garmin right now"));
+        .catch(() => (text.textContent = `Live: couldn't reach ${service} right now`));
     }
     el.appendChild(text);
   }
@@ -1108,7 +1109,7 @@
       note.className = "hint";
       note.style.flexBasis = "100%";
       note.textContent = r.status === "live"
-        ? "Archive when the ride is over: Garmin's pings are copied into storage and the ride moves to past rides."
+        ? "Archive when the ride is over: your tracker's pings are copied into storage and the ride moves to past rides."
         : "The ride goes live automatically at the start date.";
       box.appendChild(note);
       if (r.status === "live") {
@@ -1236,7 +1237,7 @@
     cancel.addEventListener("click", () => { panel.hidden = true; panel._for = null; chip.classList.remove("picked"); });
     if (day) {
       const parts = [day.pings && `${day.pings} GPS ping${day.pings > 1 ? "s" : ""}`, day.trail && "its recorded track"].filter(Boolean);
-      text.textContent = `Remove ${day.label}? Hides ${parts.join(" and ")} and any photos or videos taken that day, everywhere on the site. Nothing is deleted from Garmin or Drive, and you can restore it here.`;
+      text.textContent = `Remove ${day.label}? Hides ${parts.join(" and ")} and any photos or videos taken that day, everywhere on the site. Nothing is deleted from your tracker's account or your photos, and you can restore it here.`;
       go.textContent = `Remove ${day.label}`;
       go.addEventListener("click", () => armThen(go, "Tap again to remove", () => busy(go, async () => {
         const [y, m, d] = day.key.split("-").map(Number);

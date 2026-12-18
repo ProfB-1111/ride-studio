@@ -25,6 +25,16 @@ body:
     attributes:
       label: Phone or computer?
       options: [Phone, Tablet, Computer]
+  - type: dropdown
+    id: tracker
+    attributes:
+      label: Tracking device
+      options: [Garmin inReach (MapShare), SPOT (beta), Not set up yet]
+  - type: dropdown
+    id: photos
+    attributes:
+      label: Photos from
+      options: [Google Drive folder, iCloud Shared Album (beta), No photos]
   - type: input
     id: version
     attributes:

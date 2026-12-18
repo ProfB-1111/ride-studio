@@ -4,7 +4,7 @@ Paste or attach this at the start of a chat with Claude, ChatGPT or another AI. 
 
 ## What I'm doing
 
-I'm setting up a personal live map for a long bike ride, from a template a friend made (called Ride Studio). Family and friends will open my map to see my Garmin inReach position, my planned route, miles per day and my photos.&#32;
+I'm setting up a personal live map for a long bike ride, from a template a friend made (called Ride Studio). Family and friends will open my map to see my Garmin inReach position (or my SPOT's, in beta: see "SPOT trackers" below), my planned route, miles per day and my photos.&#32;
 
 I'm following a setup page on my own site (`setup.html`) with numbered steps 1 to 7. Each step has an **Ask an AI** button that copies a short note about where I am; I'll paste that note and a screenshot.
 
@@ -18,7 +18,7 @@ I'm following a setup page on my own site (`setup.html`) with numbered steps 1 t
 
 ## How the pieces fit together
 
-1. **Garmin MapShare.** My inReach sends my position to Garmin. MapShare (turned on at explore.garmin.com) publishes it at `share.garmin.com/<my MapShare name>`. It must be public, with no password.
+1. **Garmin MapShare** (or a SPOT XML Feed, see below). My inReach sends my position to Garmin. MapShare (turned on at explore.garmin.com) publishes it at `share.garmin.com/<my MapShare name>`. It must be public, with no password.
 2. **Cloudflare Worker.** A small program on Cloudflare's free plan. It reads my MapShare feed, stores my rides and routes in Workers KV storage, and answers the web pages. I paste its code in once from the setup page; I don't edit it. Its settings live in Cloudflare, not in the code.
 3. **GitHub Pages website.** My copy of the template is a public GitHub repository with Pages turned on (branch `main`, folder `/ (root)`). The pages are under `/site/`:
    - map: `https://<username>.github.io/<repo>/site/`
@@ -26,7 +26,7 @@ I'm following a setup page on my own site (`setup.html`) with numbered steps 1 t
    - photo album: `.../site/album.html`
    - setup guide: `.../site/setup.html`
 4. **The website settings.** The file `site/settings.js` in my repository holds the Worker's address and my MapShare name (used only for the "Garmin MapShare" backup link on my map). The setup page writes the text for me; I paste it into GitHub's editor and commit.
-5. **Google (for photos, and optionally the map).** Photos come from a Google Drive folder shared as "Anyone with the link". Reading it needs a Google Cloud API key with the Google Drive API enabled, restricted to my website (`https://<username>.github.io/*`). No card is needed for this.
+5. **Google (for photos, and optionally the map).** Photos come from a Google Drive folder shared as "Anyone with the link" (or from an iCloud Shared Album, beta, which needs no Google key: see below). Reading it needs a Google Cloud API key with the Google Drive API enabled, restricted to my website (`https://<username>.github.io/*`). No card is needed for this.
 6. **The map.** I choose one:
    - **Free map** (default): OpenStreetMap / OpenTopoMap. No key, no card.
    - **Google Maps:** the same Google Cloud key with the Maps JavaScript API also enabled, and a billing account (card) linked. A personal tracker normally stays inside Google's free monthly allowance.
@@ -54,6 +54,10 @@ After changing anything in Cloudflare, the Worker must be **deployed** again for
 | Map page says "This tracker isn't connected yet" | `site/settings.js` still has an empty `workerUrl`. Redo setup step 5 and commit. |
 | Map page says it "can't reach this tracker's Worker" | Wrong Worker address in `settings.js`, or the Worker code wasn't pasted and deployed (it still runs the "Hello World" code). |
 | Check says storage isn't connected | The KV binding is missing or not named exactly `RIDES`. Add it under the Worker's Bindings, then deploy. |
+| Check says SPOT doesn't know the feed (SPOT, beta) | `SPOT_FEED_ID` is wrong: copy the XML Feed ID again (SPOT account → Settings & Billing → XML Feed → View Details). A private feed needs `SPOT_FEED_PASSWORD`. |
+| SPOT positions stop after a quiet week | The Worker's hourly Cron Trigger is missing (Worker → Settings → Trigger events → Cron Triggers → hourly). SPOT only keeps 7 days. |
+| iCloud album: "isn't open to anyone with the link" (beta) | In Photos: the album → ⋯ → Manage Shared Album → Sharing Options → Anyone with the link (older iPhones: People → Public Website), then copy the link again. |
+| GPX files are greyed out on iPhone | Use the latest site: it lets iPhones pick any file. Or rename the file to end in .gpx. |
 | Check says Garmin doesn't know my MapShare name | `MAPSHARE_ID` is wrong, or MapShare is off. Use only the name after `share.garmin.com/`. |
 | Check says my MapShare has a password | Turn the MapShare password off at explore.garmin.com. |
 | Photos don't show, or Google "refused the key" | In Google Cloud → Credentials → my key: Websites must include `https://<username>.github.io/*`; API restrictions must include Google Drive API (and Maps JavaScript API for Google Maps); the API must be enabled. Changes can take 5 minutes. The Drive folder must be shared as "Anyone with the link". |

@@ -3,6 +3,8 @@
   "date": "2026-12-18",
   "worker": 1,
   "notes": [
-    "First release: live map, photo album, admin, route workshop, offline planner and Ride Studio."
+    "First release: live map, photo album, admin, route workshop, Go somewhere, offline planner and Ride Studio.",
+    "Trackers: Garmin inReach (MapShare), or SPOT (beta).",
+    "Photos: a Google Drive folder, or an iCloud Shared Album (beta). iPhone and iPad friendly."
   ]
 }

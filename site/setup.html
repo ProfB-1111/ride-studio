@@ -107,7 +107,7 @@
   <!-- 4 -->
   <section class="step" id="s4">
     <h2><span class="n">4</span> Cloudflare Worker (the tracker's engine)</h2>
-    <p>A small free program at Cloudflare stores your rides and fetches your position from Garmin. You paste it in; you don't need to change anything in it. Cloudflare sometimes renames buttons slightly; look for the closest match.</p>
+    <p>A small free program at Cloudflare stores your rides and fetches your position from Garmin (or SPOT). You paste it in; you don't need to change anything in it. Cloudflare sometimes renames buttons slightly; look for the closest match.</p>
     <ol>
       <li>Make a free account at <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">dash.cloudflare.com</a>.</li>
       <li><b>Create the Worker:</b> left menu <b>Workers &amp; Pages</b> (under Compute) → <b>Create</b> → <b>Start with Hello World</b>. Name it <code>ride-tracker</code> → <b>Deploy</b>.</li>
@@ -223,11 +223,11 @@
   <!-- features -->
   <section class="step features" id="features">
     <h2>Everything in your tracker</h2>
-    <p>Once it's set up, these are yours. <b>Bookmark <a href="studio.html">Ride Studio</a></b>: one page with a link to every page below, your MapShare, Cloudflare and your GitHub copy. The admin page, workshop and planner link back to it.</p>
+    <p>Once it's set up, these are yours. <b>Bookmark <a href="studio.html">Ride Studio</a></b>: one page with a link to every page below, your MapShare (Garmin), Cloudflare and your GitHub copy. The admin page, workshop and planner link back to it.</p>
 
     <h3><a href="./">Map</a>: the page you share with family and friends</h3>
     <ul>
-      <li><b>Live position</b>: a bike at your latest update from your Garmin, refreshed on its own, with a countdown to the next update.</li>
+      <li><b>Live position</b>: a bike at your latest update from your Garmin inReach or SPOT, refreshed on its own, with a countdown to the next update.</li>
       <li><b>Status at a glance</b>: an outlined badge that says Riding (pulsing green), No update for a while (amber), Done riding for today, Not riding, Starts on a date, or Ride finished. Times show your time where you are and the viewer's own, e.g. "5:54 AM NZDT (Mon 8:54 AM your time)".</li>
       <li><b>Each day in its own colour</b>, with miles per day. Tap a day to see its GPS dots; tap a dot for time, speed, elevation and any message you sent. Arrow keys step through the dots.</li>
       <li><b>Camp tents</b> where you turned tracking off for the night, numbered by night.</li>
@@ -238,7 +238,7 @@
       <li><b>Photos and videos</b> from a Google Drive folder or an iCloud Shared Album (beta), placed on the map where and when you took them.</li>
       <li><b>Weather</b> where you are now: tap the weather badge for wind, rain chance, the next hours and tonight's low.</li>
       <li><b>mi / km</b> switch (also °F / °C), remembered for each viewer.</li>
-      <li>A <b>MapShare backup link</b>, and a picker for past rides.</li>
+      <li>A <b>MapShare backup link</b> (Garmin), and a picker for past rides.</li>
     </ul>
 
     <h3><a href="album.html">Photo album</a></h3>
@@ -261,7 +261,7 @@
       <li>Load GPX files and see them on the map with an elevation profile and climb per part.</li>
       <li>Split, cut out or keep a stretch, reverse, join parts, merge two files, rename, and recolour files and parts.</li>
       <li>Spot where routes overlap.</li>
-      <li>Add notes: water, food, camp, hazards, bypasses. Each belongs to one route and goes into its download as a waypoint your Garmin shows.</li>
+      <li>Add notes: water, food, camp, hazards, bypasses. Each belongs to one route and goes into its download as a waypoint your GPS shows.</li>
       <li>Download as a <b>Track</b> for your Garmin (split into parts above 10,000 points) or a <b>Route</b> for MapShare (up to 200 points), into a folder you choose.</li>
       <li>Once you're signed in on the admin page, <b>send routes straight into a ride</b>.</li>
     </ul>
@@ -288,7 +288,7 @@
     </ul>
   </section>
 
-  <footer class="foot"><p>Nothing typed on this page is sent anywhere except the checks in step 6, which ask your own Worker, Google and Garmin. The admin password is never stored here.</p></footer>
+  <footer class="foot"><p>Nothing typed on this page is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). The admin password is never stored here.</p></footer>
 </main>
 <div id="toast" class="toast" hidden></div>
 <script src="settings.js"></script>

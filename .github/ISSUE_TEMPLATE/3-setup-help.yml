@@ -10,7 +10,7 @@ body:
     id: step
     attributes:
       label: Which step?
-      options: ["Start here (GitHub account, copy, Pages)", "1 Your own copy", "2 Garmin MapShare", "3 Map and Google key", "4 Cloudflare Worker", "5 Connect website and Worker", "6 Check everything", "7 First ride", "Optional token", "Updating"]
+      options: ["Start here (GitHub account, copy, Pages)", "1 Your own copy", "2 Tracking device (Garmin MapShare or SPOT)", "3 Map and Google key", "4 Cloudflare Worker", "5 Connect website and Worker", "6 Check everything", "7 First ride", "Optional token", "Updating"]
     validations:
       required: true
   - type: textarea
@@ -20,6 +20,16 @@ body:
       description: What you clicked, and what you see now. A screenshot helps.
     validations:
       required: true
+  - type: dropdown
+    id: tracker
+    attributes:
+      label: Tracking device
+      options: [Garmin inReach (MapShare), SPOT (beta), Not set up yet]
+  - type: dropdown
+    id: photos
+    attributes:
+      label: Photos from
+      options: [Google Drive folder, iCloud Shared Album (beta), No photos]
   - type: input
     id: version
     attributes:
