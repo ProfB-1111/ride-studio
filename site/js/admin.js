@@ -221,7 +221,7 @@
   // the Worker's version (from /config) with what this copy's pages expect.
   // Website-only updates are one button; a Worker change also shows the
   // Cloudflare steps. Nothing is shown when everything is current.
-  const KIT_RELEASE = "https://raw.githubusercontent.com/ProfB-1111/ride-tracker-kit/release/site/version.json";
+  const KIT_RELEASE = "https://raw.githubusercontent.com/ProfB-1111/ride-studio/release/site/version.json";
   const MY_REPO = /\.github\.io$/i.test(location.hostname) ? `${location.hostname.split(".")[0]}/${location.pathname.split("/").filter(Boolean)[0] || ""}` : "";
   const newer = (a, b) => {
     const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);

@@ -1,7 +1,7 @@
 # Publishing a kit update (for the kit's maintainer)
 
 Copies of the kit get updates from the **`release`** branch of
-`ProfB-1111/ride-tracker-kit`, not from `main`, so work in progress on `main`
+`ProfB-1111/ride-studio`, not from `main`, so work in progress on `main`
 never reaches anyone.
 
 1. Finish and test the change on `main`.

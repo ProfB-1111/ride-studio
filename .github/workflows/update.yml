@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  KIT: ProfB-1111/ride-tracker-kit   # where updates come from
+  KIT: ProfB-1111/ride-studio   # where updates come from
   CHANNEL: release                   # its branch with tested releases only
 
 jobs:
