@@ -76,6 +76,10 @@ One page with links to every page (map, album, admin, workshop, planner, setup g
 
 A phone app (added to the home screen) that works without signal: pick a ride's route, set points A and B (tap, drag, or "A = my location") to see distance, climb and descent, with an elevation profile. Offline maps are built by a GitHub Actions workflow in my repository called "Offline map" (daily, or on demand: the planner's "Build maps now" button, or GitHub Actions → Offline map → Run workflow) and stored in a release named "offline-maps"; my Worker passes them to the planner. Ticking a route's "Offline" box saves its map on the phone.
 
+## Updates
+
+My admin page tells me when a new version of the kit is out ("website only" or "website + Cloudflare Worker"). Update now (or GitHub → Actions → Get tracker updates → Run workflow) copies the new files into my copy, keeping site/settings.js; my previous version is saved as a branch named before-update-<date>, and Actions → Undo last update puts it back. A Worker update means pasting the new worker/worker.js into Cloudflare (Edit code → paste → Deploy); the admin page's Check button confirms it.
+
 ## Private map (optional)
 
 On the admin page, "Who can see your map" → Private, with a viewer password (not the admin password). Then the map, album and planner ask for it once per device, and the Worker refuses ride data without it. To keep MapShare private too: set a MapShare password at explore.garmin.com (Social → MapShare) and add it in Cloudflare (Worker → Settings → Runtime variables and secrets → + Add Variable, type Secret) named MAPSHARE_PASSWORD, then Deploy. This has been tested: Garmin accepts it. If the planner's offline maps are used while private, add the viewer password as a GitHub Actions repository secret named TRACKER_VIEW_PASSWORD.

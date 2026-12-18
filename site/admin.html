@@ -60,6 +60,15 @@
   .pill.planned { background: var(--main); color: #fff; }
   .pill.archived { background: var(--line); color: var(--muted); }
   .token-note { border-color: #e0a43a; margin-bottom: 10px; }
+  .update-note { border-color: #4a7be0; margin-bottom: 10px; }
+  .update-note.worker { border-color: #e0a43a; }
+  .update-note h3 { margin: 0 0 4px; font-size: 1rem; }
+  .update-note ul, .update-note ol { margin: 6px 0; padding-left: 20px; }
+  .update-note ol li { margin: 6px 0; }
+  .update-note .tag { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; margin-left: 6px; vertical-align: 1px; }
+  .update-note .tag.easy { color: #57c27a; }
+  .update-note .tag.two { color: #e0a43a; }
+  .update-note .row { margin-top: 8px; }
   .token-note ol { margin: 6px 0 0; padding-left: 20px; }
   .banner { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 0.95rem; }
   .sketch { width: 100%; height: 190px; background: #0f1314; border: 1px solid var(--line); border-radius: 10px; display: block; }
@@ -124,6 +133,7 @@
       <h1>Rides</h1>
       <button id="btn-new" class="primary" type="button">New ride</button>
     </div>
+    <div id="update-note" class="banner update-note" hidden></div>
     <div id="token-note" class="banner token-note" hidden></div>
     <div id="ride-cards"></div>
     <div id="import-box"></div>
@@ -141,7 +151,7 @@
       </div>
       <p id="priv-msg" class="hint"></p>
     </div>
-    <p class="hint"><a href="./" id="public-link">Open the public map</a> · <a href="album.html">Photo album</a> · <a href="plan/">Offline planner</a> · <a href="routes.html">Route workshop</a> · <a href="setup.html">Setup guide</a> · <a href="studio.html"><b>Ride Studio</b></a> · <button id="btn-logout" class="back" type="button" style="font:inherit;color:var(--alt);text-decoration:underline">Sign out</button></p>
+    <p class="hint"><a href="./" id="public-link">Open the public map</a> · <a href="album.html">Photo album</a> · <a href="plan/">Offline planner</a> · <a href="routes.html">Route workshop</a> · <a href="setup.html">Setup guide</a> · <a href="studio.html"><b>Ride Studio</b></a> · <span id="kit-version"></span> <button id="btn-logout" class="back" type="button" style="font:inherit;color:var(--alt);text-decoration:underline">Sign out</button></p>
   </section>
 
   <!-- Ride editor -->
@@ -223,6 +233,6 @@
 <script src="js/boot.js"></script>
 <script src="js/geo.js?v=202612142344"></script>
 <script src="js/progress.js?v=202612160407"></script>
-<script src="js/admin.js?v=202612150007"></script>
+<script src="js/admin.js?v=202612180500"></script>
 </body>
 </html>

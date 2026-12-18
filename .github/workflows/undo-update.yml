@@ -1,0 +1,44 @@
+# Undo last update: puts back the version saved by the last "Get tracker
+# updates" (the newest before-update-<date> branch). Your settings stay as
+# they are now. Run it on GitHub: Actions → Undo last update → Run workflow.
+name: Undo last update
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: tracker-update
+  cancel-in-progress: false
+
+jobs:
+  undo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Put the previous version back
+        run: |
+          backup=$(git branch -r --list 'origin/before-update-*' | sed 's#^ *origin/##' | sort | tail -n 1)
+          if [ -z "$backup" ]; then
+            echo "### Nothing to undo: no saved version found" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          git config user.name "tracker-updates"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp site/settings.js "$RUNNER_TEMP/settings.js"
+          git read-tree -u --reset "origin/$backup"
+          cp "$RUNNER_TEMP/settings.js" site/settings.js
+          git add -A
+          git commit -m "Undo update: back to $backup" || true
+          git push origin HEAD
+          # The saved version has been used: rename it so the next undo goes further back.
+          git push origin "origin/$backup:refs/heads/undone-${backup#before-update-}" ":refs/heads/$backup"
+          curl -fsS -X POST -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages/builds" > /dev/null || true
+          echo "### Back to the version saved in \`$backup\`" >> "$GITHUB_STEP_SUMMARY"

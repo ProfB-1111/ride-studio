@@ -25,6 +25,10 @@ The setup guide takes it from there. If you use an AI helper (Claude, ChatGPT), 
 
 Your map is public by default (anyone with the link). On the admin page you can make it private with a password for family and friends, and switch back any time.
 
+## Updates
+
+When a new version is out, your admin page says so, with what's new and whether it's "website only" (one button) or also needs new Worker code pasted into Cloudflare (step-by-step, on the same page). Your settings and rides are never touched, and **Actions → Undo last update** puts the previous version back.
+
 ## Cost
 
 Free. GitHub Pages, Cloudflare Workers and Garmin MapShare are free for this. Maps are free too, unless you choose Google Maps in the setup guide, which needs a card on file with Google (a personal tracker normally stays within Google's free monthly allowance).
@@ -32,5 +36,7 @@ Free. GitHub Pages, Cloudflare Workers and Garmin MapShare are free for this. Ma
 ## What's where (for the curious)
 
 - `site/settings.js`: the website-side settings (your Worker's address, and your MapShare name for the backup link)
+- `site/version.json`: which version of the kit this is (the admin page compares it with the latest)
+- `.github/workflows/update.yml` / `undo-update.yml`: get the latest version / put the previous one back
 - `worker/worker.js`: the small backend that runs on Cloudflare; its settings (MapShare name, keys, admin password) live in Cloudflare
 - Map data © OpenStreetMap contributors; terrain map © OpenTopoMap (CC-BY-SA); weather and elevation from Open-Meteo

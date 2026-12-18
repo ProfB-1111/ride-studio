@@ -1,0 +1,8 @@
+{
+  "version": "1.0.0",
+  "date": "2026-12-18",
+  "worker": 1,
+  "notes": [
+    "First release: live map, photo album, admin, route workshop, offline planner and Ride Studio."
+  ]
+}

@@ -207,19 +207,132 @@
     if (!dead && (left == null || left > 30)) return;
     const when = info.tokenExpires ? new Date(info.tokenExpires).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
     const el = $("token-note");
-    el.innerHTML = `<b>${dead ? "The GitHub token for “Build maps now” has stopped working" : `The GitHub token for “Build maps now” expires ${when} (in ${left} day${left === 1 ? "" : "s"})`}.</b>
+    el.innerHTML = `<b>${dead ? "The GitHub token for “Build maps now” and updates has stopped working" : `The GitHub token for “Build maps now” and updates expires ${when} (in ${left} day${left === 1 ? "" : "s"})`}.</b>
       ${dead ? "Until it's renewed, the planner's button sends you to GitHub instead (maps are still built once a day)." : "Renew it now and nothing changes for you:"}
       <ol>
-        <li>On GitHub: <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">Settings → Developer settings → Fine-grained tokens</a> → <b>Ride tracker map builds</b> → <b>Regenerate token</b> (pick a new expiration, up to a year) → copy it.</li>
+        <li>On GitHub: <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">Settings → Developer settings → Fine-grained tokens</a> → <b>Ride tracker</b> (or <b>Ride tracker map builds</b>) → <b>Regenerate token</b> (pick a new expiration, up to a year) → copy it.</li>
         <li>In <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a>: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <code>GITHUB_TOKEN</code> → <b>Edit</b> → paste → <b>Deploy</b>.</li>
       </ol>`;
     el.hidden = false;
+  }
+
+  // ---------- updates ----------
+  // Compares this copy's site/version.json with the kit's latest release, and
+  // the Worker's version (from /config) with what this copy's pages expect.
+  // Website-only updates are one button; a Worker change also shows the
+  // Cloudflare steps. Nothing is shown when everything is current.
+  const KIT_RELEASE = "https://raw.githubusercontent.com/ProfB-1111/ride-tracker-kit/release/site/version.json";
+  const MY_REPO = /\.github\.io$/i.test(location.hostname) ? `${location.hostname.split(".")[0]}/${location.pathname.split("/").filter(Boolean)[0] || ""}` : "";
+  const newer = (a, b) => {
+    const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
+    for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+    return false;
+  };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const ghLink = (file, text) => (MY_REPO ? `<a href="https://github.com/${MY_REPO}/actions/workflows/${file}" target="_blank" rel="noopener">${text}</a>` : text);
+  let updatesChecked = false, updateTimer = null;
+
+  async function checkUpdates(force) {
+    if (updatesChecked && !force) return;
+    updatesChecked = true;
+    const get = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const [mine, latest, cfg] = await Promise.all([get("version.json"), get(KIT_RELEASE), get(`${state.api}/config`)]);
+    if (mine) $("kit-version").textContent = `Version ${mine.version} ·`;
+    const el = $("update-note");
+    el.hidden = true;
+    el.classList.remove("worker");
+    if (!mine) return;
+    const workerHas = Number(cfg?.workerVersion) || 0;
+    if (latest && newer(latest.version, mine.version)) return showUpdate(el, mine, latest, workerHas);
+    if ((Number(mine.worker) || 0) > workerHas && cfg) return showWorkerStep(el, mine);
+  }
+
+  function showUpdate(el, mine, latest, workerHas) {
+    const needsWorker = (Number(latest.worker) || 0) > workerHas;
+    el.innerHTML = `<h3>Update available: version ${esc(latest.version)}
+        ${needsWorker ? '<span class="tag two">website + Cloudflare Worker</span>' : '<span class="tag easy">website only</span>'}</h3>
+      <p class="hint" style="margin:0">${needsWorker
+        ? "Two steps: the website with one button (about 2 minutes), then pasting new Worker code into Cloudflare. The steps for that appear here once the website part is done."
+        : "Safe and quick: one button, about 2 minutes. Nothing to do in Cloudflare."}
+        Your rides, routes, photos and settings aren't touched. You're on version ${esc(mine.version)}.</p>
+      ${Array.isArray(latest.notes) && latest.notes.length ? `<b>What's new</b><ul>${latest.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+      <div class="row"><button id="btn-update" class="primary" type="button">Update now</button><span id="update-msg" class="hint"></span></div>
+      <p class="hint small" style="margin:6px 0 0">Or on GitHub: ${ghLink("update.yml", "Actions → Get tracker updates → Run workflow")}. Changed your mind afterwards? ${ghLink("undo-update.yml", "Undo last update")} puts the previous version back.</p>`;
+    el.hidden = false;
+    $("btn-update").addEventListener("click", startUpdate);
+  }
+
+  async function startUpdate() {
+    const btn = $("btn-update"), msg = $("update-msg");
+    btn.disabled = true;
+    msg.textContent = "Starting…";
+    try {
+      await api("POST", "/admin/update", { repo: MY_REPO });
+    } catch (e) {
+      btn.disabled = false;
+      if (/set up|GITHUB_TOKEN/i.test(e.message)) {
+        msg.innerHTML = `One-tap updates need the optional GitHub token (see the setup guide, "Make Build maps now one tap"). For now: ${ghLink("update.yml", "open it on GitHub")} and tap <b>Run workflow</b>.`;
+      } else msg.innerHTML = `${esc(e.message)}. You can also ${ghLink("update.yml", "run it on GitHub")}.`;
+      return;
+    }
+    const t0 = Date.now();
+    clearTimeout(updateTimer);
+    const tick = async () => {
+      const mins = Math.floor((Date.now() - t0) / 60000);
+      try {
+        const run = await api("GET", "/admin/update", undefined, { repo: MY_REPO });
+        const ours = run.created && Date.parse(run.created) >= t0 - 60000;
+        if (ours && run.status === "completed") {
+          if (run.conclusion !== "success") { btn.disabled = false; msg.innerHTML = `The update didn't finish. <a href="${esc(run.url)}" target="_blank" rel="noopener">See why on GitHub</a>; nothing was changed.`; return; }
+          msg.innerHTML = "Updated. GitHub is publishing it now: wait a minute, then <button id='btn-reload' type='button'>Reload this page</button>";
+          $("btn-reload").addEventListener("click", () => location.reload());
+          return;
+        }
+        msg.textContent = `Updating: ${!ours ? "starting" : run.status === "queued" ? "waiting for GitHub" : "running"} (${mins} min)…`;
+      } catch (e) { msg.textContent = `Updating (${mins} min)…`; }
+      if (Date.now() - t0 < 15 * 60000) updateTimer = setTimeout(tick, 10000);
+      else { btn.disabled = false; msg.innerHTML = `Not finished after 15 minutes: ${ghLink("update.yml", "check on GitHub")}.`; }
+    };
+    tick();
+  }
+
+  function showWorkerStep(el, mine) {
+    const name = (() => { try { return new URL(state.api).hostname.split(".")[0]; } catch (e) { return ""; } })();
+    const cf = name ? `https://dash.cloudflare.com/?to=/:account/workers/services/view/${encodeURIComponent(name)}/production` : "https://dash.cloudflare.com/";
+    el.classList.add("worker");
+    el.innerHTML = `<h3>One more step: update your Cloudflare Worker</h3>
+      <p class="hint" style="margin:0">Version ${esc(mine.version)} needs new Worker code. Everything keeps working as before until you do this (about 2 minutes).</p>
+      <ol>
+        <li><button id="btn-copy-worker" type="button">Copy the new Worker code</button> <span id="copy-msg" class="hint"></span><br>
+          <span class="hint small">If copying doesn't work: ${MY_REPO ? `<a href="https://github.com/${MY_REPO}/blob/main/worker/worker.js" target="_blank" rel="noopener">open it on GitHub</a>, then the copy button above the code.` : "open worker/worker.js in your GitHub copy."}</span></li>
+        <li><a href="${cf}" target="_blank" rel="noopener">Open your Worker in Cloudflare</a> → <b>Edit code</b>. Select all the old code (Ctrl+A, or long-press → Select all), paste, then <b>Deploy</b>.</li>
+        <li><button id="btn-check-worker" type="button">Check</button> <span id="check-msg" class="hint"></span></li>
+      </ol>`;
+    el.hidden = false;
+    let code = null;
+    fetch("../worker/worker.js", { cache: "no-store" }).then((r) => (r.ok ? r.text() : null)).then((t) => (code = t)).catch(() => {});
+    $("btn-copy-worker").addEventListener("click", async () => {
+      try {
+        if (!code) code = await (await fetch("../worker/worker.js", { cache: "no-store" })).text();
+        await navigator.clipboard.writeText(code);
+        $("copy-msg").textContent = "✓ Copied";
+      } catch (e) { $("copy-msg").textContent = "Couldn't copy here: use the GitHub link below."; }
+    });
+    $("btn-check-worker").addEventListener("click", async () => {
+      $("check-msg").textContent = "Checking…";
+      const cfg = await fetch(`${state.api}/config`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+      if ((Number(cfg?.workerVersion) || 0) >= (Number(mine.worker) || 0)) {
+        $("check-msg").textContent = "✓ Worker updated. All done.";
+        setTimeout(() => (el.hidden = true), 2500);
+      } else $("check-msg").textContent = "Not yet: the Worker still has the old code. Did Deploy finish? Cloudflare can take a few seconds.";
+    });
   }
 
   // ---------- ride list ----------
   async function openList() {
     show("list");
     checkMapToken();
+    checkUpdates();
     renderPrivacy();
     location.hash = "";
     const cards = $("ride-cards");

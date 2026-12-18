@@ -153,11 +153,11 @@
       <li>Do a short test: turn on tracking for a walk or a drive, and watch your <a id="site-url2" href="#">map</a>. When you turn tracking off, it should say "Done riding for today". Delete the test ride afterwards on the admin page.</li>
       <li>Share your map link with family and friends. The photo album is linked at the top of the map.</li>
       <li>On your phone, open the <a href="plan/">offline planner</a> and add it to your home screen. Its offline maps are built by GitHub once a day after you add or change routes, or right away with <b>Build maps now</b> in the planner (if your copy's <b>Actions</b> tab asks you to enable workflows, say yes).
-        <details><summary>Optional: make "Build maps now" one tap</summary>
-          <p>Without this, the button sends you to GitHub's own <b>Run workflow</b> page. With it, the planner starts the build itself and loads the maps when they're ready (2 to 5 minutes).</p>
+        <details><summary>Optional: make "Build maps now" and updates one tap</summary>
+          <p>Without this, the planner's <b>Build maps now</b> and the admin page's <b>Update now</b> send you to GitHub's own <b>Run workflow</b> page. With it, they start the job themselves and tell you when it's done.</p>
           <ol>
             <li>On GitHub: your profile photo → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
-            <li>Name it <code>Ride tracker map builds</code>. Expiration: up to a year (your admin page reminds you 30 days before it runs out, with the steps to renew it). Repository access: <b>Only select repositories</b> → your tracker copy.</li>
+            <li>Name it <code>Ride tracker</code>. Expiration: up to a year (your admin page reminds you 30 days before it runs out, with the steps to renew it). Repository access: <b>Only select repositories</b> → your tracker copy.</li>
             <li><b>Permissions</b> → <b>Repository permissions</b> → <b>Actions</b>: <b>Read and write</b>. Nothing else.</li>
             <li><b>Generate token</b>, then copy it (GitHub shows it only once).</li>
             <li>In Cloudflare: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>, type <b>Secret</b>, named <span class="copyline"><code>GITHUB_TOKEN</code><button class="copy" data-copy="GITHUB_TOKEN">Copy</button></span>, paste the token, then <b>Deploy</b>.</li>
@@ -166,6 +166,18 @@
         </details></li>
     </ol>
     <p class="ok" id="all-done" hidden>🎉 You're all set. Enjoy the ride!</p>
+  </section>
+
+  <!-- updates -->
+  <section class="step" id="updates">
+    <h2>Updating your tracker</h2>
+    <p>Now and then there may be fixes or new features. When there are, your <b>admin page</b> shows a note at the top of your rides, with what's new and how much work it is:</p>
+    <ul>
+      <li><b>Website only</b>: tap <b>Update now</b>, wait about 2 minutes, reload. That's all.</li>
+      <li><b>Website + Cloudflare Worker</b>: the same button first. Then the note shows three short steps: copy the new Worker code, paste it into your Worker in Cloudflare and Deploy, then tap <b>Check</b>. Everything keeps working in between.</li>
+    </ul>
+    <p>Updates never touch your rides, photos or Cloudflare settings, or your <code>site/settings.js</code>. Before each update your current version is saved on GitHub, and if something seems wrong afterwards, on GitHub <b>Actions</b> → <b>Undo last update</b> → <b>Run workflow</b> puts it back.</p>
+    <p class="hint">Without the optional token from step 7, <b>Update now</b> opens GitHub's page for it: tap <b>Run workflow</b> there. If your copy's <b>Actions</b> tab asks you to enable workflows, say yes.</p>
   </section>
 
   <!-- features -->

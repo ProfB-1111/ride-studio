@@ -1,0 +1,72 @@
+# Get tracker updates: copies the latest release of the Ride Tracker Kit into
+# this copy. Your settings (site/settings.js) and your rides (stored in
+# Cloudflare) are never touched. The version you had is saved first as a
+# branch named before-update-<date>; "Undo last update" puts it back.
+#
+# Run it from the admin page's Update button, or on GitHub:
+# Actions → Get tracker updates → Run workflow.
+name: Get tracker updates
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: tracker-update
+  cancel-in-progress: false
+
+env:
+  KIT: ProfB-1111/ride-tracker-kit   # where updates come from
+  CHANNEL: release                   # its branch with tested releases only
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get the latest release
+        run: |
+          curl -fsSL "https://codeload.github.com/${KIT}/tar.gz/refs/heads/${CHANNEL}" -o "$RUNNER_TEMP/kit.tgz"
+          mkdir -p "$RUNNER_TEMP/kit"
+          tar -xzf "$RUNNER_TEMP/kit.tgz" -C "$RUNNER_TEMP/kit" --strip-components=1
+          echo "NEW=$(jq -r .version "$RUNNER_TEMP/kit/site/version.json")" >> "$GITHUB_ENV"
+          echo "OLD=$(jq -r .version site/version.json 2>/dev/null || echo 'an older version')" >> "$GITHUB_ENV"
+
+      - name: Back up, update and publish
+        run: |
+          if [ "$NEW" = "$OLD" ]; then
+            echo "### Already up to date (version $NEW)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "tracker-updates"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          backup="before-update-$(date -u +%Y-%m-%d-%H%M)"
+          git push origin "HEAD:refs/heads/$backup"
+          # Everything from the release, except your settings, your own domain
+          # and the workflow files (GitHub doesn't let workflows change those).
+          rsync -a --delete \
+            --exclude '.git/' --exclude '.github/' --exclude 'site/settings.js' --exclude 'CNAME' \
+            "$RUNNER_TEMP/kit/" ./
+          git add -A
+          if git diff --cached --quiet; then
+            echo "### Nothing changed" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git commit -m "Update tracker to $NEW (was $OLD)"
+          git push origin HEAD
+          # Ask GitHub Pages to publish the new files now.
+          curl -fsS -X POST -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages/builds" > /dev/null || true
+          if ! diff -rq "$RUNNER_TEMP/kit/.github" .github > /dev/null 2>&1; then
+            echo "Note: this release also changes files in .github; copy them by hand from github.com/${KIT}" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          {
+            echo "### Updated to version $NEW (was $OLD)"
+            echo "Your previous version is saved as the branch \`$backup\`. Actions → Undo last update puts it back."
+          } >> "$GITHUB_STEP_SUMMARY"

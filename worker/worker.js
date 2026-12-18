@@ -36,6 +36,7 @@
  *                                             secret GITHUB_TOKEN: a fine-grained token for this repo with
  *                                             Actions read & write) {repo?}
  *   GET/PUT /admin/rides/:id/notes            private notes for the planner {notes, sources, clear?}
+ *   POST/GET /admin/update                    same, for the "Get tracker updates" workflow
  *   GET    /admin/build-maps                  latest run of that workflow {status, conclusion, created, url,
  *                                             tokenExpires (ISO or null), tokenProblem?}
  *   POST   /admin/rides                       create  {name, startDate, startUtc, intervalMin, photosFolderId, note}
@@ -158,6 +159,8 @@ async function handleAdmin(request, env, url, p) {
 
   if (p[0] === "check" && m === "GET") return json({ ok: true });
   if (p[0] === "build-maps" && p.length === 1) return json(await buildMaps(request, env, url, m), 200, { "Cache-Control": "no-store" });
+  // Same, for the "Get tracker updates" workflow (admin page's Update button).
+  if (p[0] === "update" && p.length === 1) return json(await buildMaps(request, env, url, m, "update.yml"), 200, { "Cache-Control": "no-store" });
   // Viewer password: GET → { private }, PUT { password } turns it on (or
   // changes it), PUT { password: null } turns it off.
   if (p[0] === "viewer" && p.length === 1) {
@@ -550,6 +553,7 @@ async function publicConfig(env) {
     googleDriveKey: v("GOOGLE_DRIVE_KEY"),
     storage: !!env.RIDES,
     adminPassword: !!env.ADMIN_PASSWORD,
+    workerVersion: WORKER_VERSION,
   };
 }
 
@@ -785,12 +789,17 @@ async function cached(cacheKey, ctx, produce) {
 // for the daily run. Needs the GITHUB_TOKEN secret; without it the planner
 // links to GitHub's own "Run workflow" button instead.
 const DEFAULT_GITHUB_REPO = "";
-async function buildMaps(request, env, url, method) {
+
+// This Worker's version. A kit release that changes the Worker raises it (and
+// "worker" in site/version.json), so the admin page knows to ask for the new
+// code to be pasted into Cloudflare.
+const WORKER_VERSION = 1;
+async function buildMaps(request, env, url, method, workflow = "offline-map.yml") {
   const asked = method === "POST" ? (await readJson(request).catch(() => ({}))).repo : url.searchParams.get("repo");
   const repo = String(env.GITHUB_REPO || DEFAULT_GITHUB_REPO || asked || "");
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw httpError(400, "Unknown GitHub repository");
-  if (!env.GITHUB_TOKEN) { const e = httpError(501, "One-tap map builds aren't set up (no GITHUB_TOKEN secret on the Worker)"); throw e; }
-  const gh = (path, init = {}) => fetch(`https://api.github.com/repos/${repo}/actions/workflows/offline-map.yml${path}`, {
+  if (!env.GITHUB_TOKEN) throw httpError(501, "One-tap GitHub actions aren't set up (no GITHUB_TOKEN secret on the Worker)");
+  const gh = (path, init = {}) => fetch(`https://api.github.com/repos/${repo}/actions/workflows/${workflow}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "ride-tracker-worker", ...(init.body ? { "Content-Type": "application/json" } : {}) },
   });
