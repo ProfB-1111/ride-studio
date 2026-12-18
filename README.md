@@ -14,7 +14,7 @@ Pages you get:
 
 ## Getting started
 
-1. Click the green **Use this template** button at the top of this page → **Create a new repository**. Name it (for example `ride-tracker`), keep it **Public**, and click **Create repository**.
+1. Click the green **Use this template** button at the top of this page → **Create a new repository**. Name it (for example `ride-studio`), keep it **Public**, and click **Create repository**.
 2. In your new repository: **Settings** → **Pages** → under *Branch* choose **main** and **/ (root)** → **Save**.
 3. Wait about a minute, then open the setup guide in your browser:
    `https://YOUR-GITHUB-NAME.github.io/YOUR-REPOSITORY-NAME/site/setup.html`
