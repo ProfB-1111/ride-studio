@@ -1,0 +1,37 @@
+name: Something's not working
+description: A page, button or map in Ride Studio doesn't do what it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. **Please never post passwords, keys, tokens or your Worker's address here**: this page is public. Blur them in screenshots too.
+  - type: dropdown
+    id: page
+    attributes:
+      label: Which page?
+      options: [Live map, Photo album, Admin page, Route workshop, Offline planner, Ride Studio page, Setup guide, Updating, Not sure]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead. A screenshot helps a lot (paste or drag it in).
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Phone or computer?
+      options: [Phone, Tablet, Computer]
+  - type: input
+    id: version
+    attributes:
+      label: Ride Studio version
+      description: Filled in for you when you came from the Send feedback button.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      description: Filled in for you when you came from the Send feedback button.

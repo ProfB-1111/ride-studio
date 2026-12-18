@@ -1,0 +1,30 @@
+name: Setup help
+description: Stuck on a step of the setup guide.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please never post passwords, keys, tokens or your Worker's address here**: this page is public. Blur them in screenshots. The setup guide's **Check my setup** button often says exactly what's wrong; its answer is a great thing to paste below.
+  - type: dropdown
+    id: step
+    attributes:
+      label: Which step?
+      options: ["Start here (GitHub account, copy, Pages)", "1 Your own copy", "2 Garmin MapShare", "3 Map and Google key", "4 Cloudflare Worker", "5 Connect website and Worker", "6 Check everything", "7 First ride", "Optional token", "Updating"]
+    validations:
+      required: true
+  - type: textarea
+    id: stuck
+    attributes:
+      label: Where are you stuck?
+      description: What you clicked, and what you see now. A screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Ride Studio version
+  - type: input
+    id: browser
+    attributes:
+      label: Browser

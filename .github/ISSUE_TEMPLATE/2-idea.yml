@@ -1,0 +1,28 @@
+name: Idea or request
+description: Something Ride Studio could do, or do better.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas from real rides are the best ones. **Please never post passwords, keys or your Worker's address here**: this page is public.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Describe it in your own words; no need for technical terms.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: When would it help?
+      description: A moment on a ride or while planning where this would have made life easier.
+  - type: input
+    id: version
+    attributes:
+      label: Ride Studio version
+  - type: input
+    id: browser
+    attributes:
+      label: Browser

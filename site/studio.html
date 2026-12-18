@@ -23,6 +23,7 @@
   .tag { font-size: 0.72rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
   .tag.off { color: #9fe0ae; border-color: #2f7d3b; }
   .ext::after { content: " ↗"; color: var(--muted); }
+  .fb a { display: inline-block; margin: 2px 0; }
   .note { color: var(--muted); font-size: 0.8rem; margin-top: 24px; }
 </style>
 </head>
@@ -53,6 +54,10 @@
     <a class="card" href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener"><span class="ic">🔑</span><span><span class="nm ext">Google keys</span><br><span class="ds">Only if you added Google maps or photos</span></span><span class="tag">optional</span></a>
   </div>
 
+  <h2>Feedback</h2>
+  <p class="sub" style="margin-bottom:8px">Found a problem, or have an idea? It opens a short form on GitHub (your GitHub sign-in), with your version filled in. Never post passwords or keys there: it's public.</p>
+  <p class="fb feedback-links"></p>
+
   <p class="note">↗ opens in a new tab. The offline planner keeps working without signal once opened; the other pages need a connection.</p>
 </main>
 <script src="settings.js"></script>
@@ -67,5 +72,6 @@
     if (m && repo) document.getElementById("github").href = `https://github.com/${m[1]}/${repo}`;
   }
 </script>
+<script src="js/feedback.js?v=1"></script>
 </body>
 </html>

@@ -29,6 +29,10 @@ Your map is public by default (anyone with the link). On the admin page you can 
 
 When a new version is out, your admin page says so, with what's new and whether it's "website only" (one button) or also needs new Worker code pasted into Cloudflare (step-by-step, on the same page). Your settings and rides are never touched, and **Actions → Undo last update** puts the previous version back.
 
+## Feedback
+
+Something not working, or an idea? Use **Send feedback** on your admin page or Ride Studio page, or [open a form here](https://github.com/ProfB-1111/ride-studio/issues/new/choose). It's public, so never post passwords, keys or your Worker's address.
+
 ## Cost
 
 Free. GitHub Pages, Cloudflare Workers and Garmin MapShare are free for this. Maps are free too, unless you choose Google Maps in the setup guide, which needs a card on file with Google (a personal tracker normally stays within Google's free monthly allowance).
