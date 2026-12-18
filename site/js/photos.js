@@ -195,19 +195,29 @@ function dayColor(key) {
   return (window.tracker.days || []).find((d) => d.key === key)?.color || "#888888";
 }
 
+// This photo in the album (same ride, same day filter).
+function albumUrl(photo) {
+  const q = new URLSearchParams({ ride: window.tracker.ride?.id || "" });
+  if (window.tracker.currentDayKey) q.set("day", window.tracker.currentDayKey);
+  q.set("photo", photo.id);
+  return `album.html?${q}`;
+}
+
 // Large preview: Drive serves any size via the thumbnail's =s<px> suffix.
+// Tapping the photo opens it in the album; ‹ › sit on its left and right edges.
 function buildInfoWindowContent(photo) {
   const wrap = document.createElement("div");
   wrap.className = "photo-infowindow";
+  const stage = document.createElement("div");
+  stage.className = "photo-stage";
   const link = document.createElement("a");
-  link.href = `https://drive.google.com/file/d/${encodeURIComponent(photo.id)}/view`;
-  link.target = "_blank";
-  link.rel = "noopener";
+  link.href = albumUrl(photo);
   const img = document.createElement("img");
   img.src = (photo.thumbnailLink || "").replace(/=s\d+$/, "=s1000");
   img.alt = photo.name;
   link.appendChild(img);
-  wrap.appendChild(link);
+  stage.appendChild(link);
+  wrap.appendChild(stage);
   if (photo.video) {
     // Tap the still to play it here: muted (wind noise), whole frame visible,
     // unmute from the controls. Falls back to Drive's own player.
@@ -236,13 +246,17 @@ function buildInfoWindowContent(photo) {
         video.replaceWith(frame);
       }, { once: true });
       link.replaceWith(video);
+      stage.classList.add("playing");
     });
   }
-  wrap.appendChild(photoNav(photo));
+  const seq = photoSequence();
+  const i = seq.indexOf(photo);
+  stage.append(...photoSides(seq, i));
   const time = document.createElement("div");
   time.className = "photo-time";
   const dur = photo.video && photo.durationMs ? ` · ${fmtDuration(photo.durationMs)}` : "";
-  time.textContent = `${dayLabel(photo.dayKey)} · ${photoTimeLabel(photo)}${dur} · ${photo.video ? "tap to play (muted)" : "tap photo for full size"}`;
+  const count = i >= 0 && seq.length > 1 ? `${i + 1} / ${seq.length} · ` : "";
+  time.textContent = `${count}${dayLabel(photo.dayKey)} · ${photoTimeLabel(photo)}${dur} · ${photo.video ? "tap to play (muted)" : "tap photo to open the album"}`;
   wrap.appendChild(time);
   if (photo.approximate) {
     const note = document.createElement("div");
@@ -261,25 +275,20 @@ function photoSequence() {
   return (window.tracker.photos || []).filter((p) => !focus || p.dayKey === focus).sort((a, b) => a.utcMs - b.utcMs);
 }
 
-// ‹ 3 / 17 › under the preview.
-function photoNav(photo) {
-  const seq = photoSequence();
-  const i = seq.indexOf(photo);
-  const nav = document.createElement("div");
-  nav.className = "photo-nav";
-  const btn = (label, target, aria) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = label;
-    b.setAttribute("aria-label", aria);
-    b.disabled = !target;
-    if (target) b.addEventListener("click", () => showPhoto(target));
-    return b;
-  };
-  const count = document.createElement("span");
-  count.textContent = i >= 0 ? `${i + 1} / ${seq.length}` : "";
-  nav.append(btn("‹", seq[i - 1], "Previous photo"), count, btn("›", seq[i + 1], "Next photo"));
-  return nav;
+// Tall, see-through ‹ › on the photo's left and right edges.
+function photoSides(seq, i) {
+  return [["prev", "‹", seq[i - 1], "Previous photo"], ["next", "›", seq[i + 1], "Next photo"]]
+    .filter(([, , target]) => target)
+    .map(([cls, label, target, aria]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `photo-side ${cls}`;
+      b.textContent = label;
+      b.setAttribute("aria-label", aria);
+      // Keep the click from reaching the map, which would close the pop-up.
+      b.addEventListener("click", (e) => { e.stopPropagation(); showPhoto(target); });
+      return b;
+    });
 }
 
 function fmtDuration(ms) {
@@ -297,7 +306,26 @@ function showPhoto(photo) {
     const w = Math.min(420, Math.round(window.innerWidth * 0.86));
     photoInfoWindow = new google.maps.InfoWindow({ maxWidth: w });
   }
-  photoInfoWindow.setContent(buildInfoWindowContent(photo));
+  const content = buildInfoWindowContent(photo);
+  // Fit the photo inside the map so the pop-up never needs a scroll bar.
+  const mapH = document.getElementById("map")?.clientHeight || window.innerHeight;
+  content.style.setProperty("--ph", `${Math.max(140, Math.min(520, mapH - 200))}px`);
+  // Open once the photo has loaded, so the map pans to fit its real size.
+  const im = content.querySelector("img");
+  const token = (showPhoto.token = (showPhoto.token || 0) + 1);
+  if (im && !im.complete) {
+    let done = false;
+    const go = () => { if (!done && token === showPhoto.token) { done = true; openPhotoWindow(photo, content); } };
+    im.addEventListener("load", go, { once: true });
+    im.addEventListener("error", go, { once: true });
+    setTimeout(go, 1500);
+    return;
+  }
+  openPhotoWindow(photo, content);
+}
+
+function openPhotoWindow(photo, content) {
+  photoInfoWindow.setContent(content);
   photoInfoWindow.open({ map: window.tracker.map, anchor: photo._marker });
 }
 
