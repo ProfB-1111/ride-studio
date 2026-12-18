@@ -49,7 +49,9 @@
     if (/\.github\.io$/i.test(host)) {
       const user = host.split(".")[0];
       const repo = location.pathname.split("/").filter(Boolean)[0] || "";
-      return { user, repo, own: true };
+      // The template's own site (where new riders read this guide) is not a copy.
+      const original = user.toLowerCase() === "profb-1111" && repo.toLowerCase() === "ride-studio";
+      if (!original) return { user, repo, own: true };
     }
     return { user: ($("gh-user").value || "").trim(), repo: ($("gh-repo").value || "").trim(), own: false };
   }
