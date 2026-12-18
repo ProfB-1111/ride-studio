@@ -247,12 +247,28 @@
         else { cm.bad(`Google refused the key on this site. In Google Cloud → Credentials → your key: Websites must include https://${w.user}.github.io/* ; API restrictions must include Maps JavaScript API; Maps JavaScript API must be enabled; and a billing account must be linked. Changes can take 5 minutes.`); fail(); }
       }
 
-      // Photos
+      // Photos: a Google Drive folder (needs the Google key) or an iCloud Shared Album (beta, no key)
       const key = cfg.googleDriveKey || cfg.googleMapsKey;
-      const folder = (/folders\/([A-Za-z0-9_-]{10,})/.exec($("folder").value) || /[?&]id=([A-Za-z0-9_-]{10,})/.exec($("folder").value) || [])[1];
-      const cd = item("Photos from Google Drive (steps 3 and 7)");
-      if (!key) cd.warn("No Google key set, so photos are off. Fine if you don't want photos; otherwise do step 3 and add the key in step 4.6.");
-      else if (!folder) cd.warn("Paste a photo folder link above to test photos (optional).");
+      const link = $("folder").value;
+      const folder = (/folders\/([A-Za-z0-9_-]{10,})/.exec(link) || /[?&]id=([A-Za-z0-9_-]{10,})/.exec(link) || [])[1];
+      const album = (/photos\.icloud\.com\/shared\/album\/([A-Za-z0-9_-]{6,80})/i.exec(link) || /icloud\.com\/sharedalbum\/(?:[a-z-]+\/)?#([A-Za-z0-9]{6,40})/i.exec(link) || [])[1];
+      if (album) {
+        const ci = item("Photos from an iCloud Shared Album (step 7, beta)");
+        try {
+          const b = (await getJson(`${worker}/icloud-check/${album}`)).body || {};
+          if (b.ok) ci.ok(`Album${b.name ? ` "${b.name}"` : ""} found: ${b.count} photo${b.count === 1 ? "" : "s"} and videos. (Beta: Google Drive is preferred and tested.)`);
+          else if (b.problem === "not-public") { ci.bad("This album isn't open to anyone with the link: in Photos, the album → ⋯ → Manage Shared Album → Sharing Options → Anyone with the link (or Public Website on older versions)."); fail(); }
+          else if (b.problem === "unreachable") ci.warn("Couldn't reach iCloud just now. Try again in a minute.");
+          else if (b.problem) { ci.bad("iCloud doesn't know that album. Copy its link again (step 7)."); fail(); }
+          else ci.warn("Your Worker doesn't know iCloud albums yet: paste the new worker.js into Cloudflare and Deploy (step 4.3).");
+        } catch (e) { ci.warn("Couldn't ask iCloud through your Worker. Try again in a minute."); }
+      }
+      const cd = item(album ? "Google Drive photos (optional with iCloud)" : "Photos from Google Drive (steps 3 and 7)");
+      if (!key) {
+        if (album) cd.ok("Not needed: your photos come from iCloud.");
+        else cd.warn("No Google key set, so Google Drive photos are off. Fine if you don't want photos, or if you'll use an iCloud Shared Album (step 7). For Drive: do step 3 and add the key in step 4.6.");
+      }
+      else if (!folder) cd.ok(album ? "Google key is set too: you can also use Drive folders." : "Google key is set. Paste a Drive folder (or iCloud album) link above to test photos (optional).");
       else {
         try {
           const q = new URLSearchParams({ q: `'${folder}' in parents and trashed = false`, fields: "files(id)", pageSize: "50", key });
