@@ -1,10 +1,10 @@
-# Ride tracker: background for my AI helper
+# Ride Studio: background for my AI helper
 
 Paste or attach this at the start of a chat with Claude, ChatGPT or another AI. It explains my setup so you can help me without guessing.
 
 ## What I'm doing
 
-I'm setting up a personal live map for a long bike ride, from a template a friend made (the "ride tracker kit"). Family and friends will open my map to see my Garmin inReach position, my planned route, miles per day and my photos.&#32;
+I'm setting up a personal live map for a long bike ride, from a template a friend made (called Ride Studio). Family and friends will open my map to see my Garmin inReach position, my planned route, miles per day and my photos.&#32;
 
 I'm following a setup page on my own site (`setup.html`) with numbered steps 1 to 7. Each step has an **Ask an AI** button that copies a short note about where I am; I'll paste that note and a screenshot.
 
@@ -78,7 +78,7 @@ A phone app (added to the home screen) that works without signal: pick a ride's 
 
 ## Updates
 
-My admin page tells me when a new version of the kit is out ("website only" or "website + Cloudflare Worker"). Update now (or GitHub → Actions → Get tracker updates → Run workflow) copies the new files into my copy, keeping site/settings.js; my previous version is saved as a branch named before-update-<date>, and Actions → Undo last update puts it back. A Worker update means pasting the new worker/worker.js into Cloudflare (Edit code → paste → Deploy); the admin page's Check button confirms it.
+My admin page tells me when a new version of the kit is out ("website only" or "website + Cloudflare Worker"). Update now (or GitHub → Actions → Get Ride Studio updates → Run workflow) copies the new files into my copy, keeping site/settings.js; my previous version is saved as a branch named before-update-<date>, and Actions → Undo last update puts it back. A Worker update means pasting the new worker/worker.js into Cloudflare (Edit code → paste → Deploy); the admin page's Check button confirms it.
 
 ## Private map (optional)
 

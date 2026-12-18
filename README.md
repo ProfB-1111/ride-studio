@@ -1,4 +1,4 @@
-# Ride tracker kit
+# Ride Studio
 
 Your own live map for a long bike ride: where you are, the route you planned, miles and climbing each day, weather where you are, and your photos placed along the way. It follows your Garmin inReach (or other Garmin MapShare device) automatically.
 

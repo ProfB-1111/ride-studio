@@ -1,5 +1,5 @@
 /**
- * ride-tracker — Cloudflare Worker (backend for the ride tracker)
+ * Ride Studio — Cloudflare Worker (backend for the live map, admin, planner and workshop)
  *
  * Stores rides and their GPX routes in Workers KV, serves them to the
  * public site, and proxies Garmin's MapShare feed (browsers can't read it
@@ -36,7 +36,7 @@
  *                                             secret GITHUB_TOKEN: a fine-grained token for this repo with
  *                                             Actions read & write) {repo?}
  *   GET/PUT /admin/rides/:id/notes            private notes for the planner {notes, sources, clear?}
- *   POST/GET /admin/update                    same, for the "Get tracker updates" workflow
+ *   POST/GET /admin/update                    same, for the "Get Ride Studio updates" workflow
  *   GET    /admin/build-maps                  latest run of that workflow {status, conclusion, created, url,
  *                                             tokenExpires (ISO or null), tokenProblem?}
  *   POST   /admin/rides                       create  {name, startDate, startUtc, intervalMin, photosFolderId, note}
@@ -159,7 +159,7 @@ async function handleAdmin(request, env, url, p) {
 
   if (p[0] === "check" && m === "GET") return json({ ok: true });
   if (p[0] === "build-maps" && p.length === 1) return json(await buildMaps(request, env, url, m), 200, { "Cache-Control": "no-store" });
-  // Same, for the "Get tracker updates" workflow (admin page's Update button).
+  // Same, for the "Get Ride Studio updates" workflow (admin page's Update button).
   if (p[0] === "update" && p.length === 1) return json(await buildMaps(request, env, url, m, "update.yml"), 200, { "Cache-Control": "no-store" });
   // Viewer password: GET → { private }, PUT { password } turns it on (or
   // changes it), PUT { password: null } turns it off.

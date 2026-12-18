@@ -375,7 +375,7 @@ function renderRidePicker(rides, current) {
     params.set("ride", select.value);
     location.search = params.toString();
   };
-  document.title = `${current.name} · Ride Tracker`;
+  document.title = `${current.name} · Ride Studio`;
 }
 
 // ---------- boot ----------

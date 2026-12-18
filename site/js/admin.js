@@ -210,7 +210,7 @@
     el.innerHTML = `<b>${dead ? "The GitHub token for “Build maps now” and updates has stopped working" : `The GitHub token for “Build maps now” and updates expires ${when} (in ${left} day${left === 1 ? "" : "s"})`}.</b>
       ${dead ? "Until it's renewed, the planner's button sends you to GitHub instead (maps are still built once a day)." : "Renew it now and nothing changes for you:"}
       <ol>
-        <li>On GitHub: <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">Settings → Developer settings → Fine-grained tokens</a> → <b>Ride tracker</b> (or <b>Ride tracker map builds</b>) → <b>Regenerate token</b> (pick a new expiration, up to a year) → copy it.</li>
+        <li>On GitHub: <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">Settings → Developer settings → Fine-grained tokens</a> → <b>Ride Studio</b> (or whatever you named it) → <b>Regenerate token</b> (pick a new expiration, up to a year) → copy it.</li>
         <li>In <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a>: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <code>GITHUB_TOKEN</code> → <b>Edit</b> → paste → <b>Deploy</b>.</li>
       </ol>`;
     el.hidden = false;
@@ -257,7 +257,7 @@
         Your rides, routes, photos and settings aren't touched. You're on version ${esc(mine.version)}.</p>
       ${Array.isArray(latest.notes) && latest.notes.length ? `<b>What's new</b><ul>${latest.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
       <div class="row"><button id="btn-update" class="primary" type="button">Update now</button><span id="update-msg" class="hint"></span></div>
-      <p class="hint small" style="margin:6px 0 0">Or on GitHub: ${ghLink("update.yml", "Actions → Get tracker updates → Run workflow")}. Changed your mind afterwards? ${ghLink("undo-update.yml", "Undo last update")} puts the previous version back.</p>`;
+      <p class="hint small" style="margin:6px 0 0">Or on GitHub: ${ghLink("update.yml", "Actions → Get Ride Studio updates → Run workflow")}. Changed your mind afterwards? ${ghLink("undo-update.yml", "Undo last update")} puts the previous version back.</p>`;
     el.hidden = false;
     $("btn-update").addEventListener("click", startUpdate);
   }

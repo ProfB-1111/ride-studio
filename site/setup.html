@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>Set up your ride tracker</title>
+<title>Set up Ride Studio</title>
 <link rel="stylesheet" href="css/setup.css?v=202612141238" />
 </head>
 <body>
 <main class="guide">
   <header class="intro">
-    <h1>Set up your ride tracker</h1>
+    <h1>Set up Ride Studio</h1>
     <p>This page walks you through getting your own live ride map running: a map that family and friends can open to see where you are, a private admin page for planning rides, and a photo album. Go through the steps in order. Each one says exactly what to click and what to copy.</p>
     <p><b>Time:</b> about an hour, mostly creating accounts. <b>Cost:</b> free. (If you choose Google Maps in step 3, Google asks for a card.) You can stop at any point and come back: what you type on this page is remembered in this browser.</p>
     <p class="aside">Stuck anywhere? Each step has an <b>Ask an AI</b> button. It copies a short note describing where you are; paste it into Claude or ChatGPT (free versions are fine) with a screenshot of what you see. For the best help, first attach <a href="../AI_HELPER.txt" download>AI_HELPER.txt</a> (background on how this tracker works) at the start of that chat.</p>
@@ -65,7 +65,7 @@
     <p>Either way, your photos come from a Google Drive folder, which needs a free Google "key" (no card needed for that part). If you don't want photos, you can skip this step.</p>
     <ol>
       <li>Open <a href="https://console.cloud.google.com" target="_blank" rel="noopener">console.cloud.google.com</a> and sign in with your Google account.</li>
-      <li>At the top, click the project menu → <b>New project</b>. Name it <code>Ride tracker</code> → <b>Create</b>, then make sure it's selected at the top.</li>
+      <li>At the top, click the project menu → <b>New project</b>. Name it <code>Ride Studio</code> → <b>Create</b>, then make sure it's selected at the top.</li>
       <li class="g-only">Menu ☰ → <b>Billing</b> → link a billing account (this is where the card goes).</li>
       <li>Menu ☰ → <b>APIs &amp; Services</b> → <b>Library</b>. Search for and <b>Enable</b>:<br />
         <span class="copyline"><code>Google Drive API</code><button class="copy" data-copy="Google Drive API">Copy</button></span>
@@ -157,7 +157,7 @@
           <p>Without this, the planner's <b>Build maps now</b> and the admin page's <b>Update now</b> send you to GitHub's own <b>Run workflow</b> page. With it, they start the job themselves and tell you when it's done.</p>
           <ol>
             <li>On GitHub: your profile photo → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
-            <li>Name it <code>Ride tracker</code>. Expiration: up to a year (your admin page reminds you 30 days before it runs out, with the steps to renew it). Repository access: <b>Only select repositories</b> → your tracker copy.</li>
+            <li>Name it <code>Ride Studio</code>. Expiration: up to a year (your admin page reminds you 30 days before it runs out, with the steps to renew it). Repository access: <b>Only select repositories</b> → your tracker copy.</li>
             <li><b>Permissions</b> → <b>Repository permissions</b> → <b>Actions</b>: <b>Read and write</b>. Nothing else.</li>
             <li><b>Generate token</b>, then copy it (GitHub shows it only once).</li>
             <li>In Cloudflare: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>, type <b>Secret</b>, named <span class="copyline"><code>GITHUB_TOKEN</code><button class="copy" data-copy="GITHUB_TOKEN">Copy</button></span>, paste the token, then <b>Deploy</b>.</li>
@@ -170,7 +170,7 @@
 
   <!-- updates -->
   <section class="step" id="updates">
-    <h2>Updating your tracker</h2>
+    <h2>Updating Ride Studio</h2>
     <p>Now and then there may be fixes or new features. When there are, your <b>admin page</b> shows a note at the top of your rides, with what's new and how much work it is:</p>
     <ul>
       <li><b>Website only</b>: tap <b>Update now</b>, wait about 2 minutes, reload. That's all.</li>

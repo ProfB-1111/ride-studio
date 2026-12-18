@@ -1,11 +1,11 @@
-# Get tracker updates: copies the latest release of the Ride Tracker Kit into
+# Get Ride Studio updates: copies the latest release of Ride Studio into
 # this copy. Your settings (site/settings.js) and your rides (stored in
 # Cloudflare) are never touched. The version you had is saved first as a
 # branch named before-update-<date>; "Undo last update" puts it back.
 #
 # Run it from the admin page's Update button, or on GitHub:
-# Actions → Get tracker updates → Run workflow.
-name: Get tracker updates
+# Actions → Get Ride Studio updates → Run workflow.
+name: Get Ride Studio updates
 
 on:
   workflow_dispatch:
