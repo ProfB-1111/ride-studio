@@ -174,7 +174,12 @@
       <li><b>Photo folder:</b> in Google Drive, make a folder for the ride's photos → <b>Share</b> → General access: <b>Anyone with the link</b>, <b>Viewer</b> → <b>Copy link</b>. Photos you put there appear on the map at the spot and time they were taken (videos too). On an iPhone, the free Google Drive app uploads straight from your camera roll.
         <details><summary>iPhone: use an iCloud Shared Album instead (beta)</summary>
           <p class="beta"><b>Google Drive is preferred and tested.</b> iCloud Shared Albums are new in Ride Studio and rely on the album's public website, which Apple could change without notice.</p>
-          <p>In the Photos app: <b>Albums</b> → <b>+</b> → <b>New Shared Album</b>, name it and create it. Open it → <b>People</b> (or <b>⋯</b>) → turn on <b>Public Website</b> → <b>Share Link</b> → <b>Copy</b>. Paste that link where the admin page asks for the photo folder. Add photos from the Share button → <b>Add to Shared Album</b>. No Google key is needed for this.</p>
+          <p>In the Photos app: <b>Albums</b> → <b>+</b> → <b>New Shared Album</b>, name it and create it. Then make it open to anyone with the link:</p>
+          <ul>
+            <li><b>iOS / iPadOS 27 and later:</b> open the album → <b>⋯</b> → <b>Manage Shared Album</b> → <b>Sharing Options</b> → <b>Anyone with the link</b>, then <b>Copy Album Link</b> (it starts <code>photos.icloud.com/shared/album/</code>).</li>
+            <li><b>Older versions:</b> open the album → <b>People</b> → turn on <b>Public Website</b> → <b>Share Link</b> → <b>Copy</b>.</li>
+          </ul>
+          <p>Paste that link where the admin page asks for the photo folder. Add photos from the Share button → <b>Add to Shared Album</b>. No Google key is needed for this. Anyone with the link can see the album (and, depending on its settings, add to it).</p>
         </details></li>
       <li>Open your <a id="admin-url2" href="#">admin page</a> and sign in with your admin password.</li>
       <li><b>New ride</b>: give it a name, a start date, the same <b>GPS interval</b> as your device (step 2), and paste the photo folder link. <b>Save</b>.</li>

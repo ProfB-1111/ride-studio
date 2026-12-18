@@ -75,8 +75,11 @@
   function folderIdFrom(text) {
     const t = (text || "").trim();
     if (!t) return "";
-    // iCloud Shared Album (beta): https://www.icloud.com/sharedalbum/#B0aGWZuqDGKmPnx
-    const ic = /icloud\.com\/sharedalbum\/(?:[a-z-]+\/)?#([A-Za-z0-9]{6,40})/i.exec(t) || /^icloud-([A-Za-z0-9]{6,40})$/.exec(t);
+    // iCloud Shared Album (beta): https://photos.icloud.com/shared/album/<token> (iOS 26+)
+    // or the older https://www.icloud.com/sharedalbum/#<token>
+    const ic = /photos\.icloud\.com\/shared\/album\/([A-Za-z0-9_-]{6,80})/i.exec(t)
+      || /icloud\.com\/sharedalbum\/(?:[a-z-]+\/)?#([A-Za-z0-9]{6,40})/i.exec(t)
+      || /^icloud-([A-Za-z0-9_-]{6,80})$/.exec(t);
     if (ic) return `icloud-${ic[1]}`;
     const m = /\/folders\/([A-Za-z0-9_-]{10,})/.exec(t) || /[?&]id=([A-Za-z0-9_-]{10,})/.exec(t);
     if (m) return m[1];
@@ -582,7 +585,9 @@
           hint.textContent = "Couldn't reach iCloud just now. Try again in a minute.";
         } else if (b.problem) {
           hint.className = "hint bad";
-          hint.textContent = "Can't read this album. In Photos: the shared album → People (or ⋯) → turn on Public Website, then copy its link.";
+          hint.textContent = b.problem === "not-public"
+            ? "This album isn't open to anyone with the link. In Photos: the shared album → ⋯ → Manage Shared Album → Sharing Options → Anyone with the link (or turn on Public Website on older iPhones), then copy the link again."
+            : "Can't read this album. Check the link, and that the album is shared to anyone with the link (Public Website on older iPhones).";
         } else {
           throw new Error();
         }

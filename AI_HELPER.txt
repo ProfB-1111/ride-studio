@@ -82,7 +82,7 @@ My admin page tells me when a new version of the kit is out ("website only" or "
 
 ## Photos from an iPhone; iCloud (beta)
 
-Google Drive is preferred and tested (the Google Drive app on an iPhone uploads from the camera roll). An iCloud Shared Album with "Public Website" on can be used instead (beta): paste the album's link (https://www.icloud.com/sharedalbum/#…) into the ride's photo folder field; the admin page checks it. It needs no Google key. Photos with no saved time show at an approximate spot.
+Google Drive is preferred and tested (the Google Drive app on an iPhone uploads from the camera roll). An iCloud Shared Album shared with anyone with the link can be used instead (beta): paste the album's link (https://photos.icloud.com/shared/album/… on iOS 26+, or the older https://www.icloud.com/sharedalbum/#… "Public Website" link) into the ride's photo folder field; the admin page checks it. It needs no Google key. Photos with no saved time show at an approximate spot.
 
 ## Go somewhere
 

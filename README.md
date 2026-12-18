@@ -34,7 +34,7 @@ When a new version is out, your admin page says so, with what's new and whether 
 
 Google Drive is preferred and tested: the free Google Drive app uploads straight from an iPhone's camera roll. iPhone videos (`IMG_1234.MOV`) are placed by the recording time inside the file. Photos with no time inside (screenshots, some edited or messaged copies) still show, at an approximate spot.
 
-An **iCloud Shared Album** with Public Website turned on also works (beta): paste its link where the admin page asks for the photo folder. Apple has no official way to read shared albums, so the Worker reads the album's public website; if Apple changes it, photos stop showing until the Worker is updated.
+An **iCloud Shared Album** shared with anyone with the link (Public Website on older iPhones) also works (beta): paste its link where the admin page asks for the photo folder. Apple has no official way to read shared albums, so the Worker reads the album's public website; if Apple changes it, photos stop showing until the Worker is updated.
 
 ## SPOT trackers (beta)
 

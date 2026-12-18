@@ -860,12 +860,29 @@ async function spotCheck() {
 }
 
 // ---------- iCloud Shared Album (beta) ----------
-// Apple has no public API for shared albums, so this reads the album the way
-// its public website does (the same two calls), as other tools have for
-// years. It could change without notice: hence "beta". Photo links from
-// Apple expire after a while, so the list is cached for 15 minutes only.
+// Apple has no public API for shared albums, so this reads an album the way
+// its own web page does. Two kinds of link:
+//   photos.icloud.com/shared/album/<token>  (iOS / macOS 26 and later): CloudKit.
+//     public/records/resolve swaps the link for a short-lived anonymous pass
+//     and the album's database partition; shared/changes/zone then lists the
+//     album (photo records with signed download links, ~20 min).
+//   www.icloud.com/sharedalbum/#<token>   (older "Public Website" albums):
+//     the sharedstreams webstream + webasseturls calls.
+// Either could change without notice: hence "beta". Download links expire,
+// so the list is cached for 10 minutes only.
 const ICLOUD_PREFIX = "icloud-";
-const ICLOUD_CACHE_SECONDS = 900;
+const ICLOUD_CACHE_SECONDS = 600;
+const CK_BASE = "https://ckdatabasews.icloud.com/database/1/com.apple.photos.cloud/production";
+// [field prefix, which record has it]: JPEG renditions for pictures, then video renditions.
+const CK_STILLS = ["resJPEGThumb", "resJPEGMed", "resJPEGFull"];
+const CK_CLIPS = ["resVidSmall", "resVidMed", "resVidFull"];
+const CK_KEYS = ["itemType", "resOriginalRes", "resOriginalFileType", "resOriginalWidth", "resOriginalHeight", "originalCreationDate",
+  "masterRef", "assetDate", "addedDate", "isHidden", "isDeleted", "duration"]
+  .concat(...[...CK_STILLS, ...CK_CLIPS].map((k) => [`${k}Res`, `${k}Width`, `${k}Height`, `${k}FileType`]));
+
+// The kind of link from its token: old sharedstreams tokens start with A or B
+// and are plain letters and digits; CloudKit "short GUIDs" may hold - and _.
+const icloudKind = (token) => (/^[AB][A-Za-z0-9]{10,20}$/.test(token) ? "streams" : "cloudkit");
 
 async function icloudPost(host, token, path, body) {
   const res = await fetch(`https://${host}/${token}/sharedstreams/${path}`, {
@@ -874,6 +891,89 @@ async function icloudPost(host, token, path, body) {
     body: JSON.stringify(body),
   });
   return res;
+}
+
+async function ckPost(url, body) {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain", Origin: "https://www.icloud.com", "User-Agent": "ride-studio" }, body: JSON.stringify(body) });
+  let data = null;
+  try { data = await res.json(); } catch (e) { /* not JSON */ }
+  return { status: res.status, data };
+}
+
+// A new-style (CloudKit) album: its title and every record in it.
+async function ckAlbum(token) {
+  const q = new URLSearchParams({ remapEnums: "true", getCurrentSyncToken: "true", sharing_url_key: token });
+  const r = await ckPost(`${CK_BASE}/public/records/resolve?${q}`, { shortGUIDs: [{ value: token }] });
+  const result = r.data?.results?.[0];
+  const code = result?.serverErrorCode;
+  if (r.status === 404 || !result || code === "NOT_FOUND" || code === "BAD_REQUEST") throw httpError(404, "iCloud doesn't know this album");
+  if (r.status !== 200 || code) throw httpError(502, `iCloud returned ${code || r.status}`);
+  const pass = result.anonymousPublicAccess;
+  if (result.requireAppleLogin || !pass?.token || !pass?.databasePartition) throw httpError(403, "This album isn't open to anyone with the link");
+  const host = String(pass.databasePartition).replace(/\/+$/, "");
+  if (!/^https:\/\/p\d+-ckdatabasews\.icloud\.com(:443)?$/.test(host)) throw httpError(502, "iCloud sent an unexpected address");
+  q.set("publicAccessAuthToken", pass.token);
+  const records = [];
+  let syncToken = null;
+  for (let page = 0; page < 40; page++) {
+    const zone = { zoneID: result.zoneID, resultsLimit: 200, desiredKeys: CK_KEYS };
+    if (syncToken) zone.syncToken = syncToken;
+    const z = (await ckPost(`${host}/database/1/com.apple.photos.cloud/production/shared/changes/zone?${q}`, { zones: [zone] })).data?.zones?.[0];
+    if (!z || z.serverErrorCode) throw httpError(502, `iCloud returned ${z?.serverErrorCode || "nothing"} listing the album`);
+    records.push(...(z.records || []));
+    if (!z.moreComing || !z.syncToken) break;
+    syncToken = z.syncToken;
+  }
+  return { title: String(result.share?.fields?.["cloudkit.title"]?.value || ""), records };
+}
+
+// CloudKit records → the album items the pages use. A photo or video is a
+// CPLMaster (the file) plus a CPLAsset (date taken, hidden, edits).
+function ckItems(records) {
+  const assetOf = new Map();
+  for (const r of records) {
+    const m = r.recordType === "CPLAsset" && !r.deleted && r.fields?.masterRef?.value?.recordName;
+    if (m) assetOf.set(m, r);
+  }
+  const items = [];
+  for (const r of records) {
+    if (r.recordType !== "CPLMaster" || r.deleted) continue;
+    const mf = r.fields || {}, af = assetOf.get(r.recordName)?.fields || {};
+    if (af.isHidden?.value || af.isDeleted?.value) continue;
+    const pick = (k) => { // a rendition from the asset (edited) or the master (original)
+      const res = af[`${k}Res`]?.value || mf[`${k}Res`]?.value;
+      if (!res?.downloadURL) return null;
+      const src = af[`${k}Res`] ? af : mf;
+      const type = String(src[`${k}FileType`]?.value || "");
+      const ext = /mpeg-4|mp4/i.test(type) ? "mp4" : /quicktime|movie/i.test(type) ? "mov" : "jpg";
+      return { url: String(res.downloadURL).replace("${f}", encodeURIComponent(`file.${ext}`)), w: Number(src[`${k}Width`]?.value) || 0, h: Number(src[`${k}Height`]?.value) || 0 };
+    };
+    const stills = CK_STILLS.map(pick).filter(Boolean);
+    const clips = CK_CLIPS.map(pick).filter(Boolean);
+    if (!stills.length && !clips.length) continue;
+    const kind = String(mf.itemType?.value || mf.resOriginalFileType?.value || "");
+    const video = clips.length > 0 || /movie|video|mpeg-4|mp4/i.test(kind);
+    const taken = Number(af.assetDate?.value ?? mf.originalCreationDate?.value);
+    const added = Number(af.addedDate?.value);
+    const thumb = stills.find((d) => d.w >= 200) || stills[0] || { url: "" };
+    const big = stills[stills.length - 1] || thumb;
+    // The sharpest clip up to 720p (short side), else the smallest there is.
+    const byShort = clips.slice().sort((a, b) => Math.min(b.w, b.h) - Math.min(a.w, a.h));
+    const play = byShort.find((c) => Math.min(c.w, c.h) && Math.min(c.w, c.h) <= 720) || byShort[byShort.length - 1];
+    items.push({
+      id: r.recordName,
+      name: "",
+      video,
+      utcTime: new Date(Number.isFinite(taken) && taken > 0 ? taken : added || Date.now()).toISOString(),
+      approxTime: !(Number.isFinite(taken) && taken > 0),
+      thumb: thumb.url,
+      big: big.url,
+      play: video && play ? play.url : "",
+      width: Number(mf.resOriginalWidth?.value) || big.w,
+      height: Number(mf.resOriginalHeight?.value) || big.h,
+    });
+  }
+  return items;
 }
 
 async function icloudStream(token) {
@@ -891,6 +991,11 @@ async function icloudStream(token) {
 }
 
 async function icloudAlbum(token) {
+  if (!/^[A-Za-z0-9_-]{6,80}$/.test(token)) throw httpError(400, "Bad iCloud album link");
+  if (icloudKind(token) === "cloudkit") {
+    const { title, records } = await ckAlbum(token);
+    return { name: title, items: ckItems(records) };
+  }
   const { host, stream } = await icloudStream(token);
   const photos = Array.isArray(stream.photos) ? stream.photos : [];
   const urls = {};
@@ -931,10 +1036,15 @@ async function icloudAlbum(token) {
 // Admin page check while typing the link: the album's name and how many items.
 async function icloudCheck(token, ctx) {
   try {
+    if (!/^[A-Za-z0-9_-]{6,80}$/.test(token)) throw httpError(400, "Bad iCloud album link");
+    if (icloudKind(token) === "cloudkit") {
+      const { title, records } = await ckAlbum(token);
+      return { ok: true, name: title, count: ckItems(records).length, kind: "new" };
+    }
     const { stream } = await icloudStream(token);
-    return { ok: true, name: String(stream.streamName || ""), count: Array.isArray(stream.photos) ? stream.photos.length : 0 };
+    return { ok: true, name: String(stream.streamName || ""), count: Array.isArray(stream.photos) ? stream.photos.length : 0, kind: "old" };
   } catch (e) {
-    return { ok: false, problem: e.status === 404 ? "not-found" : e.status === 400 ? "bad-link" : "unreachable" };
+    return { ok: false, problem: e.status === 404 ? "not-found" : e.status === 403 ? "not-public" : e.status === 400 ? "bad-link" : "unreachable", detail: String(e.message || e) };
   }
 }
 
