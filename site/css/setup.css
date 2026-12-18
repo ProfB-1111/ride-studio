@@ -52,3 +52,22 @@ body.free-maps .g-only { display: none; }
 .beta { background: rgba(255, 196, 0, 0.12); border: 1px solid rgba(255, 196, 0, 0.4); border-radius: 8px; padding: 8px 12px; }
 [data-dev][hidden] { display: none !important; }
 #device { font: inherit; padding: 6px 8px; border-radius: 6px; margin-left: 6px; }
+
+/* Dark mode: follows the phone's or computer's own setting. */
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; --ink: #e6e9e7; --muted: #a3adb2; --line: #2f383d; --bg: #121619; --card: #1b2125; --blue: #7aa7ff; --ok: #6fd39b; --bad: #ff8f86; --warn: #f2c66b; }
+  .n { background: #3b6fd8; }
+  .aside { background: #1d2a40; }
+  code { background: #2a3237; color: var(--ink); }
+  input, select, #device { background: #12171a; color: var(--ink); border-color: #44505a; }
+  input::placeholder { color: #7d878c; }
+  button { background: #232b30; color: var(--ink); border-color: #44505a; }
+  button.primary { background: #3b6fd8; border-color: #3b6fd8; color: #fff; }
+  pre { background: #0b0e10; border: 1px solid var(--line); }
+  .checks li.ok { border-color: #2f6b47; background: #15281d; }
+  .checks li.bad { border-color: #7a3632; background: #2e1716; }
+  .checks li.warn { border-color: #75602b; background: #2b2412; }
+  .opt:has(input:checked) { background: #1d2a40; border-color: #3b6fd8; }
+  .beta { background: rgba(255, 196, 0, 0.10); border-color: rgba(255, 196, 0, 0.35); }
+  .toast { background: #e6e9e7; color: #121619; }
+}
