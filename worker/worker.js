@@ -937,8 +937,10 @@ function ckItems(records) {
   }
   const items = [];
   for (const r of records) {
-    if (r.recordType !== "CPLMaster" || r.deleted) continue;
-    const mf = r.fields || {}, af = assetOf.get(r.recordName)?.fields || {};
+    // Only files that are an item in the album (a CPLAsset points at them);
+    // the zone also holds extras such as comment posts and their previews.
+    if (r.recordType !== "CPLMaster" || r.deleted || !assetOf.has(r.recordName)) continue;
+    const mf = r.fields || {}, af = assetOf.get(r.recordName).fields || {};
     if (af.isHidden?.value || af.isDeleted?.value) continue;
     const pick = (k) => { // a rendition from the asset (edited) or the master (original)
       const res = af[`${k}Res`]?.value || mf[`${k}Res`]?.value;
@@ -948,11 +950,15 @@ function ckItems(records) {
       const ext = /mpeg-4|mp4/i.test(type) ? "mp4" : /quicktime|movie/i.test(type) ? "mov" : "jpg";
       return { url: String(res.downloadURL).replace("${f}", encodeURIComponent(`file.${ext}`)), w: Number(src[`${k}Width`]?.value) || 0, h: Number(src[`${k}Height`]?.value) || 0 };
     };
-    const stills = CK_STILLS.map(pick).filter(Boolean);
-    const clips = CK_CLIPS.map(pick).filter(Boolean);
-    if (!stills.length && !clips.length) continue;
     const kind = String(mf.itemType?.value || mf.resOriginalFileType?.value || "");
-    const video = clips.length > 0 || /movie|video|mpeg-4|mp4/i.test(kind);
+    // A video by its type or length. (Live Photos also carry short clips in
+    // resVid*, but they're photos.)
+    const video = /movie|video|mpeg-4|mp4/i.test(kind) || Number(af.duration?.value) > 0;
+    const stills = CK_STILLS.map(pick).filter(Boolean);
+    if (!stills.length && /jpeg|png/i.test(String(mf.resOriginalFileType?.value || ""))) stills.push(pick("resOriginal"));
+    const clips = video ? CK_CLIPS.map(pick).filter(Boolean) : [];
+    if (video && !clips.length && /mpeg-4|mp4|quicktime/i.test(String(mf.resOriginalFileType?.value || ""))) clips.push(pick("resOriginal"));
+    if (!stills.length && !clips.length) continue;
     const taken = Number(af.assetDate?.value ?? mf.originalCreationDate?.value);
     const added = Number(af.addedDate?.value);
     const thumb = stills.find((d) => d.w >= 200) || stills[0] || { url: "" };
