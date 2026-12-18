@@ -33,6 +33,13 @@
         if (i) box.append(" · ");
         box.append(a);
       });
+      // Open-ended questions and show-and-tell: GitHub Discussions.
+      const d = document.createElement("a");
+      d.href = `https://github.com/${KIT}/discussions`;
+      d.target = "_blank";
+      d.rel = "noopener";
+      d.textContent = "Questions & ride stories";
+      box.append(" · ", d);
     });
   }
   const url = new URL(/\/plan\//.test(location.pathname) ? "../version.json" : "version.json", location.href);

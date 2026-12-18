@@ -31,7 +31,7 @@ When a new version is out, your admin page says so, with what's new and whether 
 
 ## Feedback
 
-Something not working, or an idea? Use **Send feedback** on your admin page or Ride Studio page, or [open a form here](https://github.com/ProfB-1111/ride-studio/issues/new/choose). It's public, so never post passwords, keys or your Worker's address.
+Something not working, or an idea? Use **Send feedback** on your admin page or Ride Studio page, or [open a form here](https://github.com/ProfB-1111/ride-studio/issues/new/choose). For open questions or to share a ride, use [Discussions](https://github.com/ProfB-1111/ride-studio/discussions). It's public, so never post passwords, keys or your Worker's address.
 
 ## Cost
 

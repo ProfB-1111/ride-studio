@@ -1,1 +1,5 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Questions & ride stories
+    url: https://github.com/ProfB-1111/ride-studio/discussions
+    about: Ask other riders, share your setup or a ride. Public, so no passwords, keys or Worker address.

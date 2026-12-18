@@ -82,7 +82,7 @@ My admin page tells me when a new version of the kit is out ("website only" or "
 
 ## Feedback
 
-To report a problem or suggest something to the kit's maker: Send feedback (admin page footer or the Ride Studio page) opens a GitHub form (Something's not working / Idea or request / Setup help). It is public: no passwords, keys or Worker address.
+To report a problem or suggest something to the kit's maker: Send feedback (admin page footer or the Ride Studio page) opens a GitHub form (Something's not working / Idea or request / Setup help); Questions & ride stories opens GitHub Discussions. It is public: no passwords, keys or Worker address.
 
 ## Private map (optional)
 
