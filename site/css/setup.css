@@ -47,3 +47,8 @@ body.free-maps .g-only { display: none; }
 .features h3 { margin: 18px 0 4px; font-size: 1.02rem; }
 .features ul { margin: 4px 0 8px; padding-left: 20px; }
 .features li { margin: 4px 0; }
+
+/* Tracking device choice (SPOT is beta) */
+.beta { background: rgba(255, 196, 0, 0.12); border: 1px solid rgba(255, 196, 0, 0.4); border-radius: 8px; padding: 8px 12px; }
+[data-dev][hidden] { display: none !important; }
+#device { font: inherit; padding: 6px 8px; border-radius: 6px; margin-left: 6px; }

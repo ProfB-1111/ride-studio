@@ -9,7 +9,7 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const KEY = "rideTrackerSetup.v1";
-  const FIELDS = ["mapshare", "gkey", "worker", "folder", "gh-user", "gh-repo"];
+  const FIELDS = ["device", "mapshare", "spot", "gkey", "worker", "folder", "gh-user", "gh-repo"];
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { saved = {}; }
   const remember = () => {
@@ -76,6 +76,12 @@
   function mapshareName(v) {
     return String(v || "").trim().replace(/^https?:\/\//i, "").replace(/^share\.garmin\.com\//i, "").replace(/[/?#].*$/, "");
   }
+  // SPOT (beta): the XML Feed ID, from the bare ID or a feed / share-page address.
+  function spotId(v) {
+    const t = String(v || "").trim();
+    return ((/(?:feed\/|glId=)([A-Za-z0-9]{20,40})/.exec(t) || [, t])[1] || "").replace(/[^A-Za-z0-9]/g, "");
+  }
+  const isSpot = () => ($("device")?.value || "garmin") === "spot";
   const workerUrl = () => {
     let v = ($("worker").value || "").trim().replace(/\/+$/, "");
     if (v && !/^https?:\/\//i.test(v)) v = `https://${v}`;
@@ -100,13 +106,16 @@
     document.body.classList.toggle("free-maps", !google);
     $("v-gname").textContent = google ? "GOOGLE_MAPS_KEY" : "GOOGLE_DRIVE_KEY";
     $("v-gnote").textContent = google ? "Google Maps (and photos)" : "Photos only. Leave out if you skipped step 3.";
+    const spot = isSpot();
+    document.querySelectorAll("[data-dev]").forEach((el) => (el.hidden = el.dataset.dev !== (spot ? "spot" : "garmin")));
     $("v-mapshare").textContent = mapshareName($("mapshare").value) || "(fill in step 2)";
+    $("v-spot").textContent = spotId($("spot").value) || "(fill in step 2)";
     $("v-gkey").textContent = ($("gkey").value || "").trim() || "(fill in step 3)";
     $("settings-out").textContent =
       `// Your tracker's settings: the address of your Cloudflare Worker, and your\n` +
       `// MapShare name (used for the "Garmin MapShare" backup link on your map).\n` +
       `// The setup page (setup.html) writes this for you to paste in.\n` +
-      `window.TRACKER_SETTINGS = {\n  workerUrl: "${workerUrl().replace(/"/g, "")}",\n  mapshareId: "${mapshareName($("mapshare").value).replace(/"/g, "")}",\n};\n`;
+      `window.TRACKER_SETTINGS = {\n  workerUrl: "${workerUrl().replace(/"/g, "")}",\n  mapshareId: "${spot ? "" : mapshareName($("mapshare").value).replace(/"/g, "")}",\n};\n`;
     remember();
   }
 
@@ -199,19 +208,33 @@
       const cp = item("Admin password is set (step 4.6)");
       if (cfg.adminPassword) cp.ok(); else { cp.bad("Worker → Settings → Runtime variables and secrets → + Add Variable → type Secret, name ADMIN_PASSWORD, value: your password. Then Deploy."); fail(); }
 
-      // Garmin
-      const cg = item("Garmin MapShare answers (step 2)");
-      const msName = cfg.mapshareId || mapshareName($("mapshare").value) || "your MapShare"; // a private tracker doesn't show it
-      if (!cfg.mapshareId && !cfg.mapshareSet) { cg.bad("MAPSHARE_ID isn't set in Cloudflare (step 4.6)."); fail(); }
-      else {
+      // Tracking device: SPOT (beta) if SPOT_FEED_ID is set, else Garmin
+      if (cfg.device === "spot") {
+        const cg = item("SPOT XML Feed answers (step 2, beta)");
         try {
-          const r = await getJson(`${worker}/mapshare-check`);
+          const r = await getJson(`${worker}/spot-check`);
           const b = r.body || {};
-          if (b.ok && b.points) cg.ok(`MapShare "${msName}" found. Latest position: ${b.last ? new Date(b.last).toLocaleString() : "?"}.`);
-          else if (b.ok) cg.warn(`MapShare "${msName}" found, but it has no positions yet. Turn on tracking on your device for a few minutes and check again.`);
-          else if (b.problem === "password") { cg.bad("Your MapShare has a password. Either turn it off on explore.garmin.com (Social → MapShare), or add the same password in Cloudflare (Worker → Settings → Runtime variables and secrets → + Add Variable, type Secret) named MAPSHARE_PASSWORD and Deploy."); fail(); }
-          else { cg.bad(`Garmin doesn't know "${msName}". Check the MapShare name (the part after share.garmin.com/) and that MapShare is On. Fix MAPSHARE_ID in Cloudflare and Deploy.`); fail(); }
-        } catch (e) { cg.bad("Couldn't ask Garmin through your Worker. Try again in a minute."); fail(); }
+          if (b.ok && b.points) cg.ok(`SPOT feed found. Latest message: ${b.last ? new Date(b.last).toLocaleString() : "?"}. (Beta: tell us how it goes.)`);
+          else if (b.ok) cg.warn("SPOT feed found, but it has no messages from the last 7 days. Turn on tracking on your SPOT for a while (or send an OK message) and check again.");
+          else if (b.problem === "password") { cg.bad("Your SPOT feed is private. Add its password in Cloudflare as a Secret named SPOT_FEED_PASSWORD (step 4) and Deploy."); fail(); }
+          else if (b.problem === "unreachable") cg.warn("Couldn't reach SPOT just now. SPOT allows a check every few minutes; try again shortly.");
+          else { cg.bad(`SPOT doesn't know that feed${b.detail ? ` ("${b.detail}")` : ""}. Copy the XML Feed ID again (step 2), fix SPOT_FEED_ID in Cloudflare and Deploy.`); fail(); }
+        } catch (e) { cg.bad("Couldn't ask SPOT through your Worker. Try again in a few minutes."); fail(); }
+        if (cfg.mapshareSet) cg.warn("MAPSHARE_ID is also set; SPOT_FEED_ID wins. Delete MAPSHARE_ID in Cloudflare if you track with SPOT.");
+      } else {
+        const cg = item("Garmin MapShare answers (step 2)");
+        const msName = cfg.mapshareId || mapshareName($("mapshare").value) || "your MapShare"; // a private tracker doesn't show it
+        if (!cfg.mapshareId && !cfg.mapshareSet) { cg.bad(isSpot() ? "SPOT_FEED_ID isn't set in Cloudflare (step 4.6)." : "MAPSHARE_ID isn't set in Cloudflare (step 4.6)."); fail(); }
+        else {
+          try {
+            const r = await getJson(`${worker}/mapshare-check`);
+            const b = r.body || {};
+            if (b.ok && b.points) cg.ok(`MapShare "${msName}" found. Latest position: ${b.last ? new Date(b.last).toLocaleString() : "?"}.`);
+            else if (b.ok) cg.warn(`MapShare "${msName}" found, but it has no positions yet. Turn on tracking on your device for a few minutes and check again.`);
+            else if (b.problem === "password") { cg.bad("Your MapShare has a password. Either turn it off on explore.garmin.com (Social → MapShare), or add the same password in Cloudflare (Worker → Settings → Runtime variables and secrets → + Add Variable, type Secret) named MAPSHARE_PASSWORD and Deploy."); fail(); }
+            else { cg.bad(`Garmin doesn't know "${msName}". Check the MapShare name (the part after share.garmin.com/) and that MapShare is On. Fix MAPSHARE_ID in Cloudflare and Deploy.`); fail(); }
+          } catch (e) { cg.bad("Couldn't ask Garmin through your Worker. Try again in a minute."); fail(); }
+        }
       }
 
       // Maps
@@ -264,7 +287,7 @@
   // ---------- "Ask an AI" ----------
 
   const STEP_NAMES = {
-    2: "Garmin MapShare: turning MapShare on and public, finding my MapShare name",
+    2: "My tracking device: Garmin MapShare (turning MapShare on and public, finding my MapShare name) or SPOT (creating a public XML Feed and copying its Feed ID)",
     3: "Google Cloud: making a project and an API key, enabling APIs, restricting the key to my website",
     4: "Cloudflare: creating a Worker, pasting code, making a KV namespace, adding a binding called RIDES, and adding variables and a secret",
     5: "GitHub: editing the file site/settings.js in my repository and committing the change",
@@ -275,7 +298,7 @@
     const checks = [...document.querySelectorAll("#checks li")].map((li) => li.innerText.replace(/\n+/g, " — ")).join("\n");
     return `I'm setting up a personal bike-ride tracking website from a template, and I'm not very technical. Please guide me one click at a time.
 
-The setup uses: a GitHub repository with GitHub Pages turned on (the website), a Cloudflare Worker with a Workers KV namespace (the backend), Garmin MapShare (my GPS positions), ${mapsChoice() === "google" ? "a Google Cloud API key for Google Maps and Google Drive" : "a free OpenStreetMap map, and a Google Cloud API key for Google Drive photos"}.
+The setup uses: a GitHub repository with GitHub Pages turned on (the website), a Cloudflare Worker with a Workers KV namespace (the backend), ${isSpot() ? "a SPOT satellite tracker's XML Feed (my GPS positions)" : "Garmin MapShare (my GPS positions)"}, ${mapsChoice() === "google" ? "a Google Cloud API key for Google Maps and Google Drive" : "a free OpenStreetMap map, and a Google Cloud API key for Google Drive photos"}.
 
 I'm on this step: ${STEP_NAMES[step] || "setup"}.
 ${checks ? `\nThe setup page's checks say:\n${checks}\n` : ""}
@@ -288,7 +311,7 @@ I'll attach a screenshot of what I see. What exactly should I click or type next
     FIELDS.forEach((f) => { if ($(f) && saved[f]) $(f).value = saved[f]; });
     if (saved.maps) { const r = document.querySelector(`input[name="maps"][value="${saved.maps}"]`); if (r) r.checked = true; }
     if (!saved.worker && window.TRACKER_SETTINGS?.workerUrl) $("worker").value = window.TRACKER_SETTINGS.workerUrl;
-    FIELDS.forEach((f) => $(f)?.addEventListener("input", refresh));
+    FIELDS.forEach((f) => { $(f)?.addEventListener("input", refresh); $(f)?.addEventListener("change", refresh); });
     document.querySelectorAll('input[name="maps"]').forEach((r) => r.addEventListener("change", refresh));
     document.addEventListener("click", (e) => {
       const b = e.target.closest("button");

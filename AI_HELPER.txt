@@ -80,6 +80,10 @@ A phone app (added to the home screen) that works without signal: pick a ride's 
 
 My admin page tells me when a new version of the kit is out ("website only" or "website + Cloudflare Worker"). Update now (or GitHub → Actions → Get Ride Studio updates → Run workflow) copies the new files into my copy, keeping site/settings.js; my previous version is saved as a branch named before-update-<date>, and Actions → Undo last update puts it back. A Worker update means pasting the new worker/worker.js into Cloudflare (Edit code → paste → Deploy); the admin page's Check button confirms it.
 
+## SPOT trackers (beta)
+
+Instead of a Garmin, a SPOT can be used: in SPOT's account site (Settings & Billing → XML Feed → Create XML Feed, public, all message types) copy the XML Feed ID, and set it in Cloudflare as a Text variable `SPOT_FEED_ID` (no `MAPSHARE_ID`). Optional Secret `SPOT_FEED_PASSWORD` if the feed is private. Also add a Cron Trigger on the Worker (Settings → Trigger events → + Add → Cron Triggers → hourly), because SPOT's feed only keeps 7 days and the Worker saves positions as they arrive (it asks SPOT at most every 3 minutes). SPOT "Stop" messages show as camp tents; OK and custom messages show with their text. This is beta: untested with a real SPOT.
+
 ## Feedback
 
 To report a problem or suggest something to the kit's maker: Send feedback (admin page footer or the Ride Studio page) opens a GitHub form (Something's not working / Idea or request / Setup help); Questions & ride stories opens GitHub Discussions. It is public: no passwords, keys or Worker address.

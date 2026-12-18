@@ -1,6 +1,6 @@
 # Ride Studio
 
-Your own live map for a long bike ride: where you are, the route you planned, miles and climbing each day, weather where you are, and your photos placed along the way. It follows your Garmin inReach (or other Garmin MapShare device) automatically.
+Your own live map for a long bike ride: where you are, the route you planned, miles and climbing each day, weather where you are, and your photos placed along the way. It follows your Garmin inReach (or other Garmin MapShare device) automatically, or a SPOT tracker (beta).
 
 Pages you get:
 
@@ -28,6 +28,10 @@ Your map is public by default (anyone with the link). On the admin page you can 
 ## Updates
 
 When a new version is out, your admin page says so, with what's new and whether it's "website only" (one button) or also needs new Worker code pasted into Cloudflare (step-by-step, on the same page). Your settings and rides are never touched, and **Actions → Undo last update** puts the previous version back.
+
+## SPOT trackers (beta)
+
+Ride Studio can follow a SPOT (Gen4, SPOT X and others with an XML Feed) instead of a Garmin: choose **SPOT (beta)** in step 2 of the setup guide. In Cloudflare that means `SPOT_FEED_ID` instead of `MAPSHARE_ID`, plus an hourly Cron Trigger, because SPOT only keeps the last 7 days and the Worker saves your positions as they come. It hasn't been tried with a real SPOT yet, so please send feedback if you use it.
 
 ## Feedback
 

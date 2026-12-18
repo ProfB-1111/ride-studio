@@ -15,12 +15,20 @@
  *   GOOGLE_DRIVE_KEY  text: Google Drive browser key (public; restrict it to your site)
  *   MAPSHARE_PASSWORD secret, optional: only if your MapShare page has a password
  *
+ *   SPOT instead of Garmin (beta): set SPOT_FEED_ID (text: the XML Feed ID from
+ *   your SPOT account) instead of MAPSHARE_ID, plus SPOT_FEED_PASSWORD (secret)
+ *   only if the feed is private. SPOT's feed only goes back 7 days, so the
+ *   Worker saves SPOT positions in KV as they come (checking SPOT at most every
+ *   3 minutes, as SPOT asks). Add a Cron Trigger (Settings → Trigger events →
+ *   Cron, "every hour") so nothing is missed while nobody is looking.
+ *
  * Private tracker (optional): turn on on the admin page. Then ride data and
  * offline maps need the viewer password (header X-View-Key, or ?k=); the
  * admin password works too. Stored hashed in KV ("viewer").
  *
  *   /config                         the public settings above, for the web pages
  *   /mapshare-check                 does Garmin answer for MAPSHARE_ID? (setup page)
+ *   /spot-check                     does SPOT answer for SPOT_FEED_ID? (setup page, beta)
  *   /tiles/<owner>/<repo>/<file>    offline planner map from that GitHub repo's "offline-maps" release
  *
  * Public (GET):
@@ -59,6 +67,20 @@
 // Only this MapShare page can be read through the proxy (set from the
 // MAPSHARE_ID variable on each request).
 let MAPSHARE_ID = "";
+// SPOT (beta): the XML Feed ID, and its password if the feed is private.
+let SPOT_FEED_ID = "";
+let SPOT_FEED_PASSWORD = "";
+function device() {
+  return SPOT_FEED_ID ? "spot" : "garmin";
+}
+function readDeviceSettings(env) {
+  MAPSHARE_PASSWORD = String(env.MAPSHARE_PASSWORD || "");
+  MAPSHARE_ID = String(env.MAPSHARE_ID || "").trim().replace(/^https?:\/\/share\.garmin\.com\//i, "").replace(/\/.*$/, "");
+  // Accept the bare ID, or a feed or share-page address that contains it.
+  const spot = String(env.SPOT_FEED_ID || "").trim();
+  SPOT_FEED_ID = (/(?:feed\/|glId=)([A-Za-z0-9]{20,40})/.exec(spot) || [, spot])[1].replace(/[^A-Za-z0-9]/g, "");
+  SPOT_FEED_PASSWORD = String(env.SPOT_FEED_PASSWORD || "");
+}
 
 // Short, so a viewer checking right after a scheduled ping sees it. Each
 // viewer only asks once per GPS interval, so Garmin load stays tiny.
@@ -73,8 +95,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders() });
     const url = new URL(request.url);
     const parts = url.pathname.split("/").filter(Boolean);
-    MAPSHARE_PASSWORD = String(env.MAPSHARE_PASSWORD || "");
-    MAPSHARE_ID = String(env.MAPSHARE_ID || "").trim().replace(/^https?:\/\/share\.garmin\.com\//i, "").replace(/\/.*$/, "");
+    readDeviceSettings(env);
     try {
       if (parts[0] === "admin") return await handleAdmin(request, env, url, parts.slice(1));
       if (parts[0] === "tiles" && parts.length === 4 && (request.method === "GET" || request.method === "HEAD")) {
@@ -84,6 +105,7 @@ export default {
       if (request.method !== "GET") throw httpError(405, "GET only");
       if (parts[0] === "config" && parts.length === 1) return json(await publicConfig(env), 200, { "Cache-Control": "no-store" });
       if (parts[0] === "mapshare-check" && parts.length === 1) return json(await mapshareCheck(), 200, { "Cache-Control": "no-store" });
+      if (parts[0] === "spot-check" && parts.length === 1) return json(await spotCheck(), 200, { "Cache-Control": "no-store" });
       if (parts[0] === "rides") {
         const priv = await requireViewer(request, env, url);
         const res = await handlePublic(request, env, ctx, url, parts.slice(1));
@@ -96,6 +118,20 @@ export default {
       throw httpError(404, "Not found");
     } catch (err) {
       return json({ error: String(err.message || err) }, err.status || 500);
+    }
+  },
+
+  // Cron Trigger (only needed for SPOT): keep saving SPOT positions while
+  // nobody is looking at the map, since SPOT forgets them after 7 days.
+  async scheduled(event, env, ctx) {
+    readDeviceSettings(env);
+    if (device() !== "spot" || !env.RIDES) return;
+    for (const r of await getIndex(env)) {
+      if (r.archived || !r.startUtc || Date.parse(r.startUtc) > Date.now()) continue;
+      if (r.endUtc && Date.parse(r.endUtc) < Date.now() - 86400000) continue;
+      const ride = await getRide(env, r.id).catch(() => null);
+      if (ride) ctx.waitUntil(spotRefresh(env, ride).catch(() => {}));
+      break; // one feed: one live ride at a time is refreshed (SPOT's rate limit)
     }
   },
 };
@@ -133,7 +169,7 @@ async function handlePublic(request, env, ctx, url, p) {
     // Cache per ride version so an admin edit (e.g. new start date) shows at once.
     const cacheKey = new Request(`https://cache.local/track/${ride.id}/${ride.version}`);
     return cached(cacheKey, ctx, async () => ({
-      body: withoutExcluded(await garminTrack(new Date(ride.startUtc), ride.endUtc ? new Date(ride.endUtc) : new Date()), ride),
+      body: withoutExcluded(await deviceTrack(env, ride, new Date(ride.startUtc), ride.endUtc ? new Date(ride.endUtc) : new Date()), ride),
       maxAge: LIVE_CACHE_SECONDS,
     }));
   }
@@ -274,7 +310,7 @@ async function handleAdmin(request, env, url, p) {
     const body = await readJson(request, true);
     if (!ride.startUtc) throw httpError(400, "Set a start date first");
     const end = body.endUtc ? parseDate(body.endUtc, "endUtc") : new Date();
-    const garmin = await garminTrack(new Date(ride.startUtc), end);
+    const garmin = await deviceTrack(env, ride, new Date(ride.startUtc), end, true);
     const stored = JSON.parse((await env.RIDES.get(`track:${ride.id}`)) || "null");
     const track = stored ? mergeTracks(stored, garmin) : garmin; // keep any uploaded GPX points
     await env.RIDES.put(`track:${ride.id}`, JSON.stringify(track));
@@ -547,8 +583,10 @@ async function publicConfig(env) {
   const priv = !!(env.RIDES && (await getViewer(env)));
   return {
     private: priv,
-    mapshareId: priv ? "" : MAPSHARE_ID, // a private tracker doesn't hand out its MapShare name
+    device: device(), // "garmin" or "spot" (beta)
+    mapshareId: priv || device() !== "garmin" ? "" : MAPSHARE_ID, // a private tracker doesn't hand out its MapShare name
     mapshareSet: !!MAPSHARE_ID,
+    spotSet: !!SPOT_FEED_ID,
     googleMapsKey: v("GOOGLE_MAPS_KEY"),
     googleDriveKey: v("GOOGLE_DRIVE_KEY"),
     storage: !!env.RIDES,
@@ -591,6 +629,12 @@ function emptyCollection() {
 }
 
 // ---------- Garmin ----------
+
+// The ride's pings from whichever device is set up.
+async function deviceTrack(env, ride, d1, d2, force = false) {
+  if (device() === "spot") return spotTrack(env, ride, d1, d2, force);
+  return garminTrack(d1, d2);
+}
 
 async function garminTrack(d1, d2) {
   if (d2 <= d1) return emptyCollection();
@@ -680,6 +724,128 @@ export function parseGarminKml(kml) {
     }
     out.push({ type: "Feature", properties: props, geometry: { type: "Point", coordinates: [lon, lat] } });
   }
+  return out;
+}
+
+// ---------- SPOT (beta) ----------
+// SPOT's public feed API: https://www.findmespot.com/en-us/Support/SPOT-Gen4/Get-Help/General/SPOT-API-Support
+// Newest 50 messages per page (?start=51 for the next 50), only the last 7
+// days, and "allow at least 2.5 minutes between calls of the same feed".
+// So the Worker keeps what it has seen in KV (spot:<rideId>) and asks again
+// at most every SPOT_MIN_SECONDS.
+const SPOT_MIN_SECONDS = 180;
+const SPOT_PAGE = 50;
+const SPOT_EVENTS = {
+  TRACK: "Tracking message",
+  "EXTREME-TRACK": "Tracking message",
+  "UNLIMITED-TRACK": "Tracking message",
+  NEWMOVEMENT: "Started moving",
+  STOP: "Tracking turned off from device (SPOT stop)", // a camp tent, like Garmin's
+  OK: "OK check-in",
+  CUSTOM: "Custom message",
+  HELP: "Help message",
+  "HELP-CANCEL": "Help cancelled",
+  POI: "Point of interest",
+};
+
+async function spotFetch(file, params = {}) {
+  const q = new URLSearchParams(params);
+  if (SPOT_FEED_PASSWORD) q.set("feedPassword", SPOT_FEED_PASSWORD);
+  const qs = q.toString();
+  const res = await fetch(`https://api.findmespot.com/spot-main-web/consumer/rest-api/2.0/public/feed/${encodeURIComponent(SPOT_FEED_ID)}/${file}${qs ? `?${qs}` : ""}`, {
+    headers: { "User-Agent": "ride-studio", Accept: "application/json" },
+  });
+  if (!res.ok) throw httpError(502, `SPOT returned ${res.status}`);
+  let body;
+  try { body = await res.json(); } catch (e) { throw httpError(502, "SPOT sent something unexpected"); }
+  const r = body.response || {};
+  if (r.errors) {
+    const e = [].concat(r.errors.error || [])[0] || {};
+    return { messages: [], error: { code: String(e.code || ""), text: String(e.text || e.description || "") } };
+  }
+  return { messages: [].concat(r.feedMessageResponse?.messages?.message || []) };
+}
+
+// A SPOT message → the same point shape as a Garmin ping. The device's name
+// and ID stay private, as with Garmin.
+function spotFeature(m) {
+  const lat = Number(m.latitude), lon = Number(m.longitude), t = Number(m.unixTime) * 1000;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(t) || (lat === 0 && lon === 0)) return null;
+  if (m.hidden === 1 || m.hidden === true || m.hidden === "1") return null;
+  const props = { timestamp: normalizeTimestamp(new Date(t).toISOString()), id: `spot-${m.id}`, event: SPOT_EVENTS[m.messageType] || String(m.messageType || "") };
+  if (m.messageContent) props.text = String(m.messageContent).slice(0, 500);
+  const alt = Number(m.altitude);
+  if (Number.isFinite(alt) && alt !== 0) props.elevation = alt;
+  return { type: "Feature", properties: props, geometry: { type: "Point", coordinates: [lon, lat] } };
+}
+
+// Ask SPOT for new messages (not more often than SPOT allows) and add them to
+// what's saved for this ride.
+async function spotRefresh(env, ride, force = false) {
+  const key = `spot:${ride.id}`;
+  const st = JSON.parse((await env.RIDES.get(key)) || "null") || { fetchedAt: 0, nextStart: null, features: [] };
+  if (!force && Date.now() - st.fetchedAt < SPOT_MIN_SECONDS * 1000) return st;
+  // One check per feed at a time, across all visitors near this data centre.
+  const gate = new Request(`https://cache.local/spot-gate/${SPOT_FEED_ID}`);
+  if (!force && (await caches.default.match(gate))) return st;
+  await caches.default.put(gate, new Response("1", { headers: { "Cache-Control": `max-age=${SPOT_MIN_SECONDS}` } }));
+  st.fetchedAt = Date.now();
+  const got = await spotFetch("message.json", st.nextStart ? { start: String(st.nextStart) } : {});
+  st.error = got.error && !/no displayable/i.test(got.error.text) ? got.error : null;
+  const startMs = Date.parse(ride.startUtc || 0) || 0;
+  const have = new Set(st.features.map((f) => f.properties.id));
+  const overlap = got.messages.some((m) => have.has(`spot-${m.id}`));
+  for (const m of got.messages) {
+    const f = spotFeature(m);
+    if (!f || have.has(f.properties.id) || Date.parse(f.properties.timestamp) < startMs) continue;
+    have.add(f.properties.id);
+    st.features.push(f);
+  }
+  st.features.sort((a, b) => a.properties.timestamp.localeCompare(b.properties.timestamp));
+  if (st.features.length > MAX_TRAIL_POINTS) st.features = st.features.slice(-MAX_TRAIL_POINTS);
+  // A full page with nothing already saved means older messages are waiting
+  // (the first check, or a long time with nobody looking): read the next page
+  // of 50 at the next check, until it joins up or reaches the ride's start.
+  const oldest = Math.min(...got.messages.map((m) => Number(m.unixTime) * 1000).filter(Number.isFinite));
+  const more = got.messages.length >= SPOT_PAGE && !overlap && oldest > startMs && oldest > Date.now() - 7 * 86400000;
+  st.nextStart = more ? (st.nextStart || 1) + SPOT_PAGE : null;
+  await env.RIDES.put(key, JSON.stringify(st));
+  return st;
+}
+
+async function spotTrack(env, ride, d1, d2, force = false) {
+  requireKv(env);
+  let st;
+  try {
+    st = await spotRefresh(env, ride, force);
+  } catch (e) {
+    st = JSON.parse((await env.RIDES.get(`spot:${ride.id}`)) || "null"); // SPOT unreachable: show what's saved
+    if (!st) throw e;
+  }
+  const a = d1.getTime(), b = d2.getTime();
+  const features = st.features.filter((f) => { const t = Date.parse(f.properties.timestamp); return t >= a && t <= b; });
+  return { type: "FeatureCollection", features };
+}
+
+// Setup page check: does SPOT answer for this feed, and what's the latest message?
+async function spotCheck() {
+  if (!SPOT_FEED_ID) return { ok: false, problem: "no-id" };
+  const gate = new Request(`https://cache.local/spot-check/${SPOT_FEED_ID}`);
+  const hit = await caches.default.match(gate);
+  if (hit) return hit.json();
+  let out;
+  try {
+    const got = await spotFetch("latest.json");
+    if (got.error && /no displayable/i.test(got.error.text)) out = { ok: true, points: 0, last: null };
+    else if (got.error) out = { ok: false, problem: /password|auth/i.test(got.error.text) ? "password" : "not-found", detail: got.error.text };
+    else {
+      const last = got.messages.map((m) => Number(m.unixTime) * 1000).filter(Number.isFinite).sort((x, y) => y - x)[0];
+      out = { ok: true, points: got.messages.length, last: last ? new Date(last).toISOString() : null };
+    }
+  } catch (e) {
+    out = { ok: false, problem: "unreachable", detail: String(e.message || e) };
+  }
+  await caches.default.put(gate, new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json", "Cache-Control": `max-age=${SPOT_MIN_SECONDS}` } }));
   return out;
 }
 
