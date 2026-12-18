@@ -380,9 +380,12 @@
   function renderImport() {
     const box = $("import-box");
     box.textContent = "";
+    // Already imported if a ride has the same name or the same start date
+    // (an imported ride may have been renamed since).
     const names = new Set(state.rides.map((r) => r.name));
+    const starts = new Set(state.rides.map((r) => r.startDate));
     state.legacy
-      .filter((t) => !names.has(t.name))
+      .filter((t) => !names.has(t.name) && !starts.has(String(t.start || "").slice(0, 10)))
       .forEach((t) => {
         const card = document.createElement("div");
         card.className = "banner";
