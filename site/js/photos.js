@@ -86,7 +86,32 @@ function openUrl(p) {
 // When and where: a UTC time from the source (iCloud, or a video's own
 // header) wins; then EXIF (photos) or the file name (videos); then Drive's
 // modified time, marked approximate.
+// Where the photo itself says it was taken (its own GPS), when it has one.
+const PHOTO_GPS_MAX_M = 2000;
+function photoGps(file) {
+  const l = file.imageMediaMetadata?.location || file.gps;
+  const lat = Number(l?.latitude ?? l?.lat), lng = Number(l?.longitude ?? l?.lng);
+  return Number.isFinite(lat) && Number.isFinite(lng) && (lat || lng) ? { lat, lng } : null;
+}
+function metresBetween(a, b) {
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+// Placed by time along the track; then, if the photo has its own GPS within
+// PHOTO_GPS_MAX_M of that spot, pinned exactly there (more precise between
+// sparse pings). Further away is treated as a bad fix and ignored.
 function placeFile(file, sortedTrack, zones) {
+  const placed = placeFileByTime(file, sortedTrack, zones);
+  const gps = placed && photoGps(file);
+  if (gps && metresBetween(gps, placed.location) <= PHOTO_GPS_MAX_M) {
+    placed.location = { lat: gps.lat, lng: gps.lng, approximate: !!file.approxTime, fromPhoto: true };
+  }
+  return placed;
+}
+
+function placeFileByTime(file, sortedTrack, zones) {
   if (file.utcTime) return placeUtc(Date.parse(file.utcTime), sortedTrack, !!file.approxTime);
   if ((file.mimeType || "").startsWith("video/")) return placeVideo(file, sortedTrack, zones);
   const placed = placePhoto(file.imageMediaMetadata?.time, sortedTrack, zones);
@@ -209,7 +234,7 @@ async function fetchDriveFiles(folderId) {
   do {
     const params = new URLSearchParams({
       q: `'${folderId}' in parents and (mimeType contains 'image/' or mimeType contains 'video/') and trashed = false`,
-      fields: "nextPageToken,files(id,name,mimeType,md5Checksum,thumbnailLink,modifiedTime,imageMediaMetadata(time),videoMediaMetadata(durationMillis,width,height))",
+      fields: "nextPageToken,files(id,name,mimeType,md5Checksum,thumbnailLink,modifiedTime,imageMediaMetadata(time,location),videoMediaMetadata(durationMillis,width,height))",
       key: driveKey(),
       pageSize: "1000",
     });
