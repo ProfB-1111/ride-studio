@@ -137,9 +137,17 @@ function photoFields(file) {
 
 async function fetchAllPhotoFiles(folderId) {
   if (isICloud(folderId)) return fetchICloudFiles();
-  const files = await fetchDriveFiles(folderId);
+  const files = withoutLivePhotoClips(await fetchDriveFiles(folderId));
   await addVideoTimes(files);
   return files;
+}
+
+// A Live Photo uploaded as two files (IMG_1234.HEIC + a ~3 s IMG_1234.MOV)
+// shows as the photo only.
+function withoutLivePhotoClips(files) {
+  const stem = (n) => String(n || "").toLowerCase().replace(/\.[^.]+$/, "");
+  const photos = new Set(files.filter((f) => (f.mimeType || "").startsWith("image/")).map((f) => stem(f.name)));
+  return files.filter((f) => !((f.mimeType || "").startsWith("video/") && photos.has(stem(f.name)) && Number(f.videoMediaMetadata?.durationMillis || 0) <= 4000));
 }
 
 // iCloud Shared Album (beta): the Worker reads the album's public website.

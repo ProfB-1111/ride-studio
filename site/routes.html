@@ -90,6 +90,7 @@
         <button id="btn-export-all" type="button" disabled>Checked files in one .gpx</button>
       </div>
       <p class="hint small">Downloads and sending use the files with their box checked in the Files list. Each file's notes go with it as waypoints.</p>
+      <p class="hint small" data-ios hidden><b>iPhone / iPad:</b> downloads go to the <b>Files</b> app → <b>Downloads</b>. To send one to your GPS: open it there → <b>Share</b> → Garmin Explore (or your GPS's app).</p>
       <p class="hint small" id="fmt-info"></p>
       <p class="hint small" id="folder-info"></p>
 
@@ -133,5 +134,6 @@
   <!-- Google Maps if this tracker has a Google Maps key, else the free map.
        Works on its own too, before the tracker is set up. -->
   <script>window.trackerLoadMaps("initWorkshopMap").catch(() => { document.getElementById("map").textContent = "The map couldn't load. Check your internet connection and reload."; });</script>
+  <script src="js/ios.js?v=202612181140"></script>
 </body>
 </html>
