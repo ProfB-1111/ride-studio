@@ -143,9 +143,9 @@ async function fetchAllPhotoFiles(folderId) {
 }
 
 // iCloud Shared Album (beta): the Worker reads the album's public website.
-async function fetchICloudFiles() {
+async function fetchICloudFiles(fresh) {
   const base = String(window.TRACKER_BOOT?.workerUrl || window.TRACKER_SETTINGS?.workerUrl || "").replace(/\/+$/, "");
-  const res = await fetch(`${base}/rides/${encodeURIComponent(window.tracker.ride?.id || "")}/icloud`);
+  const res = await fetch(`${base}/rides/${encodeURIComponent(window.tracker.ride?.id || "")}/icloud${fresh ? `?t=${Date.now()}` : ""}`, fresh ? { cache: "no-store" } : undefined);
   if (!res.ok) throw new Error(`Couldn't read the iCloud album (${res.status}). Is its Public Website on?`);
   const data = await res.json();
   return (data.items || []).map((it) => ({
@@ -160,6 +160,32 @@ async function fetchICloudFiles() {
     approxTime: !!it.approxTime,
     videoMediaMetadata: { width: it.width || 0, height: it.height || 0 },
   }));
+}
+
+// iCloud download links expire after about 20 minutes. When a picture or
+// video fails to load on a page left open longer, get fresh links once and
+// try again, quietly. (Drive links don't expire: nothing to do.)
+let iCloudFresh = null; // one refresh at a time: Promise<Map id → file>
+function refreshICloudLinks() {
+  if (!iCloudFresh) {
+    iCloudFresh = fetchICloudFiles(true)
+      .then((files) => new Map(files.map((f) => [f.id, f])))
+      .catch(() => new Map());
+    setTimeout(() => (iCloudFresh = null), 60000); // a later failure may refresh again
+  }
+  return iCloudFresh;
+}
+function retryWhenExpired(el, photo, url) {
+  if (!isICloud(ridePhotoFolderId()) || el.dataset.retried) return;
+  el.addEventListener("error", async () => {
+    if (el.dataset.retried) return;
+    el.dataset.retried = "1";
+    const f = (await refreshICloudLinks()).get(photo.id);
+    if (!f) return;
+    Object.assign(photo, { thumbnailLink: f.thumbnailLink, bigLink: f.bigLink, playUrl: f.playUrl, openUrl: f.openUrl });
+    el.src = url(photo);
+    if (el.tagName === "VIDEO") { el.poster = mediaUrl(photo, 1000); el.load(); }
+  });
 }
 
 // A video's recording time from its own header (QuickTime/MP4 "mvhd", UTC):
@@ -385,6 +411,7 @@ function buildInfoWindowContent(photo) {
   const img = document.createElement("img");
   img.src = mediaUrl(photo, 1000);
   img.alt = photo.name;
+  retryWhenExpired(img, photo, (p) => mediaUrl(p, 1000));
   link.appendChild(img);
   stage.appendChild(link);
   wrap.appendChild(stage);
@@ -396,6 +423,7 @@ function buildInfoWindowContent(photo) {
       e.preventDefault();
       const video = document.createElement("video");
       video.src = playUrl(photo);
+      retryWhenExpired(video, photo, playUrl);
       video.poster = img.src;
       video.muted = true;
       video.defaultMuted = true;
@@ -549,6 +577,7 @@ function renderPhotoList(photos, emptyText) {
       item.style.setProperty("--day", dayColor(photo.dayKey));
       const img = document.createElement("img");
       img.src = photo.thumbnailLink;
+      retryWhenExpired(img, photo, (p) => p.thumbnailLink);
       img.alt = photo.name;
       img.loading = "lazy";
       item.appendChild(img);

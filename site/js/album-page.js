@@ -163,6 +163,7 @@ window.tracker = { ride: null, trail: [], trackData: null };
     if (p.video) {
       const v = document.createElement("video");
       v.src = playUrl(p);
+      retryWhenExpired(v, p, playUrl);
       v.poster = big;
       v.muted = true; // wind noise; unmute from the controls
       v.controls = true;
@@ -186,6 +187,7 @@ window.tracker = { ride: null, trail: [], trackData: null };
       a.title = "Open full size";
       const img = document.createElement("img");
       img.src = big;
+      retryWhenExpired(img, p, (q) => mediaUrl(q, 1600));
       img.alt = p.name;
       a.appendChild(img);
       stage.appendChild(a);
