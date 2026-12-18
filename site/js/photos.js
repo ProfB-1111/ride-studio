@@ -204,7 +204,7 @@ function albumUrl(photo) {
 }
 
 // Large preview: Drive serves any size via the thumbnail's =s<px> suffix.
-// Tapping the photo opens it in the album; ‹ › sit on its left and right edges.
+// Tapping the photo opens it in the album; ‹ › sit just left and right of it.
 function buildInfoWindowContent(photo) {
   const wrap = document.createElement("div");
   wrap.className = "photo-infowindow";
@@ -275,16 +275,17 @@ function photoSequence() {
   return (window.tracker.photos || []).filter((p) => !focus || p.dayKey === focus).sort((a, b) => a.utcMs - b.utcMs);
 }
 
-// Tall, see-through ‹ › on the photo's left and right edges.
+// Tall ‹ › just outside the photo's left and right edges.
 function photoSides(seq, i) {
+  // Both are always there (a missing one is invisible) so the photo stays centred.
   return [["prev", "‹", seq[i - 1], "Previous photo"], ["next", "›", seq[i + 1], "Next photo"]]
-    .filter(([, , target]) => target)
     .map(([cls, label, target, aria]) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = `photo-side ${cls}`;
       b.textContent = label;
       b.setAttribute("aria-label", aria);
+      if (!target) { b.disabled = true; b.setAttribute("aria-hidden", "true"); return b; }
       // Keep the click from reaching the map, which would close the pop-up.
       b.addEventListener("click", (e) => { e.stopPropagation(); showPhoto(target); });
       return b;
