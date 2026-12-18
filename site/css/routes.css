@@ -96,12 +96,12 @@ body.adding-poi #map { cursor: crosshair; }
 .pois { display: grid; gap: 6px; margin-bottom: 8px; }
 .poi { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .poi.open { border-color: #ffd400; }
-.poi-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
-.poi-row .pk { width: 26px; height: 26px; border-radius: 50%; flex: 0 0 auto; display: grid; place-items: center; font: 700 13px/1 var(--font); color: #14181a; border: 2px solid #fff; }
-.poi-row .pt { flex: 1; min-width: 0; cursor: pointer; }
-.poi-row .pt b { display: block; overflow-wrap: anywhere; font-size: 0.9rem; }
-.poi-row .pt span { display: block; color: var(--muted); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.poi-row button { min-height: 34px; padding: 4px 10px; }
+.poi-row { display: flex; align-items: center; gap: 6px; padding: 3px 6px; }
+.poi-row .pk { width: 22px; height: 22px; border-radius: 50%; flex: 0 0 auto; display: grid; place-items: center; font: 700 13px/1 var(--font); color: #14181a; border: 2px solid #fff; }
+.poi-row .pt { flex: 1; min-width: 0; cursor: pointer; display: flex; align-items: baseline; gap: 8px; }
+.poi-row .pt b { flex: 1; min-width: 0; font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poi-row .pt span { flex: 0 0 auto; color: var(--muted); font-size: 0.75rem; white-space: nowrap; }
+.poi-row button { min-height: 30px; padding: 2px 9px; font-size: 0.8rem; }
 .poi-edit { display: grid; gap: 6px; padding: 0 8px 8px; }
 .poi-edit select, .poi-edit input, .poi-edit textarea { font: 15px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 40px; width: 100%; }
 .poi-edit textarea { min-height: 70px; resize: vertical; }
@@ -125,3 +125,13 @@ button.primary { background: #1e4fb4; border-color: #1e4fb4; color: #fff; }
 
 /* A notes file has no line, so line tools are hidden while editing it. */
 .edit.notes-file > .row, .edit.notes-file #parts, .edit.notes-file #merge { display: none; }
+
+/* A file's notes: one fold-out line under the file, one line per note. */
+.fnotes { margin: -2px 0 6px 18px; border-left: 2px solid var(--line); padding-left: 8px; }
+.fnotes > summary { display: flex; align-items: center; gap: 8px; padding: 4px 2px; cursor: pointer; font-size: 0.82rem; color: var(--muted); list-style: none; }
+.fnotes > summary::-webkit-details-marker { display: none; }
+.fnotes > summary::before { content: "▸"; width: 10px; }
+.fnotes[open] > summary::before { content: "▾"; }
+.fnotes .mini { display: flex; gap: 2px; overflow: hidden; }
+.fnotes .mini i { width: 14px; height: 14px; border-radius: 50%; font: 700 9px/14px var(--font); font-style: normal; text-align: center; color: #14181a; }
+.fnotes .poi { margin-bottom: 4px; }

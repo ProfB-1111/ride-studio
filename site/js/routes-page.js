@@ -323,6 +323,7 @@
     W.files.forEach((f) => {
       const row = document.createElement("div");
       row.className = "file" + (W.sel === f.id ? " sel" : "");
+      row.dataset.id = f.id;
       const sw = document.createElement("button");
       sw.type = "button";
       sw.className = "sw";
@@ -384,6 +385,7 @@
       $("btn-export-all").textContent = `Checked files in one ${kind} .gpx`;
     }
     renderFmtInfo();
+    fillNotes();
     $("btn-export-all").disabled = checked.length < 2;
     if (typeof updateSendButtons === "function" && $("send-target").options.length) updateSendButtons();
   }
@@ -840,84 +842,115 @@
       m.addListener("dragend", (e) => { q.lat = e.latLng.lat(); q.lng = e.latLng.lng(); save(); renderPois(); renderProfile(); });
       W.poiObjs.push(m);
     });
-    // list
-    const box = $("poi-list");
-    box.textContent = "";
+    fillNotes();
+  }
+
+  // Notes in the files list: a fold-out under each file holding its notes,
+  // one line each (tap a note for its details). Notes with no route stay in
+  // the Notes section. Open / closed is remembered on this device.
+  const notesOpen = new Set((() => { try { return JSON.parse(localStorage.getItem("workshop.notesOpen") || "[]"); } catch (e) { return []; } })());
+  const keepOpen = () => { try { localStorage.setItem("workshop.notesOpen", JSON.stringify([...notesOpen])); } catch (e) { /* full */ } };
+  function fillNotes() {
     const sel = W.files.find((f) => f.id === W.sel);
-    const list = W.pois.map((q) => { const o = fileOf(q); return { q, o, n: o ? nearOnFile(o, q.lat, q.lng) : null }; });
-    const rank = (e) => (sel ? (e.o === sel ? 0 : 1) : 0);
-    list.sort((a, b) => rank(a) - rank(b) || (a.o ? W.files.indexOf(a.o) : 1e9) - (b.o ? W.files.indexOf(b.o) : 1e9) || (a.n ? a.n.x : 0) - (b.n ? b.n.x : 0));
-    list.forEach(({ q, o, n }) => {
-      const k = KINDS[q.kind] || KINDS.note;
-      const card = document.createElement("div");
-      card.className = `poi${W.poiOpen === q.id ? " open" : ""}`;
-      card.dataset.id = q.id;
-      const row = document.createElement("div");
-      row.className = "poi-row";
-      const dot = document.createElement("span");
-      dot.className = "pk";
-      dot.style.background = k.color;
-      dot.textContent = k.letter;
-      const t = document.createElement("div");
-      t.className = "pt";
-      const b = document.createElement("b");
-      b.textContent = q.title || k.label;
-      const sub = document.createElement("span");
-      const owner = o ? (o === sel ? "" : `${o.name.replace(/\.[^.]+$/, "")}: `) : "No route: ";
-      const where = owner + (n ? `${fmt(n.x)} along${n.d > 150 ? `, ${fmtGap(n.d)} off route` : ""}` : "only in All shown files");
-      if (sel && o !== sel) card.classList.add("other");
-      sub.textContent = [where, q.note].filter(Boolean).join(" · ") || k.label;
-      t.append(b, sub);
-      t.addEventListener("click", () => { W.poiOpen = W.poiOpen === q.id ? null : q.id; renderPois(); });
-      const show = document.createElement("button");
-      show.type = "button";
-      show.textContent = "Show";
-      show.addEventListener("click", () => { W.map.panTo({ lat: q.lat, lng: q.lng }); if (W.map.getZoom() < 13) W.map.setZoom(13); W.poiOpen = q.id; renderPois(); });
-      const del = document.createElement("button");
-      del.type = "button";
-      del.className = "x";
-      del.textContent = "✕";
-      del.title = "Delete this note";
-      del.addEventListener("click", () => {
-        const i = W.pois.indexOf(q);
-        W.pois.splice(i, 1);
-        save(); renderPois(); renderProfile();
-        toast(`Deleted "${q.title || k.label}"`, 6000, () => { W.pois.splice(i, 0, q); save(); renderPois(); renderProfile(); });
-      });
-      row.append(dot, t, show, del);
-      card.appendChild(row);
-      if (W.poiOpen === q.id) {
-        const ed = document.createElement("div");
-        ed.className = "poi-edit";
-        const ks = document.createElement("select");
-        Object.entries(KINDS).forEach(([key, v]) => ks.append(new Option(v.label, key)));
-        ks.value = q.kind;
-        ks.addEventListener("change", () => { q.kind = W.lastKind = ks.value; save(); renderPois(); renderProfile(); });
-        const ti = document.createElement("input");
-        ti.className = "poi-title";
-        ti.placeholder = "Title, e.g. Gravel bypass around the closure";
-        ti.value = q.title;
-        ti.addEventListener("input", () => { q.title = ti.value; b.textContent = q.title || k.label; save(); });
-        ti.addEventListener("change", () => renderPois());
-        const no = document.createElement("textarea");
-        no.placeholder = "Note to yourself";
-        no.value = q.note;
-        no.addEventListener("input", () => { q.note = no.value; save(); });
-        no.addEventListener("change", () => renderPois());
-        const fs = document.createElement("select");
-        fs.append(new Option("No route (only in All shown files)", ""));
-        W.files.forEach((x) => fs.append(new Option(`Belongs to: ${x.name}`, String(x.id))));
-        fs.value = q.fileId == null || !fileOf(q) ? "" : String(q.fileId);
-        fs.addEventListener("change", () => { q.fileId = fs.value === "" ? null : Number(fs.value); save(); renderPois(); renderProfile(); });
-        const h = document.createElement("p");
-        h.className = "hint small";
-        h.textContent = "Drag the pin on the map to move it. It goes into the download of the route it belongs to.";
-        ed.append(fs, ks, ti, no, h);
-        card.appendChild(ed);
-      }
-      box.appendChild(card);
+    const opened = W.pois.find((q) => q.id === W.poiOpen);
+    if (opened && opened.fileId != null && !notesOpen.has(opened.fileId)) { notesOpen.add(opened.fileId); keepOpen(); }
+    const loose = $("poi-list");
+    loose.textContent = "";
+    document.querySelectorAll(".fnotes").forEach((d) => d.remove());
+    const groups = new Map();
+    W.pois.forEach((q) => {
+      const o = fileOf(q);
+      const key = o ? o.id : null;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({ q, o, n: o ? nearOnFile(o, q.lat, q.lng) : null });
     });
-    $("poi-hint").hidden = W.pois.length > 0;
+    groups.forEach((list, key) => {
+      list.sort((a, b2) => (a.n ? a.n.x : 0) - (b2.n ? b2.n.x : 0));
+      let box = loose;
+      if (key != null) {
+        const row = document.querySelector(`.file[data-id="${key}"]`);
+        if (!row) return;
+        const d = document.createElement("details");
+        d.className = "fnotes";
+        d.open = notesOpen.has(key);
+        const sum = document.createElement("summary");
+        const dots = list.slice(0, 8).map(({ q }) => { const k = KINDS[q.kind] || KINDS.note; return `<i style="background:${k.color}">${k.letter}</i>`; }).join("");
+        sum.innerHTML = `<span>Notes · ${list.length}</span><span class="mini">${dots}</span>`;
+        d.addEventListener("toggle", () => { if (d.open) notesOpen.add(key); else notesOpen.delete(key); keepOpen(); });
+        d.appendChild(sum);
+        row.after(d);
+        box = d;
+      }
+      list.forEach(({ q, o, n }) => {
+        const k = KINDS[q.kind] || KINDS.note;
+        const card = document.createElement("div");
+        card.className = `poi${W.poiOpen === q.id ? " open" : ""}`;
+        card.dataset.id = q.id;
+        const row = document.createElement("div");
+        row.className = "poi-row";
+        const dot = document.createElement("span");
+        dot.className = "pk";
+        dot.style.background = k.color;
+        dot.textContent = k.letter;
+        const t = document.createElement("div");
+        t.className = "pt";
+        const b = document.createElement("b");
+        b.textContent = q.title || k.label;
+        const sub = document.createElement("span");
+        sub.textContent = n ? `${fmt(n.x)}${n.d > 150 ? ` · ${fmtGap(n.d)} off` : ""}` : "";
+        if (q.note) b.title = q.note;
+        t.append(b, sub);
+        t.addEventListener("click", () => { W.poiOpen = W.poiOpen === q.id ? null : q.id; renderPois(); });
+        const show = document.createElement("button");
+        show.type = "button";
+        show.textContent = "Show";
+        show.addEventListener("click", () => { W.map.panTo({ lat: q.lat, lng: q.lng }); if (W.map.getZoom() < 13) W.map.setZoom(13); W.poiOpen = q.id; renderPois(); });
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "x";
+        del.textContent = "✕";
+        del.title = "Delete this note";
+        del.addEventListener("click", () => {
+          const i = W.pois.indexOf(q);
+          W.pois.splice(i, 1);
+          save(); renderPois(); renderProfile();
+          toast(`Deleted "${q.title || k.label}"`, 6000, () => { W.pois.splice(i, 0, q); save(); renderPois(); renderProfile(); });
+        });
+        row.append(dot, t, show, del);
+        card.appendChild(row);
+        if (W.poiOpen === q.id) {
+          const ed = document.createElement("div");
+          ed.className = "poi-edit";
+          const ks = document.createElement("select");
+          Object.entries(KINDS).forEach(([key, v]) => ks.append(new Option(v.label, key)));
+          ks.value = q.kind;
+          ks.addEventListener("change", () => { q.kind = W.lastKind = ks.value; save(); renderPois(); renderProfile(); });
+          const ti = document.createElement("input");
+          ti.className = "poi-title";
+          ti.placeholder = "Title, e.g. Gravel bypass around the closure";
+          ti.value = q.title;
+          ti.addEventListener("input", () => { q.title = ti.value; b.textContent = q.title || k.label; save(); });
+          ti.addEventListener("change", () => renderPois());
+          const no = document.createElement("textarea");
+          no.placeholder = "Note to yourself";
+          no.value = q.note;
+          no.addEventListener("input", () => { q.note = no.value; save(); });
+          no.addEventListener("change", () => renderPois());
+          const fs = document.createElement("select");
+          fs.append(new Option("No route (only in All shown files)", ""));
+          W.files.forEach((x) => fs.append(new Option(`Belongs to: ${x.name}`, String(x.id))));
+          fs.value = q.fileId == null || !fileOf(q) ? "" : String(q.fileId);
+          fs.addEventListener("change", () => { q.fileId = fs.value === "" ? null : Number(fs.value); save(); renderPois(); renderProfile(); });
+          const h = document.createElement("p");
+          h.className = "hint small";
+          h.textContent = "Drag the pin on the map to move it. It goes into the download of the route it belongs to.";
+          ed.append(fs, ks, ti, no, h);
+          card.appendChild(ed);
+        }
+        box.appendChild(card);
+      });
+    });
+    $("poi-hint").hidden = loose.children.length > 0; // the how-to, unless notes with no route are listed here
   }
 
   // ---------- download formats: track or route ----------

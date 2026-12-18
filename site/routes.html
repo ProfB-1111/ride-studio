@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Route workshop · Ride Tracker</title>
-<link rel="stylesheet" href="css/routes.css?v=202612141238" />
+<link rel="stylesheet" href="css/routes.css?v=202612180451" />
 </head>
 <body>
   <header class="wbar">
@@ -73,7 +73,7 @@
       </section>
 
       <h2>Notes and points of interest</h2>
-      <p class="hint small" id="poi-hint">Right-click the map where a note goes (long-press on a phone), or tap <b>+ Note on map</b> and then the map. Each note belongs to one route: the one you're editing, or else the nearest. It goes into that route's GPX download as a waypoint, and nowhere else.</p>
+      <p class="hint small" id="poi-hint">Right-click the map where a note goes (long-press on a phone), or tap <b>+ Note on map</b> and then the map. Each note belongs to one route (the one you're editing, or else the nearest) and is listed under it in Files; notes with no route are listed here.</p>
       <div id="poi-list" class="pois"></div>
 
       <h2>Overlaps</h2>
@@ -129,7 +129,7 @@
   <script src="js/boot.js?v=202612141238"></script>
   <script src="js/units.js?v=202612141238"></script>
   <script src="js/geo.js?v=202612142344"></script>
-  <script src="js/routes-page.js?v=202612160927"></script>
+  <script src="js/routes-page.js?v=202612180451"></script>
   <!-- Google Maps if this tracker has a Google Maps key, else the free map.
        Works on its own too, before the tracker is set up. -->
   <script>window.trackerLoadMaps("initWorkshopMap").catch(() => { document.getElementById("map").textContent = "The map couldn't load. Check your internet connection and reload."; });</script>
