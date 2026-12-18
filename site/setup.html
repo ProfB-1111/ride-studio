@@ -88,14 +88,15 @@
       <li class="g-only">Menu ☰ → <b>Billing</b> → link a billing account (this is where the card goes).</li>
       <li>Menu ☰ → <b>APIs &amp; Services</b> → <b>Library</b>. Search for and <b>Enable</b>:<br />
         <span class="copyline"><code>Google Drive API</code><button class="copy" data-copy="Google Drive API">Copy</button></span>
-        <span class="g-only"><br /><span class="copyline"><code>Maps JavaScript API</code><button class="copy" data-copy="Maps JavaScript API">Copy</button></span></span></li>
+        <span class="g-only"><br /><span class="copyline"><code>Maps JavaScript API</code><button class="copy" data-copy="Maps JavaScript API">Copy</button></span>
+        <br /><span class="copyline"><code>Places API (New)</code><button class="copy" data-copy="Places API (New)">Copy</button></span> (search on the Go somewhere page; pick the one that says <b>(New)</b>)</span></li>
       <li><b>APIs &amp; Services</b> → <b>Credentials</b> → <b>Create credentials</b> → <b>API key</b>. Copy the key it shows and paste it here:<br />
         <input id="gkey" class="wide" placeholder="AIza…" /></li>
       <li>Click the key's name to edit it, so only your website can use it:
         <ul>
           <li><b>Application restrictions</b> → <b>Websites</b> → <b>Add</b>, and paste:<br />
             <span class="copyline"><code id="referrer">https://YOUR-GITHUB-NAME.github.io/*</code><button class="copy" data-copy-from="referrer">Copy</button></span></li>
-          <li><b>API restrictions</b> → <b>Restrict key</b> → tick <b>Google Drive API</b><span class="g-only"> and <b>Maps JavaScript API</b></span>.</li>
+          <li><b>API restrictions</b> → <b>Restrict key</b> → tick <b>Google Drive API</b><span class="g-only">, <b>Maps JavaScript API</b> and <b>Places API (New)</b></span>.</li>
           <li><b>Save</b>.</li>
         </ul></li>
       <li class="g-only">Wise: <b>Billing</b> → <b>Budgets &amp; alerts</b> → <b>Create budget</b> → amount <code>5</code> (dollars), and keep the email alerts on.</li>
@@ -170,7 +171,11 @@
   <section class="step" id="s7">
     <h2><span class="n">7</span> Your first ride</h2>
     <ol>
-      <li><b>Photo folder:</b> in Google Drive, make a folder for the ride's photos → <b>Share</b> → General access: <b>Anyone with the link</b>, <b>Viewer</b> → <b>Copy link</b>. Photos you put there appear on the map at the spot and time they were taken (videos too).</li>
+      <li><b>Photo folder:</b> in Google Drive, make a folder for the ride's photos → <b>Share</b> → General access: <b>Anyone with the link</b>, <b>Viewer</b> → <b>Copy link</b>. Photos you put there appear on the map at the spot and time they were taken (videos too). On an iPhone, the free Google Drive app uploads straight from your camera roll.
+        <details><summary>iPhone: use an iCloud Shared Album instead (beta)</summary>
+          <p class="beta"><b>Google Drive is preferred and tested.</b> iCloud Shared Albums are new in Ride Studio and rely on the album's public website, which Apple could change without notice.</p>
+          <p>In the Photos app: <b>Albums</b> → <b>+</b> → <b>New Shared Album</b>, name it and create it. Open it → <b>People</b> (or <b>⋯</b>) → turn on <b>Public Website</b> → <b>Share Link</b> → <b>Copy</b>. Paste that link where the admin page asks for the photo folder. Add photos from the Share button → <b>Add to Shared Album</b>. No Google key is needed for this.</p>
+        </details></li>
       <li>Open your <a id="admin-url2" href="#">admin page</a> and sign in with your admin password.</li>
       <li><b>New ride</b>: give it a name, a start date, the same <b>GPS interval</b> as your device (step 2), and paste the photo folder link. <b>Save</b>.</li>
       <li>Optional: add your planned route files (GPX) so they show on the map. To tidy them first (split, join, reverse, cut out a stretch, add notes, then download for your Garmin), use the <a href="routes.html">Route workshop</a>; once you're signed in on the admin page, it can also send routes straight into a ride.</li>
@@ -251,6 +256,13 @@
       <li>Once you're signed in on the admin page, <b>send routes straight into a ride</b>.</li>
     </ul>
 
+    <h3><a href="go.html">Go somewhere</a>: get there by bike, off the route</h3>
+    <ul>
+      <li>Search for a place (a bike shop, a hostel, a supermarket) or tap the map; start from where you are, or pick another start.</li>
+      <li>Up to three bike routes from <b>BRouter</b> (OpenStreetMap), each with distance, climbing and a profile, in four ride styles.</li>
+      <li>Download the chosen one as a GPX <b>Track</b> or <b>Route</b> for your GPS. Needs a signal.</li>
+      <li>Uses the map you chose: on Google Maps it has Google search and the bike, traffic and satellite layers; on the free map, OpenStreetMap search and the CyclOSM bike map.</li>
+    </ul>
     <h3><a href="plan/">Offline planner</a>: on your phone, on the road</h3>
     <ul>
       <li>Add it to your phone's home screen; it works with no signal.</li>
@@ -270,7 +282,7 @@
 </main>
 <div id="toast" class="toast" hidden></div>
 <script src="settings.js"></script>
-<script src="js/setup.js?v=202612180938"></script>
+<script src="js/setup.js?v=202612181004"></script>
 <script src="js/feedback.js?v=202612180529"></script>
 </body>
 </html>

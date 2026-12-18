@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Go somewhere · Ride Studio</title>
+<!-- Send the full page address to Google, so the key's website restriction (your site/*) matches Places requests too. -->
+<meta name="referrer" content="no-referrer-when-downgrade" />
+<link rel="stylesheet" href="css/go.css?v=202612181010" />
+</head>
+<body>
+  <header class="gbar">
+    <strong>Go somewhere</strong>
+    <a href="routes.html">Route workshop</a>
+    <div class="units" role="group" aria-label="Units">
+      <button type="button" data-units="imperial">mi</button>
+      <button type="button" data-units="metric">km</button>
+    </div>
+  </header>
+
+  <main class="glayout">
+    <div class="mapcol">
+      <div id="map"></div>
+      <div class="layers" role="group" aria-label="Map layers">
+        <button type="button" id="ly-bike" aria-pressed="false">Biking</button>
+        <button type="button" id="ly-traffic" aria-pressed="false" data-google>Traffic</button>
+        <button type="button" id="ly-sat" aria-pressed="false" data-google>Satellite</button>
+      </div>
+      <button type="button" id="btn-me" class="me" title="My location">◎</button>
+    </div>
+
+    <section class="panel">
+      <form id="search" class="search">
+        <input id="q" type="search" placeholder="Search: bike shop, hostel, supermarket…" autocomplete="off" enterkeyhint="search" />
+        <button type="submit">Search</button>
+      </form>
+      <p id="msg" class="hint">Finding your location… Search for a place, or tap the map to pick a spot.</p>
+      <div class="trip">
+        <div class="tline"><span class="lbl">From</span> <span id="from-txt" class="tval">My location</span>
+          <span class="tbtns"><button type="button" id="from-search" class="small">Search</button><button type="button" id="from-me" class="small" hidden>My location</button></span></div>
+        <div class="tline"><span class="lbl">To</span> <span id="to-txt" class="tval">—</span>
+          <span class="tbtns"><button type="button" id="swap" class="small" title="Swap start and destination" disabled>⇅ Swap</button></span></div>
+      </div>
+      <p id="mode" class="mode" hidden>Searching for a <b>start</b> point. Tap a result, or tap the map and choose "Start here". <button type="button" id="mode-cancel" class="small">Cancel</button></p>
+      <ol id="results" class="results"></ol>
+
+      <div id="plan" hidden>
+        <label class="prof">Ride style
+          <select id="profile">
+            <option value="trekking">Touring (balanced)</option>
+            <option value="safety">Quiet roads</option>
+            <option value="fastbike">Fast, on roads</option>
+            <option value="gravel">Gravel OK</option>
+          </select>
+        </label>
+        <div id="routes" class="routes"></div>
+        <svg id="prof" class="profile" hidden></svg>
+        <div class="save">
+          <label>File name <input id="fname" maxlength="20" /></label>
+          <div class="row">
+            <button type="button" id="dl-trk" class="go">Download track</button>
+            <button type="button" id="dl-rte">Download route</button>
+          </div>
+          <p class="hint small">Track: every turn, best for following the line. Route: up to 200 points for the unit's own turn prompts. On your phone, open the file with your GPS's app (Garmin Explore, for example) to send it to the device.</p>
+        </div>
+      </div>
+      <p class="hint small credit">Routes by <a href="https://brouter.de" target="_blank" rel="noopener">BRouter</a> using OpenStreetMap data. <span id="credit-search">Search and map by Google.</span></p>
+      <p class="hint pages-link"><a href="studio.html">Ride Studio</a></p>
+    </section>
+  </main>
+
+  <script src="settings.js?v=202612141238"></script>
+  <script>window.TRACKER_NO_GATE = true;</script>
+  <script src="js/viewkey.js?v=202612141238"></script>
+  <script src="js/boot.js?v=202612141238"></script>
+  <script src="js/units.js?v=202612141238"></script>
+  <script src="js/geo.js?v=202612142344"></script>
+  <script src="js/go.js?v=202612181010"></script>
+  <script>window.trackerLoadMaps("initGoMap").catch(() => { document.getElementById("map").textContent = "The map couldn't load. Check your internet connection and reload."; });</script>
+</body>
+</html>

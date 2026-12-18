@@ -11,8 +11,16 @@
  *
  * Drive doesn't report when a video was recorded, so its time comes from the
  * file name: Pixel "PXL_20260713_180730123.mp4" is UTC; other Android
- * "VID_20260713_180730.mp4" is local time. Otherwise Drive's modified time is
- * used and the spot is marked approximate.
+ * "VID_20260713_180730.mp4" is local time. Otherwise (iPhone "IMG_1234.MOV")
+ * the recording time is read from the start of the file itself (QuickTime /
+ * MP4 "mvhd", UTC). Failing all that, Drive's modified time is used and the
+ * spot is marked approximate. Photos without a time inside (screenshots,
+ * some edited or messaged copies) get the same fallback rather than being
+ * left out.
+ *
+ * The photos can also come from an iCloud Shared Album with a public website
+ * (beta, kit only): the ride's folder is then "icloud-<token>" and the Worker
+ * lists the album (/rides/<id>/icloud), with each photo's time in UTC.
  */
 
 // The Google key comes from the Worker settings (boot.js: driveKey()).
@@ -58,7 +66,144 @@ function localMidnight(utcMs, lon, lat, plusDays) {
   return Geo.zonedToUtc([next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate(), 0, 0, 0], tz);
 }
 
+// ---------- where photos come from ----------
+const ICLOUD_PREFIX = "icloud-";
+const isICloud = (id) => String(id || "").startsWith(ICLOUD_PREFIX);
+
+// A photo's picture at about px wide: Drive makes any size from the
+// thumbnail link's =s<px>; an iCloud album has a small and a large copy.
+function mediaUrl(p, px) {
+  if (p.bigLink && px > 400) return p.bigLink;
+  return (p.thumbnailLink || "").replace(/=s\d+$/, `=s${px}`);
+}
+function playUrl(p) {
+  return p.playUrl || `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(p.id)}?alt=media&key=${driveKey()}`;
+}
+function openUrl(p) {
+  return p.openUrl || `https://drive.google.com/file/d/${encodeURIComponent(p.id)}/view`;
+}
+
+// When and where: a UTC time from the source (iCloud, or a video's own
+// header) wins; then EXIF (photos) or the file name (videos); then Drive's
+// modified time, marked approximate.
+function placeFile(file, sortedTrack, zones) {
+  if (file.utcTime) return placeUtc(Date.parse(file.utcTime), sortedTrack, !!file.approxTime);
+  if ((file.mimeType || "").startsWith("video/")) return placeVideo(file, sortedTrack, zones);
+  const placed = placePhoto(file.imageMediaMetadata?.time, sortedTrack, zones);
+  if (placed) return placed;
+  const t = Date.parse(file.modifiedTime || "");
+  return Number.isFinite(t) ? placeUtc(t, sortedTrack, true) : null;
+}
+
+// The fields a placed photo keeps, from either source.
+function photoFields(file) {
+  return {
+    id: file.id,
+    name: file.name,
+    thumbnailLink: file.thumbnailLink,
+    bigLink: file.bigLink || "",
+    playUrl: file.playUrl || "",
+    openUrl: file.openUrl || "",
+    durationMs: Number(file.videoMediaMetadata?.durationMillis) || 0,
+    width: Number(file.videoMediaMetadata?.width) || 0,
+    height: Number(file.videoMediaMetadata?.height) || 0,
+  };
+}
+
 async function fetchAllPhotoFiles(folderId) {
+  if (isICloud(folderId)) return fetchICloudFiles();
+  const files = await fetchDriveFiles(folderId);
+  await addVideoTimes(files);
+  return files;
+}
+
+// iCloud Shared Album (beta): the Worker reads the album's public website.
+async function fetchICloudFiles() {
+  const base = String(window.TRACKER_BOOT?.workerUrl || window.TRACKER_SETTINGS?.workerUrl || "").replace(/\/+$/, "");
+  const res = await fetch(`${base}/rides/${encodeURIComponent(window.tracker.ride?.id || "")}/icloud`);
+  if (!res.ok) throw new Error(`Couldn't read the iCloud album (${res.status}). Is its Public Website on?`);
+  const data = await res.json();
+  return (data.items || []).map((it) => ({
+    id: it.id,
+    name: it.name || (it.video ? "Video" : "Photo"),
+    mimeType: it.video ? "video/mp4" : "image/jpeg",
+    thumbnailLink: it.thumb || it.big,
+    bigLink: it.big || it.thumb,
+    playUrl: it.play || "",
+    openUrl: it.big || "",
+    utcTime: it.utcTime,
+    approxTime: !!it.approxTime,
+    videoMediaMetadata: { width: it.width || 0, height: it.height || 0 },
+  }));
+}
+
+// A video's recording time from its own header (QuickTime/MP4 "mvhd", UTC):
+// two or three small range requests, remembered on this device.
+const VIDEO_TIME_KEY = "photos.videoTime.";
+async function addVideoTimes(files) {
+  const todo = files.filter((f) => (f.mimeType || "").startsWith("video/") && !/(PXL|VID)_\d{8}_\d{6}/.test(f.name || ""));
+  let i = 0;
+  const worker = async () => {
+    while (i < todo.length) {
+      const f = todo[i++];
+      let t = null;
+      try { t = localStorage.getItem(VIDEO_TIME_KEY + f.id); } catch (e) { /* private window */ }
+      if (t === null) {
+        t = String((await videoRecordedAt(f.id).catch(() => null)) || 0);
+        try { localStorage.setItem(VIDEO_TIME_KEY + f.id, t); } catch (e) { /* full */ }
+      }
+      if (Number(t) > 0) f.utcTime = new Date(Number(t)).toISOString();
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+}
+
+async function videoRecordedAt(id) {
+  const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&key=${driveKey()}`;
+  const CHUNK = 65536;
+  const read = async (start) => {
+    const r = await fetch(url, { headers: { Range: `bytes=${start}-${start + CHUNK - 1}` } });
+    if (r.status !== 206) throw new Error("no range reads");
+    return new Uint8Array(await r.arrayBuffer());
+  };
+  let pos = 0;
+  for (let hops = 0; hops < 16; hops++) {
+    const buf = await read(pos);
+    let off = 0;
+    while (off + 8 <= buf.length) {
+      const dv = new DataView(buf.buffer, buf.byteOffset + off);
+      let size = dv.getUint32(0), hdr = 8;
+      const type = String.fromCharCode(buf[off + 4], buf[off + 5], buf[off + 6], buf[off + 7]);
+      if (size === 1) { if (off + 16 > buf.length) break; size = Number(dv.getBigUint64(8)); hdr = 16; }
+      if (size < hdr && size !== 0) return null;
+      if (type === "moov") return mvhdTime(buf, off + hdr);
+      if (size === 0) return null; // runs to the end of the file, no moov after it
+      if (off + size > buf.length) { pos += off + size; off = -1; break; } // next atom is further on
+      off += size;
+    }
+    if (off !== -1) pos += off; // header cut at the chunk's end: read from there
+  }
+  return null;
+}
+
+// "mvhd" is the first thing inside "moov": creation time in seconds since 1904 (UTC).
+function mvhdTime(buf, start) {
+  for (let o = start; o + 28 <= buf.length; ) {
+    const dv = new DataView(buf.buffer, buf.byteOffset + o);
+    const size = dv.getUint32(0);
+    const type = String.fromCharCode(buf[o + 4], buf[o + 5], buf[o + 6], buf[o + 7]);
+    if (type === "mvhd") {
+      const secs = buf[o + 8] === 1 ? Number(dv.getBigUint64(12)) : dv.getUint32(12);
+      const ms = (secs - 2082844800) * 1000;
+      return ms > Date.UTC(2000, 0, 1) && ms < Date.now() + 86400000 ? ms : null;
+    }
+    if (size < 8) return null;
+    o += size;
+  }
+  return null;
+}
+
+async function fetchDriveFiles(folderId) {
   const files = [];
   let pageToken = null;
   do {
@@ -213,7 +358,7 @@ function buildInfoWindowContent(photo) {
   const link = document.createElement("a");
   link.href = albumUrl(photo);
   const img = document.createElement("img");
-  img.src = (photo.thumbnailLink || "").replace(/=s\d+$/, "=s1000");
+  img.src = mediaUrl(photo, 1000);
   img.alt = photo.name;
   link.appendChild(img);
   stage.appendChild(link);
@@ -225,7 +370,7 @@ function buildInfoWindowContent(photo) {
     link.addEventListener("click", (e) => {
       e.preventDefault();
       const video = document.createElement("video");
-      video.src = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(photo.id)}?alt=media&key=${driveKey()}`;
+      video.src = playUrl(photo);
       video.poster = img.src;
       video.muted = true;
       video.defaultMuted = true;
@@ -234,6 +379,7 @@ function buildInfoWindowContent(photo) {
       video.playsInline = true;
       video.preload = "metadata";
       video.addEventListener("error", () => {
+        if (photo.playUrl) return; // iCloud: no Drive player to fall back to
         const frame = document.createElement("iframe");
         frame.src = `https://drive.google.com/file/d/${encodeURIComponent(photo.id)}/preview`;
         frame.allow = "autoplay; fullscreen";
@@ -432,17 +578,12 @@ async function initPhotos() {
     const photos = [];
     dedupeFiles(files).forEach((file) => {
       const video = (file.mimeType || "").startsWith("video/");
-      const placed = video ? placeVideo(file, sortedTrack, zones) : placePhoto(file.imageMediaMetadata?.time, sortedTrack, zones);
+      const placed = placeFile(file, sortedTrack, zones);
       if (!placed || !inRideWindow(placed.utcMs) || isRemoved(placed.utcMs)) return;
       photos.push({
         video,
-        timeFromName: video && /(PXL|VID)_\d{8}_\d{6}/.test(file.name || ""),
-        durationMs: Number(file.videoMediaMetadata?.durationMillis) || 0,
-        width: Number(file.videoMediaMetadata?.width) || 0,
-        height: Number(file.videoMediaMetadata?.height) || 0,
-        id: file.id,
-        name: file.name,
-        thumbnailLink: file.thumbnailLink,
+        timeFromName: video && (!!file.utcTime || /(PXL|VID)_\d{8}_\d{6}/.test(file.name || "")),
+        ...photoFields(file),
         utcMs: placed.utcMs,
         tz: placed.tz,
         dayKey: Geo.dateKey(placed.utcMs, placed.tz),

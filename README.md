@@ -10,6 +10,7 @@ Pages you get:
 - **Offline planner**: a phone app (add it to your home screen) for distance and climbing between two points on your route, with offline maps GitHub builds for you (`site/plan/`)
 - **Ride Studio**: one page linking every page and service; bookmark it (`site/studio.html`)
 - **Route workshop**: load GPX files, then split, join, reverse, trim, recolour and add notes, and download them as tracks (for your Garmin) or routes (for MapShare); works on its own, and can send routes straight into a ride once you're signed in on the admin page (`site/routes.html`)
+- **Go somewhere**: search for a place (or tap the map) and get bike routes from BRouter, with distance and climbing, as a GPX for your GPS; uses Google search with a Google Maps key, OpenStreetMap search otherwise (`site/go.html`)
 - **Setup guide**: step-by-step instructions with copy buttons and a "Check my setup" button (`site/setup.html`)
 
 ## Getting started
@@ -28,6 +29,12 @@ Your map is public by default (anyone with the link). On the admin page you can 
 ## Updates
 
 When a new version is out, your admin page says so, with what's new and whether it's "website only" (one button) or also needs new Worker code pasted into Cloudflare (step-by-step, on the same page). Your settings and rides are never touched, and **Actions → Undo last update** puts the previous version back.
+
+## Photos from an iPhone
+
+Google Drive is preferred and tested: the free Google Drive app uploads straight from an iPhone's camera roll. iPhone videos (`IMG_1234.MOV`) are placed by the recording time inside the file. Photos with no time inside (screenshots, some edited or messaged copies) still show, at an approximate spot.
+
+An **iCloud Shared Album** with Public Website turned on also works (beta): paste its link where the admin page asks for the photo folder. Apple has no official way to read shared albums, so the Worker reads the album's public website; if Apple changes it, photos stop showing until the Worker is updated.
 
 ## SPOT trackers (beta)
 

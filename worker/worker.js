@@ -29,6 +29,7 @@
  *   /config                         the public settings above, for the web pages
  *   /mapshare-check                 does Garmin answer for MAPSHARE_ID? (setup page)
  *   /spot-check                     does SPOT answer for SPOT_FEED_ID? (setup page, beta)
+ *   /icloud-check/<token>           does this iCloud Shared Album have a public website? (admin page, beta)
  *   /tiles/<owner>/<repo>/<file>    offline planner map from that GitHub repo's "offline-maps" release
  *
  * Public (GET):
@@ -37,6 +38,8 @@
  *   /rides/<id>/routes/<rid>        a route as GeoJSON
  *   /rides/<id>/track               GPS pings as GeoJSON (live or archived)
  *   /rides/<id>/trail               recorded device track: [[unixSec, lon, lat, ele?], …] sorted by time
+ *   /rides/<id>/icloud              the ride's iCloud Shared Album (beta; photosFolderId "icloud-<token>"):
+ *                                   {name, items: [{id, name, video, utcTime, approxTime, thumb, big, play, width, height}]}
  *
  * Admin (Authorization: Bearer <ADMIN_PASSWORD>):
  *   GET    /admin/check
@@ -105,6 +108,7 @@ export default {
       if (request.method !== "GET") throw httpError(405, "GET only");
       if (parts[0] === "config" && parts.length === 1) return json(await publicConfig(env), 200, { "Cache-Control": "no-store" });
       if (parts[0] === "mapshare-check" && parts.length === 1) return json(await mapshareCheck(), 200, { "Cache-Control": "no-store" });
+      if (parts[0] === "icloud-check" && parts.length === 2) return json(await icloudCheck(parts[1], ctx), 200, { "Cache-Control": "no-store" });
       if (parts[0] === "spot-check" && parts.length === 1) return json(await spotCheck(), 200, { "Cache-Control": "no-store" });
       if (parts[0] === "rides") {
         const priv = await requireViewer(request, env, url);
@@ -157,6 +161,12 @@ async function handlePublic(request, env, ctx, url, p) {
     const ranges = excludedRanges(ride);
     const body = ranges.length ? JSON.stringify(JSON.parse(data).filter((q) => !inRanges(q[0] * 1000, ranges))) : data;
     return new Response(body, { headers: { "Content-Type": "application/json", ...corsHeaders(), "Cache-Control": "public, max-age=86400" } });
+  }
+
+  if (p[1] === "icloud" && p.length === 2) {
+    const folder = String(ride.photosFolderId || "");
+    if (!folder.startsWith(ICLOUD_PREFIX)) throw httpError(404, "This ride's photos aren't an iCloud album");
+    return cached(new Request(`https://cache.local/icloud/${folder}`), ctx, async () => ({ body: await icloudAlbum(folder.slice(ICLOUD_PREFIX.length)), maxAge: ICLOUD_CACHE_SECONDS }));
   }
 
   if (p[1] === "track" && p.length === 2) {
@@ -393,7 +403,7 @@ function applyRideFields(ride, body) {
   }
   if ("photosFolderId" in body) {
     const id = String(body.photosFolderId || "");
-    if (id && !/^[A-Za-z0-9_-]{10,80}$/.test(id)) throw httpError(400, "Bad Drive folder id");
+    if (id && !/^[A-Za-z0-9_-]{10,80}$/.test(id)) throw httpError(400, "Bad Drive folder or iCloud album id");
     ride.photosFolderId = id || null;
   }
 }
@@ -847,6 +857,85 @@ async function spotCheck() {
   }
   await caches.default.put(gate, new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json", "Cache-Control": `max-age=${SPOT_MIN_SECONDS}` } }));
   return out;
+}
+
+// ---------- iCloud Shared Album (beta) ----------
+// Apple has no public API for shared albums, so this reads the album the way
+// its public website does (the same two calls), as other tools have for
+// years. It could change without notice: hence "beta". Photo links from
+// Apple expire after a while, so the list is cached for 15 minutes only.
+const ICLOUD_PREFIX = "icloud-";
+const ICLOUD_CACHE_SECONDS = 900;
+
+async function icloudPost(host, token, path, body) {
+  const res = await fetch(`https://${host}/${token}/sharedstreams/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain", Origin: "https://www.icloud.com", "User-Agent": "ride-studio" },
+    body: JSON.stringify(body),
+  });
+  return res;
+}
+
+async function icloudStream(token) {
+  if (!/^[A-Za-z0-9]{6,40}$/.test(token)) throw httpError(400, "Bad iCloud album link");
+  // The album lives on one of Apple's servers; the first one says which.
+  let host = "p23-sharedstreams.icloud.com";
+  let res = await icloudPost(host, token, "webstream", { streamCtag: null });
+  if (res.status === 330) {
+    host = (await res.json())["X-Apple-MMe-Host"] || host;
+    res = await icloudPost(host, token, "webstream", { streamCtag: null });
+  }
+  if (res.status === 404 || res.status === 403) throw httpError(404, "iCloud doesn't know this album, or its Public Website is off");
+  if (!res.ok) throw httpError(502, `iCloud returned ${res.status}`);
+  return { host, stream: await res.json() };
+}
+
+async function icloudAlbum(token) {
+  const { host, stream } = await icloudStream(token);
+  const photos = Array.isArray(stream.photos) ? stream.photos : [];
+  const urls = {};
+  for (let i = 0; i < photos.length; i += 100) {
+    const res = await icloudPost(host, token, "webasseturls", { photoGuids: photos.slice(i, i + 100).map((x) => x.photoGuid) });
+    if (res.ok) Object.assign(urls, (await res.json()).items || {});
+  }
+  const link = (ck) => (urls[ck] ? `https://${urls[ck].url_location}${urls[ck].url_path}` : "");
+  const items = [];
+  for (const ph of photos) {
+    const ds = Object.entries(ph.derivatives || {})
+      .map(([key, d]) => ({ key, w: Number(d.width) || 0, h: Number(d.height) || 0, size: Number(d.fileSize) || 0, url: link(d.checksum) }))
+      .filter((d) => d.url);
+    if (!ds.length) continue;
+    const video = ph.mediaAssetType === "video" || ds.some((d) => /^\d+p$/i.test(d.key));
+    const stills = ds.filter((d) => (video ? d.key === "PosterFrame" : true)).sort((a, b) => a.w - b.w);
+    const clips = ds.filter((d) => /^\d+p$/i.test(d.key)).sort((a, b) => parseInt(b.key, 10) - parseInt(a.key, 10));
+    const thumb = stills.find((d) => d.w >= 200) || stills[stills.length - 1] || ds[0];
+    const big = stills[stills.length - 1] || thumb;
+    const made = Date.parse(ph.dateCreated || "");
+    const batch = Date.parse(ph.batchDateCreated || "");
+    items.push({
+      id: String(ph.photoGuid || ""),
+      name: String(ph.caption || "").slice(0, 200),
+      video,
+      utcTime: new Date(Number.isFinite(made) ? made : batch).toISOString(),
+      approxTime: !Number.isFinite(made), // only the time it was added to the album
+      thumb: thumb.url,
+      big: big.url,
+      play: video ? (clips.find((d) => parseInt(d.key, 10) <= 720) || clips[0] || {}).url || "" : "",
+      width: Number(ph.width) || big.w,
+      height: Number(ph.height) || big.h,
+    });
+  }
+  return { name: String(stream.streamName || ""), items };
+}
+
+// Admin page check while typing the link: the album's name and how many items.
+async function icloudCheck(token, ctx) {
+  try {
+    const { stream } = await icloudStream(token);
+    return { ok: true, name: String(stream.streamName || ""), count: Array.isArray(stream.photos) ? stream.photos.length : 0 };
+  } catch (e) {
+    return { ok: false, problem: e.status === 404 ? "not-found" : e.status === 400 ? "bad-link" : "unreachable" };
+  }
 }
 
 // ---------- offline planner maps ----------

@@ -80,6 +80,14 @@ A phone app (added to the home screen) that works without signal: pick a ride's 
 
 My admin page tells me when a new version of the kit is out ("website only" or "website + Cloudflare Worker"). Update now (or GitHub → Actions → Get Ride Studio updates → Run workflow) copies the new files into my copy, keeping site/settings.js; my previous version is saved as a branch named before-update-<date>, and Actions → Undo last update puts it back. A Worker update means pasting the new worker/worker.js into Cloudflare (Edit code → paste → Deploy); the admin page's Check button confirms it.
 
+## Photos from an iPhone; iCloud (beta)
+
+Google Drive is preferred and tested (the Google Drive app on an iPhone uploads from the camera roll). An iCloud Shared Album with "Public Website" on can be used instead (beta): paste the album's link (https://www.icloud.com/sharedalbum/#…) into the ride's photo folder field; the admin page checks it. It needs no Google key. Photos with no saved time show at an approximate spot.
+
+## Go somewhere
+
+go.html: search for a place or tap the map, get up to three bike routes from BRouter (OpenStreetMap), download a GPX Track or Route. With a Google Maps key it uses Google search (needs "Places API (New)" enabled on the key; without it, it falls back to OpenStreetMap search) and Google's bike/traffic/satellite layers; on the free map it uses Photon search and the CyclOSM bike map.
+
 ## SPOT trackers (beta)
 
 Instead of a Garmin, a SPOT can be used: in SPOT's account site (Settings & Billing → XML Feed → Create XML Feed, public, all message types) copy the XML Feed ID, and set it in Cloudflare as a Text variable `SPOT_FEED_ID` (no `MAPSHARE_ID`). Optional Secret `SPOT_FEED_PASSWORD` if the feed is private. Also add a Cron Trigger on the Worker (Settings → Trigger events → + Add → Cron Triggers → hourly), because SPOT's feed only keeps 7 days and the Worker saves positions as they arrive (it asks SPOT at most every 3 minutes). SPOT "Stop" messages show as camp tents; OK and custom messages show with their text. This is beta: untested with a real SPOT.

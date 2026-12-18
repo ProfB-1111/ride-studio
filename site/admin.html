@@ -151,7 +151,7 @@
       </div>
       <p id="priv-msg" class="hint"></p>
     </div>
-    <p class="hint"><a href="./" id="public-link">Open the public map</a> · <a href="album.html">Photo album</a> · <a href="plan/">Offline planner</a> · <a href="routes.html">Route workshop</a> · <a href="setup.html">Setup guide</a> · <a href="studio.html"><b>Ride Studio</b></a> · <span id="kit-version"></span> <button id="btn-logout" class="back" type="button" style="font:inherit;color:var(--alt);text-decoration:underline">Sign out</button></p>
+    <p class="hint"><a href="./" id="public-link">Open the public map</a> · <a href="album.html">Photo album</a> · <a href="plan/">Offline planner</a> · <a href="routes.html">Route workshop</a> · <a href="go.html">Go somewhere</a> · <a href="setup.html">Setup guide</a> · <a href="studio.html"><b>Ride Studio</b></a> · <span id="kit-version"></span> <button id="btn-logout" class="back" type="button" style="font:inherit;color:var(--alt);text-decoration:underline">Sign out</button></p>
     <p class="hint small">Send feedback: <span class="feedback-links"></span></p>
   </section>
 
@@ -169,9 +169,10 @@
       <input id="f-start" type="date" />
       <p id="start-hint" class="hint"></p>
 
-      <label for="f-photos">Google Drive photo folder</label>
-      <input id="f-photos" type="url" placeholder="Paste the folder's share link" autocomplete="off" />
+      <label for="f-photos">Photo folder</label>
+      <input id="f-photos" type="url" placeholder="Google Drive folder link (or iCloud Shared Album link)" autocomplete="off" />
       <p id="photos-hint" class="hint">Share the folder as "Anyone with the link: Viewer".</p>
+      <p class="hint">Google Drive is preferred and tested. An iCloud Shared Album with <b>Public Website</b> on also works (beta).</p>
 
       <label for="f-interval">GPS update interval (minutes)</label>
       <input id="f-interval" type="number" inputmode="numeric" min="1" max="240" step="1" />
@@ -234,7 +235,7 @@
 <script src="js/boot.js"></script>
 <script src="js/geo.js?v=202612142344"></script>
 <script src="js/progress.js?v=202612160407"></script>
-<script src="js/admin.js?v=202612180938"></script>
+<script src="js/admin.js?v=202612181004"></script>
 <script src="js/feedback.js?v=202612180529"></script>
 </body>
 </html>

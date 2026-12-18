@@ -110,11 +110,10 @@ window.tracker = { ride: null, trail: [], trackData: null };
     A.photos = [];
     files.forEach((file) => {
       const video = (file.mimeType || "").startsWith("video/");
-      const placed = video ? placeVideo(file, sorted, zones) : placePhoto(file.imageMediaMetadata?.time, sorted, zones);
+      const placed = placeFile(file, sorted, zones);
       if (!placed || !inRideWindow(placed.utcMs) || isRemoved(placed.utcMs)) return;
       A.photos.push({
-        id: file.id, name: file.name, video, thumbnailLink: file.thumbnailLink,
-        durationMs: Number(file.videoMediaMetadata?.durationMillis) || 0,
+        video, ...photoFields(file),
         utcMs: placed.utcMs, tz: placed.tz, dayKey: Geo.dateKey(placed.utcMs, placed.tz),
         lat: placed.location.lat, lng: placed.location.lng, approximate: placed.location.approximate,
       });
@@ -160,16 +159,17 @@ window.tracker = { ride: null, trail: [], trackData: null };
     if (!p) return;
     const stage = $("stage");
     stage.innerHTML = "";
-    const big = (p.thumbnailLink || "").replace(/=s\d+$/, "=s1600");
+    const big = mediaUrl(p, 1600);
     if (p.video) {
       const v = document.createElement("video");
-      v.src = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(p.id)}?alt=media&key=${driveKey()}`;
+      v.src = playUrl(p);
       v.poster = big;
       v.muted = true; // wind noise; unmute from the controls
       v.controls = true;
       v.playsInline = true;
       v.preload = "metadata";
       v.addEventListener("error", () => {
+        if (p.playUrl) return; // iCloud: no Drive player to fall back to
         const f = document.createElement("iframe");
         f.src = `https://drive.google.com/file/d/${encodeURIComponent(p.id)}/preview`;
         f.allow = "autoplay; fullscreen";
@@ -180,7 +180,7 @@ window.tracker = { ride: null, trail: [], trackData: null };
       stage.appendChild(v);
     } else {
       const a = document.createElement("a");
-      a.href = `https://drive.google.com/file/d/${encodeURIComponent(p.id)}/view`;
+      a.href = openUrl(p);
       a.target = "_blank";
       a.rel = "noopener";
       a.title = "Open full size";
@@ -190,7 +190,7 @@ window.tracker = { ride: null, trail: [], trackData: null };
       a.appendChild(img);
       stage.appendChild(a);
     }
-    [A.seq[A.i - 1], A.seq[A.i + 1]].forEach((n) => { if (n && !n.video) new Image().src = (n.thumbnailLink || "").replace(/=s\d+$/, "=s1600"); });
+    [A.seq[A.i - 1], A.seq[A.i + 1]].forEach((n) => { if (n && !n.video) new Image().src = mediaUrl(n, 1600); });
 
     const dur = p.video && p.durationMs ? ` · ${fmtDuration(p.durationMs)}` : "";
     $("when").textContent = `${dayLabel(p.dayKey)} · ${photoTimeLabel(p)}${dur}${p.approximate ? " · approximate spot" : ""}`;

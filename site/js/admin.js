@@ -75,12 +75,16 @@
   function folderIdFrom(text) {
     const t = (text || "").trim();
     if (!t) return "";
+    // iCloud Shared Album (beta): https://www.icloud.com/sharedalbum/#B0aGWZuqDGKmPnx
+    const ic = /icloud\.com\/sharedalbum\/(?:[a-z-]+\/)?#([A-Za-z0-9]{6,40})/i.exec(t) || /^icloud-([A-Za-z0-9]{6,40})$/.exec(t);
+    if (ic) return `icloud-${ic[1]}`;
     const m = /\/folders\/([A-Za-z0-9_-]{10,})/.exec(t) || /[?&]id=([A-Za-z0-9_-]{10,})/.exec(t);
     if (m) return m[1];
     return /^[A-Za-z0-9_-]{10,80}$/.test(t) ? t : null;
   }
 
   function folderLink(id) {
+    if (id && id.startsWith("icloud-")) return `https://www.icloud.com/sharedalbum/#${id.slice(7)}`;
     return id ? `https://drive.google.com/drive/folders/${id}` : "";
   }
 
@@ -526,7 +530,7 @@
   $("btn-save").addEventListener("click", (e) =>
     busy(e.currentTarget, async () => {
       const folder = folderIdFrom($("f-photos").value);
-      if (folder === null) throw new Error("That doesn't look like a Drive folder link");
+      if (folder === null) throw new Error("That doesn't look like a Google Drive folder or iCloud Shared Album link");
       const startDate = $("f-start").value || null;
       const intervalMin = Number($("f-interval").value);
       if (!(intervalMin >= 1 && intervalMin <= 240)) throw new Error("Update interval must be 1–240 minutes");
@@ -564,7 +568,29 @@
     if (id === "") return (hint.textContent = 'Share the folder as "Anyone with the link: Viewer".');
     if (id === null) {
       hint.className = "hint bad";
-      return (hint.textContent = "That doesn't look like a Drive folder link.");
+      return (hint.textContent = "That doesn't look like a Google Drive folder or iCloud Shared Album link.");
+    }
+    if (id.startsWith("icloud-")) {
+      hint.textContent = "Checking iCloud album…";
+      try {
+        const b = await (await fetch(`${state.api}/icloud-check/${id.slice(7)}`)).json();
+        if (b.ok) {
+          hint.className = "hint ok";
+          hint.textContent = `iCloud album${b.name ? ` "${b.name}"` : ""} found: ${b.count} photo${b.count === 1 ? "" : "s"} and videos. (Beta: Google Drive is preferred and tested.)`;
+        } else if (b.problem === "unreachable") {
+          hint.className = "hint";
+          hint.textContent = "Couldn't reach iCloud just now. Try again in a minute.";
+        } else if (b.problem) {
+          hint.className = "hint bad";
+          hint.textContent = "Can't read this album. In Photos: the shared album → People (or ⋯) → turn on Public Website, then copy its link.";
+        } else {
+          throw new Error();
+        }
+      } catch (e) {
+        hint.className = "hint bad";
+        hint.textContent = "Your Worker doesn't know iCloud albums yet: paste the new worker.js into Cloudflare and deploy.";
+      }
+      return;
     }
     hint.textContent = "Checking folder…";
     try {
