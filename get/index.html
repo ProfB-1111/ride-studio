@@ -58,6 +58,40 @@ h2 { font-size: clamp(32px, 4.5vw, 44px); margin: 0 0 6px; font-weight: 700; }
 .foot { color: var(--muted); font-size: 14px; padding-block: 24px calc(24px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
 .foot a { color: var(--muted); }
 @media (max-width: 720px) { .two { grid-template-columns: minmax(0, 1fr); } }
+a.feat { color: var(--ink); text-decoration: none; }
+a.feat:hover, a.feat:focus-visible { border-color: var(--route); outline: none; }
+a.feat p::after { content: " See it \2192"; color: var(--route); font-weight: 600; white-space: nowrap; }
+dialog.tour { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); }
+dialog.tour::backdrop { background: rgba(0,0,0,.6); }
+.tour-bar { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
+.tour-bar .wrap { display: flex; align-items: center; gap: 12px; min-height: 60px; }
+.tour-bar h2 { font-size: 28px; margin: 0; flex: 1; }
+.tour-nav { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
+.tour-nav a { flex: none; font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; color: var(--muted); }
+.tour-nav a:hover { color: var(--ink); border-color: var(--muted); }
+.x { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 22px; cursor: pointer; flex: none; }
+.x:hover { border-color: var(--muted); }
+.tsec { padding-block: 32px; border-bottom: 1px solid var(--line); scroll-margin-top: 120px; }
+.tsec h3 { font: 700 clamp(28px, 4vw, 38px)/1.05 "Barlow Condensed", "Arial Narrow", sans-serif; margin: 0 0 4px; }
+.tsec .lead { color: var(--muted); margin: 0 0 16px; max-width: 46em; }
+.tgrid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: clamp(18px, 3vw, 36px); align-items: start; }
+.shots { display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; }
+.shots figure { flex: 0 0 auto; margin: 0; scroll-snap-align: start; max-width: 100%; }
+.shots button { display: block; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #000; cursor: zoom-in; }
+.shots img { display: block; width: auto; height: auto; max-width: 100%; max-height: clamp(280px, 40vw, 460px); }
+.shots button { max-width: 100%; }
+.pager { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--muted); font-size: 14px; }
+.pager button { width: 44px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 20px; cursor: pointer; }
+.pager button:disabled { opacity: .35; cursor: default; }
+.shots figcaption { color: var(--muted); font-size: 14px; margin-top: 6px; max-width: 46ch; }
+.tlist { margin: 0; padding-left: 18px; }
+.tlist li { margin: 0 0 8px; }
+.tlist li::marker { color: var(--route); }
+.tnote { color: var(--muted); font-size: 14px; }
+.tend { padding-block: 32px calc(40px + env(safe-area-inset-bottom, 0px)); }
+dialog.zoom { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; background: rgba(5,10,8,.96); }
+dialog.zoom img { width: 100%; height: 100%; object-fit: contain; display: block; cursor: zoom-out; }
+@media (max-width: 860px) { .tgrid { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .pulse { display: none; } }
 </style>
 </head>
@@ -69,7 +103,7 @@ h2 { font-size: clamp(32px, 4.5vw, 44px); margin: 0 0 6px; font-weight: 700; }
     <p class="lede">A live map of your bikepacking ride for family and friends, from your Garmin inReach. Plus a photo album, a route workshop and a planner that works offline at camp.</p>
     <div class="ctas">
       <a class="btn go" href="../site/setup.html">Get your own copy</a>
-      <a class="btn alt" href="../site/setup.html#features">Everything it can do</a>
+      <a class="btn alt" href="#see">Everything it can do</a>
       <span class="free">Free. Yours to keep. About an hour to set up.</span>
     </div>
   </div>
@@ -79,14 +113,14 @@ h2 { font-size: clamp(32px, 4.5vw, 44px); margin: 0 0 6px; font-weight: 700; }
 <section class="band">
   <div class="wrap">
     <h2>What you get</h2>
-    <p class="sub">Your own website, on your own free accounts. Nobody else holds your data, and there's nothing to pay.</p>
+    <p class="sub">Your own website, on your own free accounts. Nobody else holds your data, and there's nothing to pay. Tap any of these to see it in action.</p>
     <div class="feats">
-      <div class="feat"><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#1f3a30"/><path d="M8 32 C14 22 20 28 26 18 S34 12 37 10" fill="none" stroke="#ff6a2b" stroke-width="3" stroke-linecap="round"/><circle cx="8" cy="32" r="3.5" fill="#3ccb6a"/><circle cx="26" cy="18" r="4.5" fill="#eef0ea"/></svg><div><b>Live map</b><p>Where you are, each day in its own colour, camps, the weather where you are and the route ahead. Share one link.</p></div></div>
-      <div class="feat"><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#1f3a30"/><rect x="9" y="12" width="26" height="20" rx="3" fill="#eef0ea"/><path d="M11 30 l8-9 5 6 4-4 5 7z" fill="#3ccb6a"/><circle cx="29" cy="17" r="2.5" fill="#ff6a2b"/></svg><div><b>Photo album</b><p>Drop photos in a Google Drive folder from your phone; they appear on the map where you took them.</p></div></div>
-      <div class="feat"><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#1f3a30"/><path d="M8 30 L16 18 L24 26 L36 12" fill="none" stroke="#eef0ea" stroke-width="3" stroke-dasharray="4 3" stroke-linecap="round"/><path d="M27 28 l6 6 M33 28 l-6 6" stroke="#ff6a2b" stroke-width="3" stroke-linecap="round"/></svg><div><b>Route workshop</b><p>Split, join and tidy GPX routes, add notes and points of interest, and download files sized for your Garmin.</p></div></div>
-      <div class="feat"><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#1f3a30"/><path d="M10 33 L22 12 L34 33 Z" fill="#ff6a2b"/><path d="M22 33 L22 20 L27 33Z" fill="#1b0d05"/><path d="M6 33 H38" stroke="#eef0ea" stroke-width="2.5" stroke-linecap="round"/></svg><div><b>Offline planner</b><p>At camp with no signal: distance, climb and descent to anywhere ahead, on maps saved to your phone.</p></div></div>
-      <div class="feat"><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#1f3a30"/><rect x="11" y="19" width="22" height="16" rx="3" fill="#eef0ea"/><path d="M16 19 v-4 a6 6 0 0 1 12 0 v4" fill="none" stroke="#eef0ea" stroke-width="3"/><circle cx="22" cy="27" r="2.5" fill="#ff6a2b"/></svg><div><b>Admin and privacy</b><p>Set up rides and routes from your phone. Hide the map behind a password if you like.</p></div></div>
-      <div class="feat"><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#1f3a30"/><path d="M22 10 a12 12 0 1 1 -11 7" fill="none" stroke="#3ccb6a" stroke-width="3" stroke-linecap="round"/><path d="M9 10 l2 7 7-2" fill="none" stroke="#3ccb6a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>One-tap updates</b><p>When there's a new version, your admin page tells you and updates your copy for you.</p></div></div>
+      <a class="feat" href="#see-map"><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#1f3a30"/><path d="M8 32 C14 22 20 28 26 18 S34 12 37 10" fill="none" stroke="#ff6a2b" stroke-width="3" stroke-linecap="round"/><circle cx="8" cy="32" r="3.5" fill="#3ccb6a"/><circle cx="26" cy="18" r="4.5" fill="#eef0ea"/></svg><div><b>Live map</b><p>Where you are, each day in its own colour, camps, the weather where you are and the route ahead. Share one link.</p></div></a>
+      <a class="feat" href="#see-photos"><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#1f3a30"/><rect x="9" y="12" width="26" height="20" rx="3" fill="#eef0ea"/><path d="M11 30 l8-9 5 6 4-4 5 7z" fill="#3ccb6a"/><circle cx="29" cy="17" r="2.5" fill="#ff6a2b"/></svg><div><b>Photo album</b><p>Drop photos in a Google Drive folder from your phone; they appear on the map where you took them.</p></div></a>
+      <a class="feat" href="#see-workshop"><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#1f3a30"/><path d="M8 30 L16 18 L24 26 L36 12" fill="none" stroke="#eef0ea" stroke-width="3" stroke-dasharray="4 3" stroke-linecap="round"/><path d="M27 28 l6 6 M33 28 l-6 6" stroke="#ff6a2b" stroke-width="3" stroke-linecap="round"/></svg><div><b>Route workshop</b><p>Split, join and tidy GPX routes, add notes and points of interest, and download files sized for your Garmin.</p></div></a>
+      <a class="feat" href="#see-planner"><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#1f3a30"/><path d="M10 33 L22 12 L34 33 Z" fill="#ff6a2b"/><path d="M22 33 L22 20 L27 33Z" fill="#1b0d05"/><path d="M6 33 H38" stroke="#eef0ea" stroke-width="2.5" stroke-linecap="round"/></svg><div><b>Offline planner</b><p>At camp with no signal: distance, climb and descent to anywhere ahead, on maps saved to your phone.</p></div></a>
+      <a class="feat" href="#see-admin"><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#1f3a30"/><rect x="11" y="19" width="22" height="16" rx="3" fill="#eef0ea"/><path d="M16 19 v-4 a6 6 0 0 1 12 0 v4" fill="none" stroke="#eef0ea" stroke-width="3"/><circle cx="22" cy="27" r="2.5" fill="#ff6a2b"/></svg><div><b>Admin and privacy</b><p>Set up rides and routes from your phone. Hide the map behind a password if you like.</p></div></a>
+      <a class="feat" href="#see-admin"><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#1f3a30"/><path d="M22 10 a12 12 0 1 1 -11 7" fill="none" stroke="#3ccb6a" stroke-width="3" stroke-linecap="round"/><path d="M9 10 l2 7 7-2" fill="none" stroke="#3ccb6a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>One-tap updates</b><p>When there's a new version, your admin page tells you and updates your copy for you.</p></div></a>
     </div>
   </div>
 </section>
@@ -130,6 +164,37 @@ h2 { font-size: clamp(32px, 4.5vw, 44px); margin: 0 0 6px; font-weight: 700; }
   Made by a bikepacker, free to use. Questions or ride stories: <a href="https://github.com/ProfB-1111/ride-studio/discussions">Discussions</a> · Problems or ideas: <a href="https://github.com/ProfB-1111/ride-studio/issues/new/choose">feedback forms</a> · <a href="https://github.com/ProfB-1111/ride-studio">Ride Studio on GitHub</a>
 </footer>
 
+
+<dialog class="tour" id="tour" aria-labelledby="tour-h">
+  <div class="tour-bar"><div class="wrap"><h2 id="tour-h">Everything it can do</h2><button class="x" type="button" data-close aria-label="Close">✕</button></div>
+    <div class="wrap"><nav class="tour-nav" aria-label="Sections"><a href="#see-map">Live map</a><a href="#see-photos">Photos</a><a href="#see-planner">Offline planner</a><a href="#see-admin">Admin</a><a href="#see-workshop">Route workshop</a><a href="#see-setup">Setup</a></nav></div></div>
+  <section class="tsec" id="see-map"><div class="wrap">
+    <h3>Live map</h3><p class="lead">The page you share with family and friends. It follows your inReach on its own.</p>
+    <div class="tgrid"><div><div class="pager"><button type="button" data-step="-1" aria-label="Previous screenshot">‹</button><button type="button" data-step="1" aria-label="Next screenshot">›</button><span class="count">1 of 4</span></div><div class="shots"><figure><button type="button" data-zoom="shots/map-overview.jpg" aria-label="Enlarge: A whole ride: each day in its own colour, photos, camps, and the elevation profile, with a hop wherever a ferry or bus took over."><img src="shots/map-overview.jpg" alt="A whole ride: each day in its own colour, photos, camps, and the elevation profile, with a hop wherever a ferry or bus took over." loading="lazy"></button><figcaption>A whole ride: each day in its own colour, photos, camps, and the elevation profile, with a hop wherever a ferry or bus took over.</figcaption></figure><figure><button type="button" data-zoom="shots/map-dot.jpg" aria-label="Enlarge: Tap any GPS dot for the time (yours and the viewer's), speed, elevation and miles so far."><img src="shots/map-dot.jpg" alt="Tap any GPS dot for the time (yours and the viewer's), speed, elevation and miles so far." loading="lazy"></button><figcaption>Tap any GPS dot for the time (yours and the viewer's), speed, elevation and miles so far.</figcaption></figure><figure><button type="button" data-zoom="shots/map-camp.jpg" aria-label="Enlarge: A tent wherever you turned tracking off for the night."><img src="shots/map-camp.jpg" alt="A tent wherever you turned tracking off for the night." loading="lazy"></button><figcaption>A tent wherever you turned tracking off for the night.</figcaption></figure><figure><button type="button" data-zoom="shots/weather.jpg" aria-label="Enlarge: During a ride: the weather where you are, for the next few hours and tonight."><img src="shots/weather.jpg" alt="During a ride: the weather where you are, for the next few hours and tonight." loading="lazy"></button><figcaption>During a ride: the weather where you are, for the next few hours and tonight.</figcaption></figure></div></div><div><ul class="tlist"><li><b>Live position</b>, refreshed on its own, with a countdown to the next update.</li><li><b>Status at a glance</b>: Riding, No update for a while, Done riding for today, Starts on a date, Ride finished.</li><li><b>Each day in its own colour</b>, with distance and photo count per day.</li><li><b>Camp tents</b> and <b>teleport hops</b> (car, bus, train, ferry), which aren't counted as ridden.</li><li><b>Elevation profile</b> of what you've ridden, then the route ahead; it moves with the map.</li><li><b>Planned route</b> and <b>alternates</b>, <b>mi / km</b> and °F / °C, and a MapShare backup link.</li></ul><p class="tnote">Screenshots show the optional Google map; without a Google key the free map looks much the same.</p></div></div>
+  </div></section>
+  <section class="tsec" id="see-photos"><div class="wrap">
+    <h3>Photos</h3><p class="lead">Put photos in a Google Drive folder from your phone. They appear on the map where and when you took them.</p>
+    <div class="tgrid"><div><div class="pager"><button type="button" data-step="-1" aria-label="Previous screenshot">‹</button><button type="button" data-step="1" aria-label="Next screenshot">›</button><span class="count">1 of 2</span></div><div class="shots"><figure><button type="button" data-zoom="shots/map-photo.jpg" aria-label="Enlarge: On the map: tap a camera pin, step through that spot's photos."><img src="shots/map-photo.jpg" alt="On the map: tap a camera pin, step through that spot's photos." loading="lazy"></button><figcaption>On the map: tap a camera pin, step through that spot's photos.</figcaption></figure><figure><button type="button" data-zoom="shots/album.jpg" aria-label="Enlarge: The album: every photo large, with a map and the day's profile marking where it was taken."><img src="shots/album.jpg" alt="The album: every photo large, with a map and the day's profile marking where it was taken." loading="lazy"></button><figcaption>The album: every photo large, with a map and the day's profile marking where it was taken.</figcaption></figure></div></div><div><ul class="tlist"><li>Photos and videos, placed by their time and location.</li><li>A photo album page: one at a time, by day, with previous / next.</li><li>Viewers never need a Google account.</li></ul></div></div>
+  </div></section>
+  <section class="tsec" id="see-planner"><div class="wrap">
+    <h3>Offline planner</h3><p class="lead">On your phone at camp, no signal needed: how far, how much climbing, to anywhere ahead.</p>
+    <div class="tgrid"><div><div class="pager"><button type="button" data-step="-1" aria-label="Previous screenshot">‹</button><button type="button" data-step="1" aria-label="Next screenshot">›</button><span class="count">1 of 2</span></div><div class="shots"><figure><button type="button" data-zoom="shots/planner-ab.jpg" aria-label="Enlarge: Tap A and B on the route: distance, climb and descent between them."><img src="shots/planner-ab.jpg" alt="Tap A and B on the route: distance, climb and descent between them." loading="lazy"></button><figcaption>Tap A and B on the route: distance, climb and descent between them.</figcaption></figure><figure><button type="button" data-zoom="shots/planner-offline.jpg" aria-label="Enlarge: Offline view, in km: split at C to plan a stop, on maps saved to the phone."><img src="shots/planner-offline.jpg" alt="Offline view, in km: split at C to plan a stop, on maps saved to the phone." loading="lazy"></button><figcaption>Offline view, in km: split at C to plan a stop, on maps saved to the phone.</figcaption></figure></div></div><div><ul class="tlist"><li>Add it to your home screen; it works with no signal.</li><li><b>A = me</b> uses your location; <b>Split C</b> plans a stop; <b>A ⇄ B</b> for riding a route the other way.</li><li>A profile that zooms with the map.</li><li><b>Offline maps</b> for a corridor around each route, built for you by GitHub once a day, or now with <b>Build maps now</b>.</li></ul></div></div>
+  </div></section>
+  <section class="tsec" id="see-admin"><div class="wrap">
+    <h3>Admin</h3><p class="lead">Set up rides and routes from your phone, with your own password.</p>
+    <div class="tgrid"><div><div class="pager"><button type="button" data-step="-1" aria-label="Previous screenshot">‹</button><button type="button" data-step="1" aria-label="Next screenshot">›</button><span class="count">1 of 5</span></div><div class="shots"><figure><button type="button" data-zoom="shots/admin-rides.jpg" aria-label="Enlarge: Your rides: planned, live and archived."><img src="shots/admin-rides.jpg" alt="Your rides: planned, live and archived." loading="lazy"></button><figcaption>Your rides: planned, live and archived.</figcaption></figure><figure><button type="button" data-zoom="shots/admin-routes.jpg" aria-label="Enlarge: Routes for a ride: main or alternate, shown or hidden, which one you start on, and which way."><img src="shots/admin-routes.jpg" alt="Routes for a ride: main or alternate, shown or hidden, which one you start on, and which way." loading="lazy"></button><figcaption>Routes for a ride: main or alternate, shown or hidden, which one you start on, and which way.</figcaption></figure><figure><button type="button" data-zoom="shots/admin-preview.jpg" aria-label="Enlarge: Preview: a green dot where each route starts, a flag where it ends."><img src="shots/admin-preview.jpg" alt="Preview: a green dot where each route starts, a flag where it ends." loading="lazy"></button><figcaption>Preview: a green dot where each route starts, a flag where it ends.</figcaption></figure><figure><button type="button" data-zoom="shots/privacy.jpg" aria-label="Enlarge: Optional: make your map private with a password for family and friends."><img src="shots/privacy.jpg" alt="Optional: make your map private with a password for family and friends." loading="lazy"></button><figcaption>Optional: make your map private with a password for family and friends.</figcaption></figure><figure><button type="button" data-zoom="shots/update.jpg" aria-label="Enlarge: When there's a new version, one button updates your copy."><img src="shots/update.jpg" alt="When there's a new version, one button updates your copy." loading="lazy"></button><figcaption>When there's a new version, one button updates your copy.</figcaption></figure></div></div><div><ul class="tlist"><li><b>Rides</b>: name, start date, GPS interval and photo folder; past rides stay available.</li><li><b>Routes</b>: add GPX or KML files; elevation is added if a file has none.</li><li><b>Recorded tracks</b>: add the GPX your device recorded to fill gaps with your exact path.</li><li><b>Who can see your map</b>: public, or private with a password.</li><li><b>Updates</b>: your admin page tells you when there's a new version and installs it for you.</li></ul></div></div>
+  </div></section>
+  <section class="tsec" id="see-workshop"><div class="wrap">
+    <h3>Route workshop</h3><p class="lead">Tidy GPX files on your computer before a ride.</p>
+    <div class="tgrid"><div><div class="pager"><button type="button" data-step="-1" aria-label="Previous screenshot">‹</button><button type="button" data-step="1" aria-label="Next screenshot">›</button><span class="count">1 of 2</span></div><div class="shots"><figure><button type="button" data-zoom="shots/workshop.jpg" aria-label="Enlarge: Edit a route: rename, reverse, merge files, with the profile and climb."><img src="shots/workshop.jpg" alt="Edit a route: rename, reverse, merge files, with the profile and climb." loading="lazy"></button><figcaption>Edit a route: rename, reverse, merge files, with the profile and climb.</figcaption></figure><figure><button type="button" data-zoom="shots/workshop-notes.jpg" aria-label="Enlarge: A notes file: camps, huts, water and food as pins, listed beside the map."><img src="shots/workshop-notes.jpg" alt="A notes file: camps, huts, water and food as pins, listed beside the map." loading="lazy"></button><figcaption>A notes file: camps, huts, water and food as pins, listed beside the map.</figcaption></figure></div></div><div><ul class="tlist"><li>Split, cut out or keep a stretch, reverse, join and merge.</li><li>Spot where routes overlap.</li><li><b>Notes</b>: right-click the map to add water, food, camps, hazards. They go to your Garmin as waypoints, and to your planner. Only you see them.</li><li>Download a <b>Track</b> for your Garmin (split if it's too long) or a <b>Route</b> for MapShare.</li><li>Send routes straight into a ride.</li></ul></div></div>
+  </div></section>
+  <section class="tsec" id="see-setup"><div class="wrap">
+    <h3>Setup guide</h3><p class="lead">Step by step, with a check that tests every piece and says exactly what to fix.</p>
+    <div class="tgrid"><div><div class="shots"><figure><button type="button" data-zoom="shots/setup-check.jpg" aria-label="Enlarge: Check my setup: each piece tested, with what to fix if something's off."><img src="shots/setup-check.jpg" alt="Check my setup: each piece tested, with what to fix if something's off." loading="lazy"></button><figcaption>Check my setup: each piece tested, with what to fix if something's off.</figcaption></figure></div></div><div><ul class="tlist"><li>About an hour, mostly making free accounts.</li><li>An <b>Ask an AI</b> button on every step: copies a note to paste into Claude or ChatGPT with a screenshot.</li><li>Remembers where you got to.</li></ul></div></div>
+  </div></section>
+  <div class="wrap tend"><div class="ctas"><a class="btn go" href="../site/setup.html">Get your own copy</a><button class="btn alt" type="button" data-close>Back</button></div></div>
+</dialog>
+<dialog class="zoom" id="zoom" aria-label="Screenshot"><img alt=""></dialog>
 <script>
 {
   const svg = document.getElementById("ridge");
@@ -174,6 +239,39 @@ h2 { font-size: clamp(32px, 4.5vw, 44px); margin: 0 0 6px; font-weight: 700; }
   const ro = new ResizeObserver(draw);
   ro.observe(svg);
   draw();
+
+  // "Everything it can do": a full-screen tour; #see or #see-<section> opens it.
+  const tour = document.getElementById("tour"), zoom = document.getElementById("zoom");
+  function openTour(id) {
+    if (!tour.open) tour.showModal();
+    const t = id && document.getElementById(id);
+    tour.scrollTop = 0;
+    if (t) requestAnimationFrame(() => t.scrollIntoView({ block: "start" }));
+  }
+  function route() { const h = location.hash.slice(1); if (h === "see" || h.startsWith("see-")) openTour(h === "see" ? "" : h); }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="#see"]');
+    if (a) { e.preventDefault(); const h = a.getAttribute("href").slice(1); history.replaceState(null, "", "#" + h); openTour(h === "see" ? "" : h); return; }
+    if (e.target.closest("[data-close]")) { tour.close(); return; }
+    const z = e.target.closest("[data-zoom]");
+    if (z) { zoom.querySelector("img").src = z.dataset.zoom; zoom.querySelector("img").alt = z.getAttribute("aria-label").replace("Enlarge: ", ""); zoom.showModal(); }
+  });
+  zoom.addEventListener("click", () => zoom.close());
+  tour.addEventListener("close", () => { if (location.hash.startsWith("#see")) history.replaceState(null, "", location.pathname + location.search); });
+  window.addEventListener("hashchange", route);
+
+  // Screenshot carousels: ‹ › buttons, arrow keys, and a "2 of 4" count.
+  document.querySelectorAll(".pager").forEach((pg) => {
+    const box = pg.nextElementSibling, figs = [...box.children], count = pg.querySelector(".count");
+    const [prev, next] = pg.querySelectorAll("button");
+    const at = () => { let i = 0; figs.forEach((f, k) => { if (f.offsetLeft - box.offsetLeft <= box.scrollLeft + 8) i = k; }); return i; };
+    const show = () => { const i = box.scrollLeft + box.clientWidth >= box.scrollWidth - 4 ? figs.length - 1 : at(); count.textContent = `${i + 1} of ${figs.length}`; prev.disabled = i === 0; next.disabled = i === figs.length - 1; };
+    const go = (d) => { const i = Math.max(0, Math.min(figs.length - 1, at() + d)); box.scrollTo({ left: figs[i].offsetLeft - box.offsetLeft, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
+    prev.addEventListener("click", () => go(-1)); next.addEventListener("click", () => go(1));
+    box.tabIndex = 0; box.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); } if (e.key === "ArrowRight") { e.preventDefault(); go(1); } });
+    box.addEventListener("scroll", show, { passive: true }); new ResizeObserver(show).observe(box); show();
+  });
+  route();
 }
 </script>
 </body>
