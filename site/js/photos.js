@@ -326,6 +326,15 @@ function showPhoto(photo) {
 }
 
 function openPhotoWindow(photo, content) {
+  // Shrink the pop-up to the photo's width, so a tall photo isn't framed by
+  // white space (the ‹ › buttons and gaps take 68 px; text needs 240 px).
+  const im = content.querySelector(".photo-stage img");
+  if (im && im.naturalWidth && im.naturalHeight) {
+    const maxW = Math.min(400, window.innerWidth * 0.8);
+    const ph = parseFloat(content.style.getPropertyValue("--ph")) || 500;
+    const shown = im.naturalWidth * Math.min(1, ph / im.naturalHeight, (maxW - 68) / im.naturalWidth);
+    content.style.width = `${Math.round(Math.max(240, shown + 68))}px`;
+  }
   photoInfoWindow.setContent(content);
   photoInfoWindow.open({ map: window.tracker.map, anchor: photo._marker });
 }
