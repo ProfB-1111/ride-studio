@@ -75,15 +75,16 @@ dialog.tour::backdrop { background: rgba(0,0,0,.6); }
 .tsec h3 { font: 700 clamp(28px, 4vw, 38px)/1.05 "Barlow Condensed", "Arial Narrow", sans-serif; margin: 0 0 4px; }
 .tsec .lead { color: var(--muted); margin: 0 0 16px; max-width: 46em; }
 .tgrid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: clamp(18px, 3vw, 36px); align-items: start; }
-.shots { display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; }
-.shots figure { flex: 0 0 auto; margin: 0; scroll-snap-align: start; max-width: 100%; }
+.shots { display: flex; align-items: flex-start; gap: 12px; scrollbar-width: none; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; }
+.shots::-webkit-scrollbar { display: none; }
+.shots figure { flex: 0 0 100%; margin: 0; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; }
 .shots button { display: block; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #000; cursor: zoom-in; }
 .shots img { display: block; width: auto; height: auto; max-width: 100%; max-height: clamp(280px, 40vw, 460px); }
 .shots button { max-width: 100%; }
 .pager { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--muted); font-size: 14px; }
 .pager button { width: 44px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 20px; cursor: pointer; }
 .pager button:disabled { opacity: .35; cursor: default; }
-.shots figcaption { color: var(--muted); font-size: 14px; margin-top: 6px; max-width: 46ch; }
+.shots figcaption { color: var(--muted); font-size: 14px; margin-top: 6px; max-width: 46ch; text-align: center; }
 .tlist { margin: 0; padding-left: 18px; }
 .tlist li { margin: 0 0 8px; }
 .tlist li::marker { color: var(--route); }
@@ -91,7 +92,7 @@ dialog.tour::backdrop { background: rgba(0,0,0,.6); }
 .tend { padding-block: 32px calc(40px + env(safe-area-inset-bottom, 0px)); }
 dialog.zoom { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; background: rgba(5,10,8,.96); }
 dialog.zoom img { width: 100%; height: 100%; object-fit: contain; display: block; cursor: zoom-out; }
-@media (max-width: 860px) { .tgrid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .tgrid { grid-template-columns: minmax(0, 1fr); } .shots img { max-height: 62vh; } }
 @media (prefers-reduced-motion: reduce) { .pulse { display: none; } }
 </style>
 </head>
@@ -246,7 +247,7 @@ dialog.zoom img { width: 100%; height: 100%; object-fit: contain; display: block
     if (!tour.open) tour.showModal();
     const t = id && document.getElementById(id);
     tour.scrollTop = 0;
-    if (t) requestAnimationFrame(() => t.scrollIntoView({ block: "start" }));
+    if (t) requestAnimationFrame(() => { tour.scrollTop = t.offsetTop - tour.querySelector(".tour-bar").offsetHeight; });
   }
   function route() { const h = location.hash.slice(1); if (h === "see" || h.startsWith("see-")) openTour(h === "see" ? "" : h); }
   document.addEventListener("click", (e) => {
