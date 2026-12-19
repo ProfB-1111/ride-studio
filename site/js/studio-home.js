@@ -94,7 +94,10 @@
       } else if (p.es != null && ref == null) ref = p.es;
       if (i) { up.push(u); down.push(d); }
     });
-    return { lines: route.lines, totalM: route.totalM, pts, up, down, hasEle: pts.some((p) => p.e != null) };
+    // Totals the same way as the map's elevation profile (Geo.climbStats on the
+    // route's own elevations), so both pages show the same numbers.
+    const tot = Geo.climbStats(pts.map((p) => ({ d: p.m, e: p.e })));
+    return { lines: route.lines, totalM: route.totalM, pts, up, down, totUp: tot.up, totDown: tot.down, hasEle: pts.some((p) => p.e != null) };
   }
 
   // Index of the last point at or before m (binary search).
@@ -587,7 +590,7 @@
     const live = ride.status === "live";
     const pct = R.totalM ? Math.min(1, now / R.totalM) : 0;
     const toGo = Math.max(0, R.totalM - now);
-    const climbLeft = Math.max(0, R.up[R.up.length - 1] - upAt(R, now));
+    const climbLeft = now > 0 ? climbBetween(R, now, R.totalM).up : R.totUp;
     // Totals ridden so far.
     const ridden = S.days.reduce((s, d) => s + (d.meters || 0), 0);
     const cl = Geo.climbStats(S.days.ridden.map((p) => ({ d: p.m, e: p.e })));
@@ -595,7 +598,7 @@
     c += `<div class="card-h"><h2>Ride at a glance</h2><span class="when"></span></div>`;
     if (live) c += `<div class="tally"><b>${U.dist(ridden).toFixed(1)}</b><span> of ${fmtD(R.totalM)} ridden</span></div><div class="pair"><div><div class="k">Climbed</div><div class="v">↑ ${fmtE(cl.up)}</div></div><div><div class="k">Descended</div><div class="v">↓ ${fmtE(cl.down)}</div></div></div>`;
     else {
-      const tot = { up: R.up[R.up.length - 1], down: R.down[R.down.length - 1] };
+      const tot = { up: R.totUp, down: R.totDown };
       c += `<div class="tally"><b>${numD(R.totalM)}</b><span> ${U.distUnit()} planned${ride.startDate ? ` · ${keyLabel(ride.startDate)}` : ""}</span></div><div class="pair"><div><div class="k">Climb</div><div class="v">↑ ${fmtE(tot.up)}</div></div><div><div class="k">Descent</div><div class="v">↓ ${fmtE(tot.down)}</div></div></div>`;
       if (hasPlan(plan)) c += `<div class="note">${planText(plan)}</div>`;
     }
@@ -629,8 +632,8 @@
       c += strip(tiles, live ? done.length : -1, firstKey);
       if (live) c += `<div class="note">From your plan and ${restPerWeek} rest day${restPerWeek === 1 ? "" : "s"} a week. Take a rest day whenever you like; the finish date moves with it.</div>`;
       else {
-        const dOnly = plan.dist?.[1] ? Math.ceil(R.totalM / plan.dist[1]) : 0, cOnly = plan.climb?.[1] && R.hasEle ? Math.ceil(R.up[R.up.length - 1] / plan.climb[1]) : 0;
-        if (dOnly && cOnly) c += `<div class="note">${dOnly >= cOnly ? "Distance" : "Climbing"} sets the pace on this route: ${fmtD(R.totalM)} at up to ${fmtD(plan.dist[1])} a day takes ${dOnly} day${dOnly === 1 ? "" : "s"}, while ${fmtE(R.up[R.up.length - 1])} at up to ${fmtE10(plan.climb[1])} a day would take ${cOnly}.</div>`;
+        const dOnly = plan.dist?.[1] ? Math.ceil(R.totalM / plan.dist[1]) : 0, cOnly = plan.climb?.[1] && R.hasEle ? Math.ceil(R.totUp / plan.climb[1]) : 0;
+        if (dOnly && cOnly) c += `<div class="note">${dOnly >= cOnly ? "Distance" : "Climbing"} sets the pace on this route: ${fmtD(R.totalM)} at up to ${fmtD(plan.dist[1])} a day takes ${dOnly} day${dOnly === 1 ? "" : "s"}, while ${fmtE(R.totUp)} at up to ${fmtE10(plan.climb[1])} a day would take ${cOnly}.</div>`;
       }
     } else {
       c += `<div class="ringrow">${ring(pct)}<div><b>${live ? `Day ${dayNum}` : "Not started"}</b><small>${fmtD(toGo)} and ${fmtE(climbLeft)} of climbing to go</small><small>Set a daily plan in Base Camp for a finish date</small></div></div>`;
