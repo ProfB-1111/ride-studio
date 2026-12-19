@@ -393,44 +393,65 @@
     let ride;
     try { ride = await api("GET", `/rides/${encodeURIComponent(next.id)}`); } catch (e) { box.hidden = true; return; }
     const U = window.Units;
-    const dU = U ? U.distUnit() : "mi", eU = U ? U.elevUnit() : "ft";
-    const toD = (m) => (m == null ? "" : String(Math.round(U ? U.dist(m) : m / 1609.344)));
-    const toE = (m) => (m == null ? "" : String(Math.round(U ? U.elev(m) : m * 3.28084)));  // 0.1 m storage keeps whole feet exact
-    const fromD = (v) => (v === "" || !(Number(v) > 0) ? null : Number(v) * (U && U.metric ? 1000 : 1609.344));
-    const fromE = (v) => (v === "" || !(Number(v) > 0) ? null : Number(v) / (U && U.metric ? 1 : 3.28084));
+    const metric = () => !!(U && U.metric);
+    const toD = (m) => (m == null ? "" : String(Math.round(metric() ? m / 1000 : m / 1609.344)));
+    const toE = (m) => (m == null ? "" : String(Math.round(metric() ? m : m * 3.28084)));  // 0.1 m storage keeps whole feet exact
+    const fromD = (v) => (v === "" || !(Number(v) > 0) ? null : Number(v) * (metric() ? 1000 : 1609.344));
+    const fromE = (v) => (v === "" || !(Number(v) > 0) ? null : Number(v) / (metric() ? 1 : 3.28084));
     const plan = ride.dayPlan || {};
+    // What's in the form, in metres: kept across mi/km switches, so 70 mi
+    // shows as 113 km and comes back as 70 mi (only typed values are re-read).
+    const draft = { d0: plan.dist?.[0] ?? null, d1: plan.dist?.[1] ?? null, e0: plan.climb?.[0] ?? null, e1: plan.climb?.[1] ?? null };
+    const readForm = () => {
+      if (!$("nr-d0")) return;
+      [["d0", toD, fromD], ["d1", toD, fromD], ["e0", toE, fromE], ["e1", toE, fromE]].forEach(([k, to, from]) => {
+        const v = $(`nr-${k}`).value;
+        if (v !== to(draft[k])) draft[k] = from(v);
+      });
+    };
     let rest = plan.rest ?? 1;
     const when = live ? (ride.startDate ? `Started ${new Date(ride.startDate + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : "") : ride.startDate ? `Starts ${new Date(ride.startDate + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : "No start date yet";
-    box.innerHTML = `<h2></h2><p class="nr-sub"></p>
+    const draw = () => {
+      const dU = metric() ? "km" : "mi", eU = metric() ? "m" : "ft";
+      box.innerHTML = `<div class="nr-top"><h2></h2><div class="nr-units" role="group" aria-label="Units"><button type="button" data-u="imperial">mi</button><button type="button" data-u="metric">km</button></div></div><p class="nr-sub"></p>
       <div class="nr-grid">
         <b>Daily plan: distance (${dU})</b>
         <span>from</span><input id="nr-d0" type="number" inputmode="numeric" min="0" step="1" /><span>to</span><input id="nr-d1" type="number" inputmode="numeric" min="0" step="1" />
         <b>Daily plan: climbing (${eU})</b>
-        <span>from</span><input id="nr-e0" type="number" inputmode="numeric" min="0" step="100" /><span>to</span><input id="nr-e1" type="number" inputmode="numeric" min="0" step="100" />
+        <span>from</span><input id="nr-e0" type="number" inputmode="numeric" min="0" step="${metric() ? 50 : 100}" /><span>to</span><input id="nr-e1" type="number" inputmode="numeric" min="0" step="${metric() ? 50 : 100}" />
       </div>
       <b style="display:block;margin-top:12px;font-size:0.9rem;font-weight:600">Rest days per week</b>
       <div class="stepper"><button type="button" id="nr-minus" aria-label="One fewer rest day">−</button><output id="nr-rest" aria-live="polite"></output><button type="button" id="nr-plus" aria-label="One more rest day">+</button></div>
       <p class="hint">Only used for the "at a glance" cards on the Studio home, and you can change it any time. Each day ends at the top distance or the top climbing, whichever comes first.</p>
       <div class="nr-foot"><button id="nr-save" class="primary small" type="button">Save plan</button><span id="nr-msg" class="hint"></span></div>`;
-    box.querySelector("h2").textContent = `Upcoming ride: ${ride.name}`;
-    if (live) box.querySelector("h2").textContent = `Riding now: ${ride.name}`;
-    box.querySelector(".nr-sub").textContent = when;
-    $("nr-d0").value = toD(plan.dist?.[0]); $("nr-d1").value = toD(plan.dist?.[1]);
-    $("nr-e0").value = toE(plan.climb?.[0]); $("nr-e1").value = toE(plan.climb?.[1]);
-    const showRest = () => ($("nr-rest").value = $("nr-rest").textContent = String(rest));
-    showRest();
-    $("nr-minus").addEventListener("click", () => { rest = Math.max(0, rest - 1); showRest(); });
-    $("nr-plus").addEventListener("click", () => { rest = Math.min(3, rest + 1); showRest(); });
-    $("nr-save").addEventListener("click", (e) => busy(e.currentTarget, async () => {
-      const d = [fromD($("nr-d0").value), fromD($("nr-d1").value)], c = [fromE($("nr-e0").value), fromE($("nr-e1").value)];
-      if (d[0] != null && d[1] != null && d[0] > d[1]) throw new Error("The distance 'from' is more than 'to'");
-      if (c[0] != null && c[1] != null && c[0] > c[1]) throw new Error("The climbing 'from' is more than 'to'");
-      if (d[1] == null && c[1] == null) throw new Error("Fill in at least the top distance or the top climbing");
-      const saved = await api("PUT", `/admin/rides/${encodeURIComponent(ride.id)}`, { dayPlan: { dist: d[1] != null ? d : null, climb: c[1] != null ? c : null, rest } });
-      if (!saved.dayPlan) { $("nr-msg").textContent = "Your Worker doesn't keep the plan yet: paste the latest Worker code into Cloudflare (Update steps above), then save again."; $("nr-msg").className = "hint bad"; return; }
-      $("nr-msg").textContent = "✓ Saved";
-      $("nr-msg").className = "hint ok";
-    }));
+      box.querySelector("h2").textContent = `${live ? "Riding now" : "Upcoming ride"}: ${ride.name}`;
+      box.querySelector(".nr-sub").textContent = when;
+      $("nr-d0").value = toD(draft.d0); $("nr-d1").value = toD(draft.d1);
+      $("nr-e0").value = toE(draft.e0); $("nr-e1").value = toE(draft.e1);
+      box.querySelectorAll("[data-u]").forEach((b) => {
+        const on = (b.dataset.u === "metric") === metric();
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", String(on));
+        // mi/km: the same setting as the map's, remembered on this device.
+        b.addEventListener("click", () => { if (on || !U) return; readForm(); U.set(b.dataset.u === "metric"); draw(); });
+      });
+      const showRest = () => ($("nr-rest").value = $("nr-rest").textContent = String(rest));
+      showRest();
+      $("nr-minus").addEventListener("click", () => { rest = Math.max(0, rest - 1); showRest(); });
+      $("nr-plus").addEventListener("click", () => { rest = Math.min(3, rest + 1); showRest(); });
+      $("nr-save").addEventListener("click", (e) => busy(e.currentTarget, async () => {
+        readForm();
+        const d = [draft.d0, draft.d1], c = [draft.e0, draft.e1];
+        if (d[0] != null && d[1] != null && d[0] > d[1]) throw new Error("The distance 'from' is more than 'to'");
+        if (c[0] != null && c[1] != null && c[0] > c[1]) throw new Error("The climbing 'from' is more than 'to'");
+        if (d[1] == null && c[1] == null) throw new Error("Fill in at least the top distance or the top climbing");
+        const saved = await api("PUT", `/admin/rides/${encodeURIComponent(ride.id)}`, { dayPlan: { dist: d[1] != null ? d : null, climb: c[1] != null ? c : null, rest } });
+        if (!saved.dayPlan) { $("nr-msg").textContent = "Your Worker doesn't keep the plan yet: paste the latest Worker code into Cloudflare (Update steps above), then save again."; $("nr-msg").className = "hint bad"; return; }
+        $("nr-msg").textContent = "✓ Saved";
+        $("nr-msg").className = "hint ok";
+      }));
+    };
+    draw();
     box.hidden = false;
   }
 

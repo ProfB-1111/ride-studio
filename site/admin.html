@@ -119,6 +119,10 @@
   summary { cursor: pointer; color: var(--muted); min-height: 40px; display: flex; align-items: center; }
   .next-ride { border: 1px solid #3b5a8f; background: #17222e; border-radius: 12px; padding: 14px 16px; margin: 4px 0 6px; }
   .next-ride h2 { margin: 0; color: var(--text); font-size: 1.05rem; }
+  .next-ride .nr-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .nr-units { display: inline-flex; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .nr-units button { min-height: 34px; padding: 4px 12px; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 0.85rem; }
+  .nr-units button.on { background: var(--main); color: #fff; }
   .next-ride .nr-sub { color: var(--muted); font-size: 0.88rem; margin: 2px 0 10px; }
   .next-ride .nr-grid { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
   .next-ride .nr-grid > b { grid-column: 1 / -1; font-size: 0.9rem; font-weight: 600; margin-top: 6px; }
@@ -323,7 +327,7 @@
 <script src="js/geo.js?v=202612142344"></script>
 <script src="js/progress.js?v=202612160407"></script>
 <script src="js/fit.js?v=202612191016"></script>
-<script src="js/admin.js?v=202612191315"></script>
+<script src="js/admin.js?v=202612191332"></script>
 <script src="js/feedback.js?v=202612180529"></script>
 <script src="js/units.js?v=202612141238"></script>
 <script src="js/vendor/qrcode.js?v=202612190440"></script>
