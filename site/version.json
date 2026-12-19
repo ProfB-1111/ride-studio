@@ -7,6 +7,6 @@
     "Trackers: Garmin inReach (MapShare), or SPOT (beta).",
     "Photos: a Google Drive folder, or an iCloud Shared Album (beta). iPhone and iPad friendly.",
     "Optional: finished rides added as recorded tracks by themselves, from Garmin Connect or Ride with GPS (beta). Add GPX files also takes Garmin .FIT files.",
-    "Install Ride Studio as an app with tabs (Studio, Map, Plan, Go, Base Camp); followers can add the map to their home screen. The admin page is now Base Camp, and Change a service switches your tracker, map, photos or recorded tracks without a new setup."
+    "Install Ride Studio as an app with tabs (Studio, Map, Plan, Workshop, Go, Base Camp); followers can add the map to their home screen. The admin page is now Base Camp, and Change a service switches your tracker, map, photos or recorded tracks without a new setup."
   ]
 }

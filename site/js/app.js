@@ -2,7 +2,7 @@
  *
  * Two installable apps share this site:
  *   - Ride Studio (app.webmanifest, from the Studio page): the rider's app,
- *     with a tab bar: Studio, Map, Plan, Go, Base Camp.
+ *     with a tab bar: Studio, Map, Plan, Workshop, Go, Base Camp.
  *   - RideTracker (map.webmanifest, from the live map): for followers, the map
  *     alone, no tabs.
  * The tab bar only appears inside the installed rider app; in a browser the
@@ -66,7 +66,7 @@
     const head = which === "map" ? "Keep this map on your home screen" : "Ride Studio on your home screen";
     const lead = which === "map"
       ? "One tap to see where the ride is, like any other app."
-      : "One app with tabs for Studio, Map, Plan, Go and Base Camp. Sign in to Base Camp and download planner maps once inside the app" + (ios ? " (on iPhone, the app keeps its own sign-ins, separate from Safari)." : ".");
+      : "One app with tabs for Studio, Map, Plan, Workshop, Go and Base Camp. Sign in to Base Camp and download planner maps once inside the app" + (ios ? " (on iPhone, the app keeps its own sign-ins, separate from Safari)." : ".");
     d.innerHTML = `<h2>${head}</h2><p>${lead}</p><ol>${steps(which).map((s) => `<li>${s}</li>`).join("")}</ol><p><button type="button" data-close>OK</button></p>`;
     d.showModal ? d.showModal() : d.setAttribute("open", "");
   }
@@ -88,12 +88,14 @@
     map: '<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
     plan: '<path d="M3 19 8.5 9l4 6 3-4L21 19z"/><path d="M3 21h18"/>',
     go: '<path d="M4.5 11.2 19.5 4.5l-6.7 15-1.9-6.4z"/>',
+    workshop: '<path d="M5 18.5c3-1 3.5-5 7-6.5s4.5-4 7-6"/><circle cx="5" cy="18.5" r="1.8"/><circle cx="19" cy="6" r="1.8"/>',
     camp: '<path d="M12 4 3 20h18z"/><path d="M12 4v16M9 20l3-6 3 6"/>',
   };
   const TABS = [
-    ["studio", "Studio", "studio.html", /^(studio|album|routes|setup)\.html/],
+    ["studio", "Studio", "studio.html", /^(studio|album|setup)\.html/],
     ["map", "Map", "./", /^(index\.html)?(\?|$)/],
     ["plan", "Plan", "plan/", /^plan\//],
+    ["workshop", "Workshop", "routes.html", /^routes\.html/],
     ["go", "Go", "go.html", /^go\.html/],
     ["camp", "Base Camp", "admin.html", /^admin\.html/],
   ];
@@ -118,7 +120,7 @@
     .rs-tabs a { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #a9b8b1; text-decoration: none; -webkit-tap-highlight-color: transparent; }
     .rs-tabs a[aria-current] { color: #ff6a2b; }
     .rs-tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-    .rs-tabs span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .rs-tabs span { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
     dialog.rs-install { max-width: min(420px, calc(100vw - 32px)); border: 0; border-radius: 14px; padding: 20px 22px; background: #fff; color: #1c2226; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
     dialog.rs-install::backdrop { background: rgba(0,0,0,.45); }
     dialog.rs-install h2 { margin: 0 0 6px; font-size: 1.15rem; font-weight: 700; color: inherit; }
