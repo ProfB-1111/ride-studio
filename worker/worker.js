@@ -675,9 +675,11 @@ async function mapshareCheck() {
 // Worker also asks Ride with GPS what changed at most every 15 minutes when
 // someone opens the map, on the Cron Trigger if there is one, and on "Check now".
 //
-// A very long recording can need more CPU than a free Worker gets (10 ms). Such
-// a trip stays "pending", and the admin page finishes it the next time it's
-// opened, with the same code as "Add GPX files" (nothing to click).
+// New trips are queued ("pending") as soon as they're heard of, then turned
+// into tracks a few at a time. A free Worker gets 10 ms of CPU per run, about
+// an hour of 1-second points: longer recordings, and anything a run couldn't
+// finish, are added by the admin page the next time it's opened, with the
+// same code as "Add GPX files" (nothing to click).
 //
 // Settings (all four, from your API client page at ridewithgps.com/api/api_clients):
 //   RWGPS_API_KEY        text: "API key"
@@ -692,6 +694,9 @@ const RWGPS_CHECK_SECONDS = 900;
 const RWGPS_WINDOW_MS = 12 * 3600 * 1000; // a trip may start up to 12 h before or end 12 h after the ride
 const RWGPS_LOG = 30;
 const RWGPS_TRIES = 2; // Worker attempts per trip before leaving it to the admin page
+// GPX bytes one Worker run turns into tracks (a free Worker has 10 ms of CPU
+// per run: about 1 hour of 1-second points). Bigger files go to the admin page.
+const RWGPS_RUN_BYTES = 400000;
 // Riding only; a walk around camp or a drive to the start stays out
 // (it can still be added by hand from the admin page's list).
 const rwgpsRidden = (type) => /^(cycling|e_biking):/.test(type || "") && !/:(indoor|virtual)$/.test(type || "");
@@ -799,7 +804,7 @@ async function rwgpsWebhook(request, env, ctx) {
     .filter((n) => n.item_type === "trip" && (n.action === "created" || n.action === "updated") && auth && String(n.user_id ?? n.item_user_id) === String(auth.userId))
     .map((n) => Number(n.item_id)).filter(Number.isInteger))];
   if (notes.some((n) => n.item_type === "authorization")) ctx.waitUntil(env.RIDES.delete("rwgps:auth"));
-  if (auth && trips.length) ctx.waitUntil(rwgpsImportMany(env, auth, trips).catch(() => {}));
+  if (auth && trips.length) ctx.waitUntil(rwgpsQueue(env, auth, trips).then(() => rwgpsWork(env, auth)).catch(() => {}));
   return json({ ok: true, trips: trips.length });
 }
 
@@ -819,17 +824,13 @@ async function rwgpsSync(env) {
   const ids = [...new Set((data.items || [])
     .filter((x) => x.item_type === "trip" && (x.action === "created" || x.action === "updated"))
     .map((x) => Number(x.item_id)).filter(Number.isInteger))];
-  const result = ids.length ? await rwgpsImportMany(env, auth, ids) : [];
-  // Trips a webhook started but didn't finish (one more go, then the admin page).
-  for (const x of (await rwgpsState(env)).pending || []) {
-    if (ids.includes(x.id) || (x.tries || 0) >= RWGPS_TRIES) continue;
-    const ride = await getRide(env, x.ride).catch(() => null);
-    if (ride) result.push(await rwgpsAddTrip(env, auth, x.id, ride, x).catch((e) => ({ id: x.id, result: `error: ${e.message || e}` })));
-  }
-  const s2 = await rwgpsState(env); // re-read: imports write the log
+  if (ids.length) await rwgpsQueue(env, auth, ids);
+  // Every new trip is queued now, so the cursor can move on before any GPX work.
+  const s2 = await rwgpsState(env);
   s2.since = data.meta?.rwgps_datetime || new Date().toISOString();
   s2.checked = new Date().toISOString();
   await rwgpsSaveState(env, s2);
+  const result = await rwgpsWork(env, auth);
   return { connected: true, checked: s2.checked, trips: ids.length, result };
 }
 
@@ -847,9 +848,10 @@ async function rwgpsMaybeSync(env) {
   await rwgpsSync(env);
 }
 
-// Look the trips up in the user's recent list (no track points: cheap), then
-// download a GPX only for rides that fall within one of your rides.
-async function rwgpsImportMany(env, auth, ids) {
+// Look the trips up in the user's recent list (no track points: cheap) and
+// queue the ones that fall within one of your rides ("pending"), all at once,
+// before any GPX is read: a run that stops early loses nothing.
+async function rwgpsQueue(env, auth, ids) {
   const want = new Set(ids);
   const found = new Map();
   for (let page = 1; page <= 5 && found.size < want.size; page++) {
@@ -859,13 +861,89 @@ async function rwgpsImportMany(env, auth, ids) {
   }
   const rides = [];
   for (const r of await getIndex(env)) if (r.startUtc) rides.push(r);
-  const out = [];
+  const queue = [];
   for (const id of ids) {
     const trip = found.get(id);
-    if (!trip) { out.push({ id, result: "not found" }); continue; }
-    out.push(await rwgpsPlace(env, auth, trip, rides).catch((e) => ({ id, result: `error: ${e.message || e}` })));
+    if (!trip) continue;
+    const info = rwgpsSummary(trip);
+    const ride = rwgpsMatch(trip, rides);
+    if (!rwgpsRidden(trip.activity_type) || !ride) {
+      await rwgpsRemember(env, { ...info, result: ride ? "skipped" : "no ride", why: ride ? rwgpsKindText(info.type) : "outside every ride's dates" }, true);
+    } else queue.push({ ...info, ride: ride.id, rideName: ride.name });
+  }
+  if (!queue.length) return;
+  const s = await rwgpsState(env);
+  const old = new Map((s.pending || []).map((x) => [x.id, x]));
+  const done = new Map((s.log || []).filter((x) => x.result === "added").map((x) => [x.id, x]));
+  const now = new Date().toISOString();
+  // Heard of twice (webhook, then the catch-up check): nothing new to do. A
+  // trip edited on Ride with GPS (cropped, say) is read again and replaces
+  // its old version, as a re-upload would.
+  const same = (a, b) => a && a.updated && a.updated === b.updated;
+  queue.forEach((x) => {
+    if (same(done.get(x.id), x) || same(old.get(x.id), x)) return;
+    old.set(x.id, { ...x, tries: 0, big: false, at: now });
+  });
+  s.pending = [...old.values()].slice(-RWGPS_LOG);
+  s.unmatched = (s.unmatched || []).filter((x) => !old.has(x.id));
+  await rwgpsSaveState(env, s);
+}
+
+// Turn queued trips into recorded tracks, oldest first, while this run's
+// CPU allows. A file too big for one run is left (marked "big") for the
+// admin page, which adds it with the same code as "Add GPX files".
+async function rwgpsWork(env, auth) {
+  const out = [];
+  let budget = RWGPS_RUN_BYTES;
+  const todo = ((await rwgpsState(env)).pending || [])
+    .filter((x) => !x.big && (x.tries || 0) < RWGPS_TRIES)
+    .sort((a, b) => String(a.departed).localeCompare(String(b.departed)));
+  for (const x of todo) {
+    if (budget <= 0) break;
+    try {
+      const ride = await getRide(env, x.ride);
+      const gpx = await rwgpsGpxText(env, auth, x.id, RWGPS_RUN_BYTES);
+      if (gpx === null) { await rwgpsMark(env, x.id, { big: true }); out.push({ id: x.id, result: "left for the admin page (long recording)" }); continue; }
+      if (gpx.length > budget) break; // next run
+      budget -= gpx.length;
+      out.push(await rwgpsAddTrip(env, ride, x, gpx));
+    } catch (e) {
+      await rwgpsMark(env, x.id, { tries: (x.tries || 0) + 1, error: String(e.message || e) });
+      out.push({ id: x.id, result: `error: ${e.message || e}` });
+    }
   }
   return out;
+}
+
+async function rwgpsMark(env, id, fields) {
+  const s = await rwgpsState(env);
+  s.pending = (s.pending || []).map((x) => (x.id === id ? { ...x, ...fields } : x));
+  await rwgpsSaveState(env, s);
+}
+
+// The trip's GPX as text, or null if it's longer than max bytes (stops
+// downloading as soon as it knows).
+async function rwgpsGpxText(env, auth, tripId, max) {
+  const res = await fetch(`${RWGPS}/api/v1/trips/${tripId}.gpx`, {
+    headers: { Authorization: `Bearer ${auth.token}`, "x-rwgps-api-key": rwgpsConfig(env).apiKey, Accept: "application/gpx+xml", "User-Agent": "ride-studio-worker" },
+  });
+  if (!res.ok) throw httpError(502, `Ride with GPS returned ${res.status}`);
+  const len = Number(res.headers.get("Content-Length"));
+  if (len > max) { res.body?.cancel(); return null; }
+  const reader = res.body.getReader();
+  const parts = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.length;
+    if (n > max) { reader.cancel(); return null; }
+    parts.push(value);
+  }
+  const all = new Uint8Array(n);
+  let o = 0;
+  for (const p of parts) { all.set(p, o); o += p.length; }
+  return new TextDecoder().decode(all);
 }
 
 const rwgpsSpan = (trip) => {
@@ -880,6 +958,7 @@ function rwgpsSummary(trip) {
     type: trip.activity_type || "",
     departed: trip.departed_at || null,
     km: Math.round((Number(trip.distance) || 0) / 100) / 10,
+    updated: trip.updated_at || null,
     url: trip.html_url || `${RWGPS}/trips/${trip.id}`,
   };
 }
@@ -898,31 +977,16 @@ function rwgpsMatch(trip, rides) {
   return best;
 }
 
-async function rwgpsPlace(env, auth, trip, rides) {
-  const info = rwgpsSummary(trip);
-  const ride = rwgpsMatch(trip, rides);
-  if (!rwgpsRidden(trip.activity_type) || !ride) {
-    await rwgpsRemember(env, { ...info, result: ride ? "skipped" : "no ride", why: ride ? rwgpsKindText(info.type) : "outside every ride's dates" }, true);
-    return { id: info.id, result: ride ? "skipped" : "no ride" };
-  }
-  return rwgpsAddTrip(env, auth, trip.id, await getRide(env, ride.id), info);
-}
-
-// Download the trip's GPX and add it to this ride: the same path as the
-// admin page's "Add GPX files".
-async function rwgpsAddTrip(env, auth, tripId, ride, info) {
-  const base = { ...(info || { id: tripId, name: `Trip ${tripId}`, url: `${RWGPS}/trips/${tripId}` }), id: tripId, ride: ride.id, rideName: ride.name };
-  delete base.result; delete base.why; delete base.tries; delete base.at;
-  // Marked pending first: if this runs out of CPU, the admin page finishes it.
-  const s = await rwgpsState(env);
-  const prev = (s.pending || []).find((x) => x.id === tripId);
-  s.pending = [{ ...base, tries: (prev?.tries || 0) + 1, at: new Date().toISOString() }, ...(s.pending || []).filter((x) => x.id !== tripId)].slice(0, RWGPS_LOG);
-  await rwgpsSaveState(env, s);
-  const gpx = await rwgpsFetch(env, auth, `/api/v1/trips/${tripId}.gpx`, "gpx");
-  const { points, raw } = trailFromGpxText(gpx, `${tripId}.gpx`);
+// Add a trip's GPX to its ride: the same steps as the admin page's "Add GPX files".
+async function rwgpsAddTrip(env, ride, info, gpx) {
+  const base = { ...info, ride: ride.id, rideName: ride.name };
+  for (const k of ["result", "why", "tries", "at", "big", "error"]) delete base[k];
+  // Counted first: if this run runs out of CPU, the next one (or the admin page) knows.
+  await rwgpsMark(env, info.id, { tries: (info.tries || 0) + 1 });
+  const { points, raw } = trailFromGpxText(gpx, `${info.id}.gpx`);
   const saved = await addTrail(env, ride, points);
   await rwgpsRemember(env, { ...base, result: "added", by: "worker", points: points.length, raw });
-  return { id: tripId, result: "added", ride: ride.id, points: points.length, rideTrail: saved.trailPoints };
+  return { id: info.id, result: "added", ride: ride.id, points: points.length, rideTrail: saved.trailPoints };
 }
 
 // The admin page added a trip itself (pending, or "Add to this ride"): log it.
@@ -931,7 +995,7 @@ async function rwgpsDone(env, tripId, body) {
   const info = [...(s.pending || []), ...(s.unmatched || []), ...(s.log || [])].find((x) => x.id === tripId) || { id: tripId, name: `Trip ${tripId}`, url: `${RWGPS}/trips/${tripId}` };
   const ride = await getRide(env, String(body.ride || ""));
   const entry = { ...info, id: tripId, ride: ride.id, rideName: ride.name, result: "added", by: "admin page", points: Number(body.points) || 0, raw: Number(body.raw) || 0 };
-  delete entry.why; delete entry.tries;
+  for (const k of ["why", "tries", "big", "error"]) delete entry[k];
   await rwgpsRemember(env, entry);
   return rwgpsStatus(env);
 }
@@ -974,7 +1038,7 @@ async function rwgpsStatus(env) {
     log: s.log || [],
     unmatched: s.unmatched || [],
     // Left for the admin page: no Worker attempt is still due.
-    pending: (s.pending || []).filter((x) => (x.tries || 0) >= RWGPS_TRIES || Date.now() - Date.parse(x.at) > 120000),
+    pending: (s.pending || []).filter((x) => x.big || (x.tries || 0) >= RWGPS_TRIES || Date.now() - Date.parse(x.at) > 120000),
   };
 }
 

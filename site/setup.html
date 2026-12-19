@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Set up Ride Studio</title>
-<link rel="stylesheet" href="css/setup.css?v=202612190733" />
+<link rel="stylesheet" href="css/setup.css?v=202612190756" />
 </head>
 <body>
 <main class="guide">
@@ -212,7 +212,7 @@
   <section class="step" id="rwgps">
     <h2>Optional: recorded tracks by themselves <span class="tag-beta">Ride with GPS, beta</span></h2>
     <p>Your map joins your GPS pings with straight lines until you add the ride's recorded track (admin page → <b>Add GPX files</b>). This does that for you: when a finished ride reaches Ride with GPS (for example, sent there by Garmin Connect), the Worker adds its GPX to the right ride, exactly as if you had uploaded the file. It's free, and you can still add files by hand.</p>
-    <p class="beta"><b>Beta:</b> new in Ride Studio. Adding files by hand on the admin page is tried and tested. A very long recording can be too much for a free Cloudflare Worker to process at once; it's then added the next time you open your admin page, with nothing to click.</p>
+    <p class="beta"><b>Beta:</b> new in Ride Studio. Adding files by hand on the admin page is tried and tested. A free Cloudflare Worker can only process about an hour of riding at a time (recorded every second), so the Worker adds short rides itself and leaves full days for your admin page: the next time you open it, they're added by themselves, with nothing to click. Several days synced at once are all added in that one visit.</p>
     <ol>
       <li><b>Get your rides onto Ride with GPS:</b> make a free account at <a href="https://ridewithgps.com" target="_blank" rel="noopener">ridewithgps.com</a>. Garmin: in the <b>Garmin Connect</b> app, find <b>Connected Apps</b> (in Settings; Garmin moves it now and then) → <b>Ride with GPS</b> → connect, so each finished activity is sent there. Other devices and apps (Wahoo, Hammerhead, the Ride with GPS app) have the same kind of link.</li>
       <li><b>Make an API client</b> (your own, free; no approval needed): signed in to Ride with GPS, open <a href="https://ridewithgps.com/api/api_clients" target="_blank" rel="noopener">your API clients</a> → create a new one, named <code>Ride Studio</code>. In its settings:
@@ -233,7 +233,7 @@
         Then <b>Deploy</b>. Type the secrets straight into Cloudflare; never paste them anywhere else.</li>
       <li><b>Connect:</b> open your <a id="admin-url3" href="#">admin page</a> → a ride → <b>Recorded tracks</b> → <b>Connect Ride with GPS</b>, sign in to Ride with GPS and allow it. You come straight back.</li>
     </ol>
-    <p>From then on, each ride that reaches Ride with GPS during one of your rides' dates is added to that ride, usually within a minute. Walks, drives and indoor rides are left out; the admin page lists them with <b>Add to this ride</b> in case you want one. If a notice from Ride with GPS ever goes missing, the Worker catches up when someone opens your map (at most every 15 minutes), or right away with <b>Check now</b>.</p>
+    <p>From then on, each ride that reaches Ride with GPS during one of your rides' dates is added to that ride: short ones within a minute, full days when you next open your admin page. Walks, drives and indoor rides are left out; the admin page lists them with <b>Add to this ride</b> in case you want one. If a notice from Ride with GPS ever goes missing, the Worker catches up when someone opens your map (at most every 15 minutes), or right away with <b>Check now</b>.</p>
     <button class="ai" data-step="8">Ask an AI</button>
   </section>
 
