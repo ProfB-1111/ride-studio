@@ -5,7 +5,7 @@
  * the Worker are never touched. The planner (plan/) has its own, more
  * specific service worker that keeps it working offline.
  */
-const CACHE = "rs-app-v1";
+const CACHE = "rs-app-v2";
 const OFFLINE = new URL("offline.html", self.registration.scope).href;
 const KEEP = [OFFLINE, new URL("js/app.js", self.registration.scope).href, new URL("icons/rider-192.png", self.registration.scope).href];
 
@@ -23,10 +23,13 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (new URL(req.url).origin !== self.location.origin) return;
+  // Pages and the app script are always checked with the server ("no-cache":
+  // a quick "not modified" when nothing changed), so every tab shows the same,
+  // current version instead of a copy the phone kept from earlier.
   if (req.mode === "navigate") {
-    event.respondWith(fetch(req).catch(async () => (await caches.match(OFFLINE)) || Response.error()));
+    event.respondWith(fetch(new Request(req, { cache: "no-cache" })).catch(async () => (await caches.match(OFFLINE)) || Response.error()));
   } else if (KEEP.includes(req.url.split("?")[0])) {
-    // What the offline page itself needs.
-    event.respondWith(fetch(req).catch(async () => (await caches.match(req.url.split("?")[0])) || Response.error()));
+    // The app script and what the offline page itself needs.
+    event.respondWith(fetch(req, { cache: "no-cache" }).catch(async () => (await caches.match(req.url.split("?")[0])) || Response.error()));
   }
 });
