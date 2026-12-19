@@ -25,12 +25,43 @@
   .ext::after { content: " ↗"; color: var(--muted); }
   .fb a { display: inline-block; margin: 2px 0; }
   .note { color: var(--muted); font-size: 0.8rem; margin-top: 24px; }
+  .follow { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); margin: 0 0 6px; }
+  .follow .qr { width: 148px; height: 148px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #fff; cursor: zoom-in; display: block; }
+  .follow .qr svg { display: block; }
+  .follow h2 { margin: 0 0 4px; color: var(--text); font-size: 1.05rem; }
+  .follow-url { color: #8fb3ff; overflow-wrap: anywhere; font-size: 0.9rem; }
+  .follow-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .follow-btns button { font: 600 0.85rem var(--font); color: var(--text); background: #263035; border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; min-height: 40px; cursor: pointer; }
+  .follow-btns button:hover { border-color: #4f6f9f; }
+  .follow-msg { color: #9fe0ae; font-size: 0.82rem; min-height: 1.2em; margin-top: 4px; }
+  .follow-private { color: #f2c66b; font-size: 0.82rem; margin: 6px 0 0; }
+  #qr-big { position: fixed; inset: 0; z-index: 50; background: #fff; display: grid; place-items: center; align-content: center; gap: 12px; cursor: zoom-out; padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom); }
+  #qr-big p { color: #14181a; font: 600 1.1rem var(--font); margin: 0; text-align: center; }
+  #qr-big .qr-big-hint { color: #5d676c; font-weight: 400; font-size: 0.85rem; }
+  @media (max-width: 460px) { .follow { grid-template-columns: 1fr; justify-items: center; text-align: center; } .follow-btns { justify-content: center; } }
 </style>
 </head>
 <body>
 <main>
   <h1>Ride Studio</h1>
   <p class="sub">Every page and service for your tracker in one place. Bookmark this page.</p>
+  <section class="follow" id="follow" aria-label="Follow my ride">
+    <button class="qr" type="button" title="Show full screen to scan"></button>
+    <div>
+      <h2>Follow my ride</h2>
+      <a class="follow-url" href="./">your live map</a>
+      <p class="follow-private" hidden>Your map is private: people who scan this will be asked for the viewer password.</p>
+      <div class="follow-btns">
+        <button type="button" data-big>Show to scan</button>
+        <button type="button" data-copy>Copy link</button>
+        <button type="button" data-share>Share</button>
+        <button type="button" data-download>Download QR</button>
+      </div>
+      <div class="follow-msg" aria-live="polite"></div>
+    </div>
+  </section>
+  <div id="qr-big" hidden role="dialog" aria-label="QR code to follow my ride"><div class="qr-big-code"></div><p>Scan to follow my ride</p><p class="qr-big-hint">Tap anywhere to close</p></div>
+
 
   <h2>Follow the ride (what family and friends see)</h2>
   <div class="grid">
@@ -74,5 +105,7 @@
   }
 </script>
 <script src="js/feedback.js?v=202612180529"></script>
+<script src="js/vendor/qrcode.js?v=202612190440"></script>
+<script src="js/follow-qr.js?v=202612190440"></script>
 </body>
 </html>
