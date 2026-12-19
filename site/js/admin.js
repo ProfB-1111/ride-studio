@@ -1,5 +1,5 @@
 /**
- * admin.js — ride admin page (site/admin.html). Phone first.
+ * admin.js — ride Base Camp (site/admin.html). Phone first.
  *
  * Talks to the backend Worker with the admin password. Route and status
  * changes save immediately; name, date, photo folder and note use Save.
@@ -1328,7 +1328,7 @@
     }
   }
 
-  // Opening the admin page: ask for new rides, then finish what the Worker left.
+  // Opening Base Camp: ask for new rides, then finish what the Worker left.
   function atOnOpen() {
     if (at.checking) return at.checking;
     at.checking = (async () => {

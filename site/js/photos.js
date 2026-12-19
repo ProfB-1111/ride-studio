@@ -36,7 +36,7 @@ function ridePhotoFolderId() {
   return ride.photosFolderId || (ride.legacyDefaultPhotos ? LEGACY_DRIVE_FOLDER_ID : null);
 }
 
-// Photos count when taken between the ride's start and end (admin page:
+// Photos count when taken between the ride's start and end (Base Camp:
 // start date / archive time). Uploaded recorded tracks widen that to cover
 // the whole local days they span, so an early start or a late finish
 // still gets its photos.
@@ -53,7 +53,7 @@ function inRideWindow(utcMs) {
   return utcMs >= start && utcMs < end;
 }
 
-// Times removed on the admin page (accidental recordings).
+// Times removed on Base Camp (accidental recordings).
 function isRemoved(utcMs) {
   return (window.tracker.ride?.excluded || []).some((r) => utcMs >= Date.parse(r.from) && utcMs <= Date.parse(r.to));
 }

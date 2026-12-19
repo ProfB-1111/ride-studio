@@ -1,0 +1,145 @@
+/* Ride Studio as an app on the home screen.
+ *
+ * Two installable apps share this site:
+ *   - Ride Studio (app.webmanifest, from the Studio page): the rider's app,
+ *     with a tab bar: Studio, Map, Plan, Go, Base Camp.
+ *   - Ride map (map.webmanifest, from the live map): for followers, the map
+ *     alone, no tabs.
+ * The tab bar only appears inside the installed rider app; in a browser the
+ * pages look as they always have. Each app's start address says which one
+ * it is (?app=rider / ?app=map), remembered for that app window.
+ *
+ * Also: registers sw-app.js (a no-signal page that points to the planner),
+ * and RSApp.install(kind) for "Install" buttons (Android/desktop prompt, or
+ * the steps for iPhone and iPad).
+ */
+(function () {
+  "use strict";
+  const script = document.currentScript;
+  const base = new URL("../", script ? script.src : location.href).href; // the site folder
+  const rel = location.href.split("#")[0].slice(base.length);
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+
+  const ss = { get: (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
+  const q = new URLSearchParams(location.search).get("app");
+  if (q === "rider" || q === "map") ss.set("rs.app", q);
+  let kind = ss.get("rs.app");
+  if (!kind && standalone) {
+    // Opened from a home screen without our start address (older iPhones
+    // keep the page that was showing): the map page means a follower.
+    kind = /^(index\.html)?(\?|$)|^album\.html/.test(rel) ? "map" : "rider";
+    ss.set("rs.app", kind);
+  }
+
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register(base + "sw-app.js", { scope: base }).catch(() => {});
+  }
+
+  // ---------- install ----------
+  let prompt = null;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    prompt = e;
+    document.querySelectorAll("[data-rs-install]").forEach((b) => (b.hidden = false));
+  });
+  window.addEventListener("appinstalled", () => {
+    prompt = null;
+    document.querySelectorAll("[data-rs-install]").forEach((b) => (b.hidden = true));
+  });
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  function steps(which) {
+    const name = which === "map" ? "Ride map" : "Ride Studio";
+    if (ios) return [`Tap <b>Share</b> <span aria-hidden="true">(the square with an arrow)</span>. In Safari it's in the toolbar; in Chrome it's next to the address.`, "Scroll down and tap <b>Add to Home Screen</b>.", `Keep the name <b>${name}</b> and tap <b>Add</b>.`];
+    return ["Open your browser's menu (⋮ or ⋯).", "Tap <b>Install app</b> or <b>Add to Home screen</b>.", `Confirm. <b>${name}</b> appears with your other apps.`];
+  }
+
+  function showSteps(which) {
+    let d = document.getElementById("rs-install");
+    if (!d) {
+      d = document.createElement("dialog");
+      d.id = "rs-install";
+      d.className = "rs-install";
+      document.body.appendChild(d);
+      d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-close]")) d.close(); });
+    }
+    const head = which === "map" ? "Keep this map on your home screen" : "Ride Studio on your home screen";
+    const lead = which === "map"
+      ? "One tap to see where the ride is, like any other app."
+      : "One app with tabs for Studio, Map, Plan, Go and Base Camp. Sign in to Base Camp and download planner maps once inside the app" + (ios ? " (on iPhone, the app keeps its own sign-ins, separate from Safari)." : ".");
+    d.innerHTML = `<h2>${head}</h2><p>${lead}</p><ol>${steps(which).map((s) => `<li>${s}</li>`).join("")}</ol><p><button type="button" data-close>OK</button></p>`;
+    d.showModal ? d.showModal() : d.setAttribute("open", "");
+  }
+
+  async function install(which) {
+    if (prompt) {
+      const p = prompt;
+      prompt = null;
+      await p.prompt();
+      await p.userChoice.catch(() => null);
+      return;
+    }
+    showSteps(which);
+  }
+
+  // ---------- tab bar (inside the installed rider app only) ----------
+  const ICONS = {
+    studio: '<path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-5.5h-5V21H5a1 1 0 0 1-1-1z"/>',
+    map: '<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
+    plan: '<path d="M3 19 8.5 9l4 6 3-4L21 19z"/><path d="M3 21h18"/>',
+    go: '<path d="M4.5 11.2 19.5 4.5l-6.7 15-1.9-6.4z"/>',
+    camp: '<path d="M12 4 3 20h18z"/><path d="M12 4v16M9 20l3-6 3 6"/>',
+  };
+  const TABS = [
+    ["studio", "Studio", "studio.html", /^(studio|album|routes|setup)\.html/],
+    ["map", "Map", "./", /^(index\.html)?(\?|$)/],
+    ["plan", "Plan", "plan/", /^plan\//],
+    ["go", "Go", "go.html", /^go\.html/],
+    ["camp", "Base Camp", "admin.html", /^admin\.html/],
+  ];
+
+  function tabBar() {
+    const nav = document.createElement("nav");
+    nav.className = "rs-tabs";
+    nav.setAttribute("aria-label", "Ride Studio");
+    nav.innerHTML = TABS.map(([k, label, href, re]) => {
+      const on = re.test(rel);
+      return `<a href="${base}${href}"${on ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg><span>${label}</span></a>`;
+    }).join("");
+    document.body.appendChild(nav);
+    document.documentElement.classList.add("rs-tabbed");
+  }
+
+  const css = document.createElement("style");
+  css.textContent = `
+    html.rs-tabbed { --rs-tabs-h: calc(56px + env(safe-area-inset-bottom, 0px)); }
+    html.rs-tabbed body { box-sizing: border-box; padding-bottom: var(--rs-tabs-h) !important; }
+    .rs-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2147483000; display: flex; height: var(--rs-tabs-h); padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: border-box; background: #0e1714; border-top: 1px solid #22332c; font: 500 11px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .rs-tabs a { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #a9b8b1; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+    .rs-tabs a[aria-current] { color: #ff6a2b; }
+    .rs-tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+    .rs-tabs span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    dialog.rs-install { max-width: min(420px, calc(100vw - 32px)); border: 0; border-radius: 14px; padding: 20px 22px; background: #fff; color: #1c2226; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+    dialog.rs-install::backdrop { background: rgba(0,0,0,.45); }
+    dialog.rs-install h2 { margin: 0 0 6px; font-size: 1.15rem; font-weight: 700; color: inherit; }
+    dialog.rs-install p { color: inherit; }
+    dialog.rs-install ol { padding-left: 1.3em; margin: 10px 0; }
+    dialog.rs-install li { margin: 6px 0; }
+    dialog.rs-install button { font: inherit; font-weight: 700; padding: 9px 18px; border-radius: 9px; border: 0; background: #ff6a2b; color: #111; }
+    @media (prefers-color-scheme: dark) { dialog.rs-install { background: #1b2125; color: #e6e9e7; } }
+  `;
+  document.head.appendChild(css);
+
+  function ready() {
+    if (standalone && kind === "rider") tabBar();
+    // "Install" buttons: hidden inside an installed app.
+    document.querySelectorAll("[data-rs-install]").forEach((b) => {
+      b.hidden = standalone;
+      b.addEventListener("click", (e) => { e.preventDefault(); install(b.dataset.rsInstall || "rider"); });
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready);
+  else ready();
+
+  window.RSApp = { standalone, kind, install, ios };
+})();

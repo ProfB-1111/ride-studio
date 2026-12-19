@@ -50,6 +50,23 @@ body.free-maps .g-only { display: none; }
 
 /* Tracking device choice (SPOT is beta) */
 [data-src][hidden] { display: none; }
+body.change-mode main > section.step:not(#change), body.change-mode .intro > p:not(.change-keep) { display: none; }
+body.change-mode #change { display: block; }
+.vars.now td:nth-child(2) { font-weight: 600; }
+body.change-mode #change > h2 { display: none; }
+@media (max-width: 640px) {
+  .vars.now tr:first-child { display: none; }
+  .vars.now tr { display: block; padding: 10px 0; border-top: 1px solid var(--line); }
+  .vars.now td { display: block; border: 0; padding: 2px 0; }
+  .vars.now td:first-child { color: var(--muted); font-size: 0.85em; }
+  .vars.now td:nth-child(2)::before { content: "Now: "; font-weight: 400; color: var(--muted); }
+  .vars.now { border: 0; }
+}
+.vars.now select { font: inherit; padding: 4px 6px; border-radius: 6px; max-width: 100%; }
+.recipe { margin-top: 14px; }
+.recipe h3 { margin: 18px 0 6px; }
+.recipe .remove { color: var(--bad); }
+
 #autosrc { font: inherit; padding: 6px 8px; border-radius: 6px; }
 .tag-beta { font-size: 0.7em; font-weight: 700; vertical-align: middle; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(184, 150, 46, 0.8); color: #9a7a14; white-space: nowrap; }
 .beta { background: rgba(255, 196, 0, 0.12); border: 1px solid rgba(255, 196, 0, 0.4); border-radius: 8px; padding: 8px 12px; }

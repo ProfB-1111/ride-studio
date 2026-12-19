@@ -81,7 +81,7 @@
 
   // One chained route: lines [{coords, cum, offset}], totalM; plus a flat
   // point list for the profile and stats.
-  // start: { features, reverse } — where the ride starts (set on the admin page)
+  // start: { features, reverse } — where the ride starts (set on Base Camp)
   function chainRoute(features, name, role, start) {
     const days = Progress.build([], features, () => [], [], start);
     const route = days.route;
@@ -538,7 +538,7 @@
     const W = svg.clientWidth || 360, H = svg.clientHeight || 120;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     if (!r || !r.hasEle) {
-      svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="pf-axis">${r ? "No elevation for this route (add it on the admin page)" : ""}</text>`;
+      svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="pf-axis">${r ? "No elevation for this route (add it on Base Camp)" : ""}</text>`;
       return;
     }
     const [v0, v1] = viewOf(r);
@@ -842,7 +842,7 @@
         return buildMsg("That admin password didn't work. Try again:");
       }
       if (e.status === 501) return buildMsg(`One-tap builds aren't set up yet, so ${ghLink()}.`);
-      if (/token/i.test(e.message)) return buildMsg(`${escH(e.message)}. The admin page shows how to renew it; for now, ${ghLink()}.`);
+      if (/token/i.test(e.message)) return buildMsg(`${escH(e.message)}. The Base Camp shows how to renew it; for now, ${ghLink()}.`);
       return buildMsg(`${escH(e.message)}. You can also ${ghLink()}.`);
     }
     watchBuild(Date.now());
@@ -862,7 +862,7 @@
           await setBasemap();
           renderRouteList();
           const left = run.tokenExpires ? Math.ceil((Date.parse(run.tokenExpires) - Date.now()) / 86400000) : null;
-          buildMsg("Maps are ready. Tick a route under Offline to keep its map on the phone." + (left != null && left <= 30 ? ` (The GitHub token behind this button expires in ${left} day${left === 1 ? "" : "s"}; the admin page shows how to renew it.)` : ""));
+          buildMsg("Maps are ready. Tick a route under Offline to keep its map on the phone." + (left != null && left <= 30 ? ` (The GitHub token behind this button expires in ${left} day${left === 1 ? "" : "s"}; Base Camp shows how to renew it.)` : ""));
           return toast("Maps ready");
         }
         buildMsg(`Building maps: ${!ours ? "starting" : run.status === "queued" ? "waiting for GitHub" : "running"} (${mins} min). Usually 2–5 minutes; you can keep using the planner.`);
@@ -1029,7 +1029,7 @@
     const mains = ok.filter((x) => x.meta.role !== "alt");
     S.routes = [];
     const labelOf = (meta) => meta.fileName || meta.name || meta.id;
-    // Where the ride starts, as chosen on the admin page (else worked out).
+    // Where the ride starts, as chosen on Base Camp (else worked out).
     const st = S.ride.start && mains.find((x) => x.meta.id === S.ride.start.route);
     const start = st ? { features: st.geo.features, reverse: !!S.ride.start.reverse } : null;
     if (mains.length === 1) S.routes.push(Object.assign(chainRoute(mains[0].geo.features, labelOf(mains[0].meta), "main", start), { rid: mains[0].meta.id, label: labelOf(mains[0].meta) }));

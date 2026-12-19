@@ -12,7 +12,7 @@ never reaches anyone.
    with the previous Worker until it's updated (riders paste it in by hand).
 4. Push `main`, then publish: `git push origin main:release`.
 
-Riders' admin pages then show "Update available", labelled "website only" or
+Riders' Base Camps then show "Update available", labelled "website only" or
 "website + Cloudflare Worker". Changes under `.github/` can't be copied by the
 update (GitHub doesn't let workflows change workflows); avoid them, or say in
 the notes what to copy by hand.

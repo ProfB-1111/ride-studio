@@ -9,7 +9,7 @@ Pages you get:
 - **Photo album**: every photo and video from a ride (`site/album.html`)
 - **Offline planner**: a phone app (add it to your home screen) for distance and climbing between two points on your route, with offline maps GitHub builds for you (`site/plan/`)
 - **Ride Studio**: one page linking every page and service; bookmark it (`site/studio.html`)
-- **Route workshop**: load GPX files, then split, join, reverse, trim, recolour and add notes, and download them as tracks (for your Garmin) or routes (for MapShare); works on its own, and can send routes straight into a ride once you're signed in on the admin page (`site/routes.html`)
+- **Route workshop**: load GPX files, then split, join, reverse, trim, recolour and add notes, and download them as tracks (for your Garmin) or routes (for MapShare); works on its own, and can send routes straight into a ride once you're signed in on Base Camp (`site/routes.html`)
 - **Go somewhere**: search for a place (or tap the map) and get bike routes from BRouter, with distance and climbing, as a GPX for your GPS; uses Google search with a Google Maps key, OpenStreetMap search otherwise (`site/go.html`)
 - **Setup guide**: step-by-step instructions with copy buttons and a "Check my setup" button (`site/setup.html`)
 
@@ -24,17 +24,17 @@ The setup guide takes it from there. If you use an AI helper (Claude, ChatGPT), 
 
 ## Private or public
 
-Your map is public by default (anyone with the link). On the admin page you can make it private with a password for family and friends, and switch back any time.
+Your map is public by default (anyone with the link). On Base Camp you can make it private with a password for family and friends, and switch back any time.
 
 ## Updates
 
-When a new version is out, your admin page says so, with what's new and whether it's "website only" (one button) or also needs new Worker code pasted into Cloudflare (step-by-step, on the same page). Your settings and rides are never touched, and **Actions → Undo last update** puts the previous version back.
+When a new version is out, Base Camp says so, with what's new and whether it's "website only" (one button) or also needs new Worker code pasted into Cloudflare (step-by-step, on the same page). Your settings and rides are never touched, and **Actions → Undo last update** puts the previous version back.
 
 ## Photos from an iPhone
 
 Google Drive is preferred and tested: the free Google Drive app uploads straight from an iPhone's camera roll. iPhone videos (`IMG_1234.MOV`) are placed by the recording time inside the file. Photos with no time inside (screenshots, some edited or messaged copies) still show, at an approximate spot.
 
-An **iCloud Shared Album** shared with anyone with the link (Public Website on older iPhones) also works (beta): paste its link where the admin page asks for the photo folder. Apple has no official way to read shared albums, so the Worker reads the album's public website; if Apple changes it, photos stop showing until the Worker is updated.
+An **iCloud Shared Album** shared with anyone with the link (Public Website on older iPhones) also works (beta): paste its link where Base Camp asks for the photo folder. Apple has no official way to read shared albums, so the Worker reads the album's public website; if Apple changes it, photos stop showing until the Worker is updated.
 
 ## SPOT trackers (beta)
 
@@ -42,16 +42,24 @@ Ride Studio can follow a SPOT (Gen4, SPOT X and others with an XML Feed) instead
 
 ## Recorded tracks by themselves (beta)
 
-Optional. Your map joins GPS pings with straight lines until a ride's recorded track is added on the admin page. The Worker can do that by itself, from either:
+Optional. Your map joins GPS pings with straight lines until a ride's recorded track is added on Base Camp. The Worker can do that by itself, from either:
 
-- **Garmin Connect**: one Personal API key from Garmin Connect's settings, added to the Worker as the secret `GARMIN_CONNECT_KEY`. No new account. Garmin doesn't announce new activities, so the Worker asks when the admin page opens and at most every 15 minutes while someone has the map open. Keys expire (a year at most); the admin page says when to make a new one.
-- **Ride with GPS**: your own free API client (four values into Cloudflare), then **Connect Ride with GPS** on the admin page. Ride with GPS tells the Worker about each new ride.
+- **Garmin Connect**: one Personal API key from Garmin Connect's settings, added to the Worker as the secret `GARMIN_CONNECT_KEY`. No new account. Garmin doesn't announce new activities, so the Worker asks when Base Camp opens and at most every 15 minutes while someone has the map open. Keys expire (a year at most); Base Camp says when to make a new one.
+- **Ride with GPS**: your own free API client (four values into Cloudflare), then **Connect Ride with GPS** on Base Camp. Ride with GPS tells the Worker about each new ride.
 
-Either way, each finished ride inside one of your rides' dates is added exactly as **Add GPX files** would add it (a Garmin .FIT file goes through the same steps as a GPX). Walks, drives and indoor rides are left out; the admin page offers them with **Add to this ride**. A free Worker has little CPU time per run, so it adds short rides itself and queues full days; the admin page adds those the next time it's opened, all at once and with nothing to click. Setup: "Recorded tracks by themselves" in the setup guide.
+Either way, each finished ride inside one of your rides' dates is added exactly as **Add GPX files** would add it (a Garmin .FIT file goes through the same steps as a GPX). Walks, drives and indoor rides are left out; Base Camp offers them with **Add to this ride**. A free Worker has little CPU time per run, so it adds short rides itself and queues full days; Base Camp adds those the next time it's opened, all at once and with nothing to click. Setup: "Recorded tracks by themselves" in the setup guide.
+
+## Ride Studio as an app
+
+On a phone, open your Ride Studio page and tap **Install the Ride Studio app**: one app on your home screen with tabs for Studio, Map, Plan, Go and Base Camp (Base Camp is the password page where you set up rides and settings, `site/admin.html`). In a normal browser the pages look as before. People following your ride get their own, simpler app: **Add to home screen** on the live map puts just the map on their phone. On iPhone an installed app keeps its own sign-ins, so sign in to Base Camp and download planner maps once inside it.
+
+## Changing a service later
+
+Switching from Garmin to SPOT, from the free map to Google Maps, between photo sources, or between Garmin Connect and Ride with GPS doesn't mean setting up again: Base Camp → **Change a service** (or `setup.html#change`) shows what your tracker uses now and only the steps to switch, including which old settings to delete.
 
 ## Feedback
 
-Something not working, or an idea? Use **Send feedback** on your admin page or Ride Studio page, or [open a form here](https://github.com/ProfB-1111/ride-studio/issues/new/choose). For open questions or to share a ride, use [Discussions](https://github.com/ProfB-1111/ride-studio/discussions). It's public, so never post passwords, keys or your Worker's address.
+Something not working, or an idea? Use **Send feedback** on Base Camp or Ride Studio page, or [open a form here](https://github.com/ProfB-1111/ride-studio/issues/new/choose). For open questions or to share a ride, use [Discussions](https://github.com/ProfB-1111/ride-studio/discussions). It's public, so never post passwords, keys or your Worker's address.
 
 ## Cost
 
@@ -60,7 +68,7 @@ Free. GitHub Pages, Cloudflare Workers, Garmin MapShare, SPOT's XML Feed, Garmin
 ## What's where (for the curious)
 
 - `site/settings.js`: the website-side settings (your Worker's address, and your MapShare name for the backup link; empty with SPOT)
-- `site/version.json`: which version of the kit this is (the admin page compares it with the latest)
+- `site/version.json`: which version of the kit this is (Base Camp compares it with the latest)
 - `.github/workflows/update.yml` / `undo-update.yml`: get the latest version / put the previous one back
 - `worker/worker.js`: the small backend that runs on Cloudflare; its settings (MapShare name or SPOT Feed ID, keys, admin password, optional Garmin Connect key or Ride with GPS client) live in Cloudflare
 - Map data © OpenStreetMap contributors; terrain map © OpenTopoMap (CC-BY-SA); weather and elevation from Open-Meteo

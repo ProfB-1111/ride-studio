@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Live map · Ride Studio</title>
 <link rel="stylesheet" href="css/style.css?v=202612180742" />
+<link rel="manifest" href="map.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="icons/map-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride map" />
 </head>
 <body>
 
@@ -19,6 +25,7 @@
   </header>
   <nav class="toplinks" aria-label="More">
     <a id="album-link" href="album.html">Photo album</a>
+    <a href="#" data-rs-install="map" hidden>Add to home screen</a>
     <a data-mapshare-link href="https://share.garmin.com/" target="_blank" rel="noopener">Garmin MapShare ↗ <span class="toplinks-note">(backup if this page has trouble)</span></a>
   </nav>
 
@@ -97,5 +104,6 @@
 
   <!-- Google Maps JS API (restricted key; billing on, daily quota capped) -->
   <script>trackerBoot("initMap");</script>
+<script src="js/app.js?v=202612191016"></script>
 </body>
 </html>

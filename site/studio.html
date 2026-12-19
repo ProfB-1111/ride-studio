@@ -8,6 +8,9 @@
 <style>
   :root { --bg: #14181a; --panel: #1d2326; --line: #2f383c; --text: #e7e9e5; --muted: #9aa4a8; --blue: #1e4fb4; --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: dark; }
   [hidden] { display: none !important; }
+  .install-app { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 10px 12px; margin: 0 0 14px; border: 1px solid #ff6a2b; border-radius: 12px; background: #1f2a25; color: var(--text); font: inherit; cursor: pointer; }
+  .install-app img { border-radius: 10px; }
+  .install-app:hover { background: #24322c; }
   * { box-sizing: border-box; min-width: 0; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); }
   main { max-width: 760px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
@@ -40,11 +43,18 @@
   #qr-big .qr-big-hint { color: #5d676c; font-weight: 400; font-size: 0.85rem; }
   @media (max-width: 460px) { .follow { grid-template-columns: 1fr; justify-items: center; text-align: center; } .follow-btns { justify-content: center; } }
 </style>
+<link rel="manifest" href="app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
 </head>
 <body>
 <main>
   <h1>Ride Studio</h1>
-  <p class="sub">Every page and service for your tracker in one place. Bookmark this page.</p>
+  <p class="sub">Every page and service for your tracker in one place. Bookmark this page, or install it as an app.</p>
+  <button class="install-app" type="button" data-rs-install="rider" hidden><img src="icons/rider-192.png" alt="" width="44" height="44" /><span><b>Install the Ride Studio app</b><br /><span class="ds">On your home screen, with tabs for Studio, Map, Plan, Go and Base Camp</span></span></button>
   <section class="follow" id="follow" aria-label="Follow my ride">
     <button class="qr" type="button" title="Show full screen to scan"></button>
     <div>
@@ -72,7 +82,7 @@
 
   <h2>Plan and manage</h2>
   <div class="grid">
-    <a class="card" href="admin.html"><span class="ic">⚙️</span><span><span class="nm">Admin</span><br><span class="ds">Rides, routes, start, photo folder, privacy</span></span><span class="tag">password</span></a>
+    <a class="card" href="admin.html"><span class="ic">🏕️</span><span><span class="nm">Base Camp</span><br><span class="ds">Rides, routes, start, photo folder, privacy</span></span><span class="tag">password</span></a>
     <a class="card" href="routes.html"><span class="ic">✂️</span><span><span class="nm">Route workshop</span><br><span class="ds">Edit, split, join, notes, GPX downloads, send to tracker</span></span></a>
     <a class="card" href="go.html"><span class="ic">📍</span><span><span class="nm">Go somewhere</span><br><span class="ds">Search a place, bike routes, GPX for your GPS</span></span><span class="tag">needs signal</span></a>
     <a class="card" href="plan/"><span class="ic">⛺</span><span><span class="nm">Offline planner</span><br><span class="ds">Plan the next day at camp, no signal needed</span></span><span class="tag off">offline</span></a>
@@ -107,5 +117,6 @@
 <script src="js/feedback.js?v=202612180529"></script>
 <script src="js/vendor/qrcode.js?v=202612190440"></script>
 <script src="js/follow-qr.js?v=202612190440"></script>
+<script src="js/app.js?v=202612191016"></script>
 </body>
 </html>

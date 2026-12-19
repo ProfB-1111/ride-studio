@@ -7,6 +7,12 @@
 <!-- Send the full page address to Google, so the key's website restriction (your site/*) matches Places requests too. -->
 <meta name="referrer" content="no-referrer-when-downgrade" />
 <link rel="stylesheet" href="css/go.css?v=202612181010" />
+<link rel="manifest" href="app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
 </head>
 <body>
   <header class="gbar">
@@ -79,5 +85,6 @@
   <script src="js/go.js?v=202612181010"></script>
   <script>window.trackerLoadMaps("initGoMap").catch(() => { document.getElementById("map").textContent = "The map couldn't load. Check your internet connection and reload."; });</script>
   <script src="js/ios.js?v=202612181140"></script>
+<script src="js/app.js?v=202612191016"></script>
 </body>
 </html>

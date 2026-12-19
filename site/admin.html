@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="robots" content="noindex" />
-<title>Admin · Ride Studio</title>
+<title>Base Camp · Ride Studio</title>
 <style>
   :root {
     --bg: #14181a; --panel: #1d2326; --line: #2f383c; --text: #e7e9e5; --muted: #9aa4a8;
@@ -122,12 +122,18 @@
 .setup-notice { position: relative; z-index: 50; background: #fff3cd; color: #3b2f00; padding: 12px 16px; font: 15px/1.4 system-ui, sans-serif; border-bottom: 1px solid #e0c97a; }
 .setup-notice a { color: #1e4fb4; font-weight: 600; }
 </style>
+<link rel="manifest" href="app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
 </head>
 <body>
 <main>
   <!-- Sign in -->
   <section id="view-login" hidden>
-    <h1>Ride admin</h1>
+    <h1>Base Camp</h1>
     <form id="login-form">
       <label for="login-url">Backend address</label>
       <input id="login-url" type="url" placeholder="https://ride-tracker.….workers.dev" autocomplete="off" required />
@@ -163,6 +169,7 @@
       <p id="priv-msg" class="hint"></p>
     </div>
     <p class="hint"><a href="./" id="public-link">Open the public map</a> · <a href="album.html">Photo album</a> · <a href="plan/">Offline planner</a> · <a href="routes.html">Route workshop</a> · <a href="go.html">Go somewhere</a> · <a href="setup.html">Setup guide</a> · <a href="studio.html"><b>Ride Studio</b></a> · <span id="kit-version"></span> <button id="btn-logout" class="back" type="button" style="font:inherit;color:var(--alt);text-decoration:underline">Sign out</button></p>
+    <p class="hint small">Switching your tracker, map, photos or recorded tracks? <a href="setup.html#change">Change a service</a></p>
     <p class="hint small">Send feedback: <span class="feedback-links"></span></p>
   </section>
 
@@ -256,9 +263,10 @@
 <script src="js/boot.js"></script>
 <script src="js/geo.js?v=202612142344"></script>
 <script src="js/progress.js?v=202612160407"></script>
-<script src="js/fit.js?v=202612190938"></script>
-<script src="js/admin.js?v=202612190938"></script>
+<script src="js/fit.js?v=202612191016"></script>
+<script src="js/admin.js?v=202612191016"></script>
 <script src="js/feedback.js?v=202612180529"></script>
   <script src="js/ios.js?v=202612181140"></script>
+<script src="js/app.js?v=202612191016"></script>
 </body>
 </html>

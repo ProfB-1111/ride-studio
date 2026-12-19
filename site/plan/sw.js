@@ -4,12 +4,12 @@
 // there's signal and served from the cache when there isn't. Map libraries,
 // fonts and map icons from the CDNs are cached once and reused. Rides,
 // routes and the downloaded map are stored by plan.js itself ("plan-data").
-const APP_CACHE = "plan-app-v35";
+const APP_CACHE = "plan-app-v36";
 const LIB_CACHE = "plan-lib-v1";
 const NET_TIMEOUT_MS = 3500;
 
 const APP_FILES = ["./", "index.html", "plan.js", "plan.css", "manifest.webmanifest", "icon-192.png", "icon-512.png",
-  "../js/units.js", "../js/geo.js", "../js/progress.js", "../js/viewkey.js", "../settings.js"];
+  "../js/units.js", "../js/geo.js", "../js/progress.js", "../js/viewkey.js", "../settings.js", "../js/app.js"];
 
 const FONT_BASE = "https://protomaps.github.io/basemaps-assets/fonts/";
 const FONTS = ["Noto Sans Regular", "Noto Sans Medium", "Noto Sans Italic"];
@@ -41,7 +41,8 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keep = [APP_CACHE, LIB_CACHE, "plan-data-v1"];
-    for (const k of await caches.keys()) if (!keep.includes(k)) await caches.delete(k);
+    // Only the planner's own caches: the site app (sw-app.js) keeps its own.
+    for (const k of await caches.keys()) if (k.startsWith("plan-") && !keep.includes(k)) await caches.delete(k);
     await self.clients.claim();
   })());
 });

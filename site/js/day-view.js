@@ -23,7 +23,7 @@ function fmtDist(meters) {
   return Units.fmtDist(meters);
 }
 
-// The start chosen on the admin page, if it's still a main route.
+// The start chosen on Base Camp, if it's still a main route.
 function rideStart() {
   const s = window.tracker.ride?.start;
   const r = s && (window.tracker.ride?.routes || []).find((x) => x.id === s.route && x.role === "main");

@@ -1,5 +1,5 @@
 /**
- * viewkey.js — for a private tracker (password set on the admin page).
+ * viewkey.js — for a private tracker (password set on Base Camp).
  *
  * Adds the viewer password to every request to this tracker's Worker, and
  * window.trackerUnlock(config) asks for it once on this device when the
@@ -10,7 +10,7 @@
   const KEY = "tracker.viewKey";
   const base = () => String(window.TRACKER_SETTINGS?.workerUrl || "").replace(/\/+$/, "");
   const read = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
-  const getKey = () => read(KEY) || read("admin.pw"); // signed in on the admin page counts
+  const getKey = () => read(KEY) || read("admin.pw"); // signed in on Base Camp counts
   const setKey = (v) => { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) { /* private window */ } };
   if (/[?&]forget\b/.test(location.search)) setKey("");
 

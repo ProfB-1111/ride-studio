@@ -3,7 +3,7 @@
 # Cloudflare) are never touched. The version you had is saved first as a
 # branch named before-update-<date>; "Undo last update" puts it back.
 #
-# Run it from the admin page's Update button, or on GitHub:
+# Run it from Base Camp's Update button, or on GitHub:
 # Actions → Get Ride Studio updates → Run workflow.
 name: Get Ride Studio updates
 

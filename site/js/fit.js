@@ -110,7 +110,7 @@
     return out;
   }
 
-  // The same points as a GPX file (full precision), so the admin page can add
+  // The same points as a GPX file (full precision), so Base Camp can add
   // them through the same steps as any GPX file.
   function fitToGpx(recs) {
     const iso = (t) => new Date(t * 1000).toISOString().replace(".000Z", "Z");

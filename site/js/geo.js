@@ -1,5 +1,5 @@
 /**
- * geo.js — shared by the public site and the admin page.
+ * geo.js — shared by the public site and Base Camp.
  *
  *   Geo.parseRoute(text, fileName)  GPX / KML / GeoJSON → GeoJSON lines (simplified),
  *                                   keeping elevation as a 3rd coordinate when the file has it

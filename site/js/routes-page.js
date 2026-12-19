@@ -1473,7 +1473,7 @@
   }
 
   // Elevation lookup for files without it (Copernicus DEM via Open-Meteo, as
-  // on the admin page): sampled along the line, then filled in between.
+  // on Base Camp): sampled along the line, then filled in between.
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function lookUpElevation(f, onProgress) {
     const lines = f.parts.filter((p) => !hasEle(p));
@@ -1517,7 +1517,7 @@
   }
 
   // ---------- send to the tracker ----------
-  // Uses the admin page's sign-in on this device (same site), so routes go
+  // Uses Base Camp's sign-in on this device (same site), so routes go
   // straight into a ride without downloading and re-uploading.
 
   const T = { api: "", pw: "", rides: [], ride: null };
@@ -1531,7 +1531,7 @@
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(res.status === 401 ? "The admin sign-in on this device has expired. Sign in on the admin page again." : data.error || `Error ${res.status}`);
+    if (!res.ok) throw new Error(res.status === 401 ? "The admin sign-in on this device has expired. Sign in on Base Camp again." : data.error || `Error ${res.status}`);
     return data;
   }
 
@@ -1550,7 +1550,7 @@
     $("send-form").hidden = false;
     const sel = $("send-ride");
     sel.textContent = "";
-    if (!T.rides.length) sel.append(new Option("No rides yet: make one on the admin page", ""));
+    if (!T.rides.length) sel.append(new Option("No rides yet: make one on Base Camp", ""));
     T.rides.forEach((r) => sel.append(new Option(r.name || r.id, r.id)));
     const want = new URLSearchParams(location.search).get("ride");
     if (want && T.rides.some((r) => r.id === want)) sel.value = want;
@@ -1609,7 +1609,7 @@
     try {
       const r = await tapi("PUT", `/admin/rides/${ride.id}/notes`, { notes, sources });
       msg.className = "hint ok";
-      msg.textContent = `Sent ${r.sent} note${r.sent === 1 ? "" : "s"} to ${ride.name}'s planner (${r.count} in all). Only you see them: in the planner, on devices signed in on the admin page. Reopen the planner with signal to load them.`;
+      msg.textContent = `Sent ${r.sent} note${r.sent === 1 ? "" : "s"} to ${ride.name}'s planner (${r.count} in all). Only you see them: in the planner, on devices signed in on Base Camp. Reopen the planner with signal to load them.`;
       toast(`${r.sent} note${r.sent === 1 ? "" : "s"} sent to the planner`);
     } catch (err) {
       msg.className = "hint bad";
@@ -1617,7 +1617,7 @@
     }
   }
 
-  // Route name as the admin page makes it from a file name.
+  // Route name as Base Camp makes it from a file name.
   const routeName = (f) => f.name.replace(/\.(gpx|kml|geojson|json)$/i, "").replace(/(_edited)?(_V\d+)?$/i, "").replace(/[_-]+/g, " ").trim() || "Route";
 
   async function send(files) {
@@ -1630,7 +1630,7 @@
       for (const [i, f] of files.entries()) {
         msg.textContent = `Sending ${f.name} (${i + 1} of ${files.length})…`;
         const fileName = `${routeName(f)}.gpx`;
-        const geo = Geo.parseRoute(gpx([f]), fileName); // same clean-up as an upload on the admin page
+        const geo = Geo.parseRoute(gpx([f]), fileName); // same clean-up as an upload on Base Camp
         let rid, meta;
         if (target.startsWith("rep:")) {
           const old = ride.routes.find((r) => r.id === target.slice(4));
@@ -1652,7 +1652,7 @@
       if (noEle.length) msg.append(`No elevation in ${noEle.map((n) => `"${n}"`).join(", ")}: tap Add elevation on the `);
       const a = document.createElement("a");
       a.href = adminLink;
-      a.textContent = noEle.length ? "admin page" : "Open the ride on the admin page";
+      a.textContent = noEle.length ? "Base Camp" : "Open the ride on Base Camp";
       msg.append(a, noEle.length ? "." : "");
       toast(`${done.length} route${done.length > 1 ? "s" : ""} sent to ${ride.name}`);
     } catch (err) {

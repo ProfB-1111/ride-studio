@@ -39,7 +39,7 @@ These are typed exactly as shown, capitals and underscores included.
 | --- | --- | --- | --- |
 | Cloudflare Worker → Bindings | `RIDES` | KV namespace | my KV namespace (named `rides`) |
 | Worker → Settings → Runtime variables and secrets (+ Add Variable) | `MAPSHARE_ID` | Text | my MapShare name (the part after `share.garmin.com/`) |
-| same | `ADMIN_PASSWORD` | Secret | a password I make up for my admin page |
+| same | `ADMIN_PASSWORD` | Secret | a password I make up for Base Camp |
 | same | `GOOGLE_DRIVE_KEY` | Text | my Google key (free map; photos only) |
 | same | `GOOGLE_MAPS_KEY` | Text | my Google key (only if I chose Google Maps; then `GOOGLE_DRIVE_KEY` isn't needed) |
 | GitHub repository | `site/settings.js` | file | `workerUrl: "https://<worker name>.<account>.workers.dev"` and `mapshareId: "<my MapShare name>"` (the setup page writes both) |
@@ -57,28 +57,28 @@ After changing anything in Cloudflare, the Worker must be **deployed** again for
 | Check says SPOT doesn't know the feed (SPOT, beta) | `SPOT_FEED_ID` is wrong: copy the XML Feed ID again (SPOT account → Settings & Billing → XML Feed → View Details). A private feed needs `SPOT_FEED_PASSWORD`. |
 | SPOT positions stop after a quiet week | The Worker's hourly Cron Trigger is missing (Worker → Settings → Trigger events → Cron Triggers → hourly). SPOT only keeps 7 days. |
 | iCloud album: "isn't open to anyone with the link" (beta) | In Photos: the album → ⋯ → Manage Shared Album → Sharing Options → Anyone with the link (older iPhones: People → Public Website), then copy the link again. |
-| Admin page: "Garmin didn't accept the key" (beta) | The Personal API key expired or was deleted. Garmin Connect → Settings → Personal API → Create Key, then replace the `GARMIN_CONNECT_KEY` secret on the Worker and Deploy. |
+| Base Camp: "Garmin didn't accept the key" (beta) | The Personal API key expired or was deleted. Garmin Connect → Settings → Personal API → Create Key, then replace the `GARMIN_CONNECT_KEY` secret on the Worker and Deploy. |
 | Ride with GPS: "Connect" says to add RWGPS_… first (beta) | All four must be on the Worker: `RWGPS_API_KEY` and `RWGPS_CLIENT_ID` (Text), `RWGPS_CLIENT_SECRET` and `RWGPS_API_SECRET` (Secret), from my API client page at ridewithgps.com/api/api_clients. Then Deploy. |
 | Ride with GPS sign-in shows an error about the redirect URI (beta) | The API client's OAuth redirect URI must be exactly my Worker address + `/rwgps/callback` (copy it from the setup guide). |
-| Rides reach Ride with GPS but aren't added (beta) | The API client needs the Webhook URL (my Worker + `/rwgps/webhook`) and "Sync trips" ticked. Admin page → Check now catches up. Only rides inside one of my rides' dates (±12 h) are added; others are listed with Add to this ride. |
+| Rides reach Ride with GPS but aren't added (beta) | The API client needs the Webhook URL (my Worker + `/rwgps/webhook`) and "Sync trips" ticked. Base Camp → Check now catches up. Only rides inside one of my rides' dates (±12 h) are added; others are listed with Add to this ride. |
 | GPX files are greyed out on iPhone | Use the latest site: it lets iPhones pick any file. Or rename the file to end in .gpx. |
 | Check says Garmin doesn't know my MapShare name | `MAPSHARE_ID` is wrong, or MapShare is off. Use only the name after `share.garmin.com/`. |
 | Check says my MapShare has a password | Turn the MapShare password off at explore.garmin.com. |
 | Photos don't show, or Google "refused the key" | In Google Cloud → Credentials → my key: Websites must include `https://<username>.github.io/*`; API restrictions must include Google Drive API (and Maps JavaScript API for Google Maps); the API must be enabled. Changes can take 5 minutes. The Drive folder must be shared as "Anyone with the link". |
 | Google Maps shows "This page can't load Google Maps correctly" | Billing isn't linked, the Maps JavaScript API isn't enabled, or the website restriction doesn't match my address. |
-| Admin page says wrong password | It must match `ADMIN_PASSWORD` in Cloudflare exactly. To reset it, set the secret again in Cloudflare and deploy. |
+| Base Camp says wrong password | It must match `ADMIN_PASSWORD` in Cloudflare exactly. To reset it, set the secret again in Cloudflare and deploy. |
 
 ## The Route workshop (site/routes.html)
 
-A page for editing GPX files in the browser: load files, select one to edit, tap its line to set points A and B, then split, delete or keep a stretch, reverse, merge files, recolour parts, add notes (waypoints), and download as a Track (for a Garmin device; split into parts over 10,000 points) or a Route (for Garmin MapShare; up to 200 points). Files are kept in that browser only. "Send to the tracker" appears once I'm signed in on my admin page on the same device; it sends the checked files to a ride as main or alternate routes.
+A page for editing GPX files in the browser: load files, select one to edit, tap its line to set points A and B, then split, delete or keep a stretch, reverse, merge files, recolour parts, add notes (waypoints), and download as a Track (for a Garmin device; split into parts over 10,000 points) or a Route (for Garmin MapShare; up to 200 points). Files are kept in that browser only. "Send to the tracker" appears once I'm signed in on Base Camp on the same device; it sends the checked files to a ride as main or alternate routes.
 
 ## Notes (workshop → GPS and planner)
 
-In the route workshop I can make a notes file, right-click the map to add notes, download them as a waypoints-only GPX (Notes only) for my GPS, and send them to the planner. Notes sent to the planner are private: only shown on my devices signed in on the admin page.
+In the route workshop I can make a notes file, right-click the map to add notes, download them as a waypoints-only GPX (Notes only) for my GPS, and send them to the planner. Notes sent to the planner are private: only shown on my devices signed in on Base Camp.
 
 ## Ride Studio (site/studio.html)
 
-One page with links to every page (map, album, admin, workshop, planner, setup guide) plus MapShare, Cloudflare, my GitHub copy and Google keys. The admin page, workshop and planner link to it at the bottom.
+One page with links to every page (map, album, admin, workshop, planner, setup guide) plus MapShare, Cloudflare, my GitHub copy and Google keys. The Base Camp, workshop and planner link to it at the bottom.
 
 ## The offline planner (site/plan/)
 
@@ -86,11 +86,11 @@ A phone app (added to the home screen) that works without signal: pick a ride's 
 
 ## Updates
 
-My admin page tells me when a new version of the kit is out ("website only" or "website + Cloudflare Worker"). Update now (or GitHub → Actions → Get Ride Studio updates → Run workflow) copies the new files into my copy, keeping site/settings.js; my previous version is saved as a branch named before-update-<date>, and Actions → Undo last update puts it back. A Worker update means pasting the new worker/worker.js into Cloudflare (Edit code → paste → Deploy); the admin page's Check button confirms it.
+My Base Camp tells me when a new version of the kit is out ("website only" or "website + Cloudflare Worker"). Update now (or GitHub → Actions → Get Ride Studio updates → Run workflow) copies the new files into my copy, keeping site/settings.js; my previous version is saved as a branch named before-update-<date>, and Actions → Undo last update puts it back. A Worker update means pasting the new worker/worker.js into Cloudflare (Edit code → paste → Deploy); Base Camp's Check button confirms it.
 
 ## Photos from an iPhone; iCloud (beta)
 
-Google Drive is preferred and tested (the Google Drive app on an iPhone uploads from the camera roll). An iCloud Shared Album shared with anyone with the link can be used instead (beta): paste the album's link (https://photos.icloud.com/shared/album/… on iOS 26+, or the older https://www.icloud.com/sharedalbum/#… "Public Website" link) into the ride's photo folder field; the admin page checks it. It needs no Google key. Photos with no saved time show at an approximate spot.
+Google Drive is preferred and tested (the Google Drive app on an iPhone uploads from the camera roll). An iCloud Shared Album shared with anyone with the link can be used instead (beta): paste the album's link (https://photos.icloud.com/shared/album/… on iOS 26+, or the older https://www.icloud.com/sharedalbum/#… "Public Website" link) into the ride's photo folder field; Base Camp checks it. It needs no Google key. Photos with no saved time show at an approximate spot.
 
 ## Go somewhere
 
@@ -98,10 +98,16 @@ go.html: search for a place or tap the map, get up to three bike routes from BRo
 
 ## Recorded tracks by themselves (beta, optional)
 
-Instead of adding each day's GPX on the admin page, finished rides can be added automatically, from one of two places:
-- Garmin Connect: a Personal API key (connect.garmin.com/app/settings/personalApiToken → Create Key; shown once; expires after at most a year) added to the Worker as the Secret `GARMIN_CONNECT_KEY`. The Worker downloads each new activity's original file (a ZIP with a .FIT) and adds it. It asks Garmin when the admin page opens and at most every 15 minutes while the map is open.
-- Ride with GPS: Garmin Connect (or another app) sends each activity to Ride with GPS; Ride with GPS notifies my Worker (webhook). Setup: a free Ride with GPS API client (ridewithgps.com/api/api_clients) with OAuth redirect URI `<my Worker>/rwgps/callback`, Webhook URL `<my Worker>/rwgps/webhook` and "Sync trips" ticked; then on the Worker: `RWGPS_API_KEY`, `RWGPS_CLIENT_ID` (Text), `RWGPS_CLIENT_SECRET`, `RWGPS_API_SECRET` (Secret); then admin page → a ride → Recorded tracks → Connect Ride with GPS.
-Either way the track is stored exactly like "Add GPX files". Only cycling inside a ride's dates is added automatically. Rides longer than a short spin are queued and added by the admin page the next time it's opened (a free Worker has 10 ms of CPU per request); several days synced at once are all added in that visit.
+Instead of adding each day's GPX on Base Camp, finished rides can be added automatically, from one of two places:
+- Garmin Connect: a Personal API key (connect.garmin.com/app/settings/personalApiToken → Create Key; shown once; expires after at most a year) added to the Worker as the Secret `GARMIN_CONNECT_KEY`. The Worker downloads each new activity's original file (a ZIP with a .FIT) and adds it. It asks Garmin when Base Camp opens and at most every 15 minutes while the map is open.
+- Ride with GPS: Garmin Connect (or another app) sends each activity to Ride with GPS; Ride with GPS notifies my Worker (webhook). Setup: a free Ride with GPS API client (ridewithgps.com/api/api_clients) with OAuth redirect URI `<my Worker>/rwgps/callback`, Webhook URL `<my Worker>/rwgps/webhook` and "Sync trips" ticked; then on the Worker: `RWGPS_API_KEY`, `RWGPS_CLIENT_ID` (Text), `RWGPS_CLIENT_SECRET`, `RWGPS_API_SECRET` (Secret); then Base Camp → a ride → Recorded tracks → Connect Ride with GPS.
+Either way the track is stored exactly like "Add GPX files". Only cycling inside a ride's dates is added automatically. Rides longer than a short spin are queued and added by Base Camp the next time it's opened (a free Worker has 10 ms of CPU per request); several days synced at once are all added in that visit.
+
+## The app, Base Camp, and changing services
+
+- Base Camp is the password-protected page (site/admin.html; older notes call it the admin page) for rides, photos, recorded tracks, privacy and updates.
+- Ride Studio installs as a home-screen app from the Ride Studio page (studio.html): one app with tabs Studio, Map, Plan, Go, Base Camp. Followers can add just the live map from its "Add to home screen" link. On iPhone the installed app has its own storage: sign in to Base Camp and download planner maps again inside it.
+- To switch tracker (Garmin/SPOT), map (free/Google), photos (Drive/iCloud) or recorded tracks (Garmin Connect/Ride with GPS/off): setup.html#change ("Change a service", also linked from Base Camp). It reads the Worker's /config and lists only the steps, including variables to delete.
 
 ## SPOT trackers (beta)
 
@@ -109,9 +115,9 @@ Instead of a Garmin, a SPOT can be used: in SPOT's account site (Settings & Bill
 
 ## Feedback
 
-To report a problem or suggest something to the kit's maker: Send feedback (admin page footer or the Ride Studio page) opens a GitHub form (Something's not working / Idea or request / Setup help); Questions & ride stories opens GitHub Discussions. It is public: no passwords, keys or Worker address.
+To report a problem or suggest something to the kit's maker: Send feedback (Base Camp footer or the Ride Studio page) opens a GitHub form (Something's not working / Idea or request / Setup help); Questions & ride stories opens GitHub Discussions. It is public: no passwords, keys or Worker address.
 
 ## Private map (optional)
 
-On the admin page, "Who can see your map" → Private, with a viewer password (not the admin password). Then the map, album and planner ask for it once per device, and the Worker refuses ride data without it. To keep MapShare private too: set a MapShare password at explore.garmin.com (Social → MapShare) and add it in Cloudflare (Worker → Settings → Runtime variables and secrets → + Add Variable, type Secret) named MAPSHARE_PASSWORD, then Deploy. This has been tested: Garmin accepts it. If the planner's offline maps are used while private, add the viewer password as a GitHub Actions repository secret named TRACKER_VIEW_PASSWORD.
+On Base Camp, "Who can see your map" → Private, with a viewer password (not the admin password). Then the map, album and planner ask for it once per device, and the Worker refuses ride data without it. To keep MapShare private too: set a MapShare password at explore.garmin.com (Social → MapShare) and add it in Cloudflare (Worker → Settings → Runtime variables and secrets → + Add Variable, type Secret) named MAPSHARE_PASSWORD, then Deploy. This has been tested: Garmin accepts it. If the planner's offline maps are used while private, add the viewer password as a GitHub Actions repository secret named TRACKER_VIEW_PASSWORD.
 

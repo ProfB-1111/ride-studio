@@ -19,7 +19,7 @@ window.tracker = {
   map: null,
   routeData: null,      // GeoJSON of all visible routes (for bounds)
   trackData: null,      // GeoJSON of GPS pings, each with properties.tz
-  trail: [],            // recorded device track [[unixSec, lon, lat], …] (uploaded on the admin page)
+  trail: [],            // recorded device track [[unixSec, lon, lat], …] (uploaded on Base Camp)
   routePolylines: [],
   dayPolylines: [],
   latestMarker: null,
@@ -28,7 +28,7 @@ window.tracker = {
 const DATA_BASE_PATH = "../data";
 
 // Live rides: the page checks for a new position once per GPS interval
-// (set per ride on the admin page), timed from the last ping, plus a
+// (set per ride on Base Camp), timed from the last ping, plus a
 // little grace for the satellite message to reach Garmin.
 const DEFAULT_INTERVAL_MIN = 10;
 const GRACE_MS = 2 * 60 * 1000;

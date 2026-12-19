@@ -290,7 +290,7 @@
 
       // Password (only if typed)
       const pw = $("pw").value;
-      const ca = item("Admin page sign-in");
+      const ca = item("Base Camp sign-in");
       if (!pw) ca.warn("Type your admin password above to test it (optional).");
       else {
         try {
@@ -322,7 +322,7 @@
         const cr = item("Ride with GPS (optional, beta)");
         const st = auto?.rwgps;
         if (st?.connected) cr.ok(`Connected${st.name ? ` as ${st.name}` : ""}. Finished rides are added by themselves.`);
-        else cr.warn("Settings are in. Last step: admin page → a ride → Recorded tracks → Connect Ride with GPS." + (pw ? "" : " (Type your admin password above to see whether it's connected.)"));
+        else cr.warn("Settings are in. Last step: Base Camp → a ride → Recorded tracks → Connect Ride with GPS." + (pw ? "" : " (Type your admin password above to see whether it's connected.)"));
       }
     } else allGood = false;
 
@@ -338,7 +338,7 @@
     4: "Cloudflare: creating a Worker, pasting code, making a KV namespace, adding a binding called RIDES, and adding variables and a secret",
     5: "GitHub: editing the file site/settings.js in my repository and committing the change",
     6: "Running the setup checks",
-    8: "Recorded tracks by themselves (optional): either a Garmin Connect Personal API key (connect.garmin.com/app/settings/personalApiToken) added to my Cloudflare Worker as the secret GARMIN_CONNECT_KEY, or Ride with GPS (a Ride with GPS API client with a redirect URI and webhook URL; RWGPS_API_KEY, RWGPS_CLIENT_ID as text and RWGPS_CLIENT_SECRET, RWGPS_API_SECRET as secrets; then Connect on my admin page)",
+    8: "Recorded tracks by themselves (optional): either a Garmin Connect Personal API key (connect.garmin.com/app/settings/personalApiToken) added to my Cloudflare Worker as the secret GARMIN_CONNECT_KEY, or Ride with GPS (a Ride with GPS API client with a redirect URI and webhook URL; RWGPS_API_KEY, RWGPS_CLIENT_ID as text and RWGPS_CLIENT_SECRET, RWGPS_API_SECRET as secrets; then Connect on Base Camp)",
   };
 
   function aiPrompt(step) {
@@ -352,6 +352,124 @@ ${checks ? `\nThe setup page's checks say:\n${checks}\n` : ""}
 I'll attach a screenshot of what I see. What exactly should I click or type next? (Don't ask me for passwords or keys; I'll type those myself.)`;
   }
 
+  // ---------- change a service (setup.html#change) ----------
+  // For a tracker that's already running: show what it uses now (from the
+  // Worker's /config) and only the steps to switch one part.
+
+  const CF = "Cloudflare → your Worker → <b>Settings</b> → <b>Variables and Secrets</b>";
+  const v = (name, type) => `<code>${name}</code>${type ? ` (${type})` : ""}`;
+  let chCfg = null;
+
+  function enterChange() {
+    document.body.classList.add("change-mode");
+    $("change").hidden = false;
+    document.querySelector(".intro h1").textContent = "Change a service";
+    const w = workerUrl();
+    $("ch-ask").hidden = !!w;
+    if (w) chLoad(w);
+    else $("ch-msg").textContent = "Type your Worker address (it's in your site's settings.js, or on Cloudflare's Workers page).";
+  }
+  function exitChange(target) {
+    document.body.classList.remove("change-mode");
+    $("change").hidden = true;
+    document.querySelector(".intro h1").textContent = "Set up Ride Studio";
+    history.replaceState(null, "", location.pathname + location.search + (target || ""));
+    if (target) $(target.slice(1))?.scrollIntoView({ behavior: "smooth" });
+  }
+
+  async function chLoad(w) {
+    $("ch-msg").className = "hint";
+    $("ch-msg").textContent = "Reading your setup…";
+    try {
+      const r = await getJson(`${w}/config`);
+      if (!r.ok || !r.body) throw new Error();
+      chCfg = r.body;
+    } catch (e) {
+      $("ch-msg").className = "hint bad";
+      $("ch-msg").textContent = "Couldn't reach that Worker. Check the address (it ends in .workers.dev).";
+      $("ch-ask").hidden = false;
+      return;
+    }
+    const c = chCfg;
+    $("ch-msg").textContent = "";
+    $("ch-now").hidden = false;
+    $("ch-dev").textContent = c.device === "spot" ? "SPOT (beta)" : `Garmin MapShare${c.mapshareId ? ` (${c.mapshareId})` : c.mapshareSet ? "" : ": not set"}`;
+    $("ch-map").textContent = c.googleMapsKey ? "Google Maps" : "Free map";
+    $("ch-ph").textContent = `Chosen per ride in Base Camp${c.googleMapsKey || c.googleDriveKey ? " (Google key set, so Drive works)" : " (no Google key: iCloud only)"}`;
+    const at = [c.garminConnect && "Garmin Connect", c.rwgps === "ready" && "Ride with GPS", c.rwgps === "partial" && "Ride with GPS (half set up)"].filter(Boolean);
+    $("ch-at").textContent = at.length ? at.join(" and ") : "Off";
+    chRecipe();
+  }
+
+  function chRecipe() {
+    const c = chCfg || {};
+    const out = [];
+    const dev = $("ch-dev-to").value, map = $("ch-map-to").value, ph = $("ch-ph-to").value, at = $("ch-at-to").value;
+    if (dev === "spot") out.push(`<h3>Tracking device → SPOT</h3><ol>
+      <li>In your SPOT account: <b>Settings &amp; Billing</b> → <b>XML Feed</b> → create a feed (public, all message types) and copy its Feed ID. <a href="#s2" data-go="s2" data-device="spot">Details in step 2</a>.</li>
+      <li>${CF}: add ${v("SPOT_FEED_ID", "Text")}; if the feed has a password, ${v("SPOT_FEED_PASSWORD", "Secret")}. <span class="remove">Delete</span> ${v("MAPSHARE_ID")} and ${v("MAPSHARE_PASSWORD")} if they're there.</li>
+      <li>Same Worker → <b>Settings</b> → <b>Trigger events</b> → <b>+ Add</b> → <b>Cron Triggers</b> → hourly (SPOT only keeps 7 days).</li>
+      <li><b>Deploy</b>.</li>
+      <li>Optional: redo <a href="#s5" data-go="s5" data-device="spot">step 5</a> so your map stops showing a Garmin MapShare backup link.</li></ol>
+      <p class="hint">Switch between rides, not during one: a ride's live track comes from the device that's set up while it runs.</p>`);
+    if (dev === "garmin") out.push(`<h3>Tracking device → Garmin inReach</h3><ol>
+      <li>Turn MapShare on at explore.garmin.com (no MapShare password) and note your MapShare name. <a href="#s2" data-go="s2" data-device="garmin">Details in step 2</a>.</li>
+      <li>${CF}: add ${v("MAPSHARE_ID", "Text")}. <span class="remove">Delete</span> ${v("SPOT_FEED_ID")} and ${v("SPOT_FEED_PASSWORD")} (while a SPOT feed is set, the Worker follows the SPOT).</li>
+      <li><b>Deploy</b>. The hourly Cron Trigger can stay: it also checks for recorded tracks.</li>
+      <li>Redo <a href="#s5" data-go="s5" data-device="garmin">step 5</a> so your map shows the Garmin MapShare backup link.</li></ol>
+      <p class="hint">Switch between rides, not during one.</p>`);
+    if (map === "google") out.push(`<h3>Map → Google Maps</h3><ol>
+      <li>Make a Google Cloud key for Google Maps (Google asks for a card). <a href="#s3" data-go="s3" data-maps="google">Step 3, Google option</a> lists the APIs to turn on and the website restriction.</li>
+      <li>${CF}: add ${v("GOOGLE_MAPS_KEY", "Text")}. It also reads Drive photos, so ${v("GOOGLE_DRIVE_KEY")} can be deleted if you only made one key.</li>
+      <li><b>Deploy</b>. Your map switches to Google the next time it's opened.</li></ol>`);
+    if (map === "free") out.push(`<h3>Map → free map</h3><ol>
+      <li>${CF}: <span class="remove">delete</span> ${v("GOOGLE_MAPS_KEY")}.${c.googleMapsKey ? ` If your photos come from Google Drive, first add ${v("GOOGLE_DRIVE_KEY", "Text")} with the same key, so Drive photos keep working.` : ""}</li>
+      <li><b>Deploy</b>. Optional: in Google Cloud you can turn off the Maps APIs, or keep them for later.</li></ol>`);
+    if (ph === "drive") out.push(`<h3>Photos → Google Drive folder</h3><ol>
+      ${c.googleMapsKey || c.googleDriveKey ? "" : `<li>Make a Google key for Drive (no card needed): <a href="#s3" data-go="s3" data-maps="free">step 3</a>. Then ${CF}: add ${v("GOOGLE_DRIVE_KEY", "Text")} and <b>Deploy</b>.</li>`}
+      <li>Make a Google Drive folder shared with <b>Anyone with the link</b> (<a href="#s7" data-go="s7">step 7</a>).</li>
+      <li>Base Camp → the ride → <b>Photo folder</b>: paste the folder's link, <b>Save</b>. Each ride can have its own.</li></ol>`);
+    if (ph === "icloud") out.push(`<h3>Photos → iCloud Shared Album (beta)</h3><ol>
+      <li>In Photos: the album → <b>⋯</b> → <b>Manage Shared Album</b> → <b>Sharing Options</b> → <b>Anyone with the link</b> → <b>Copy Album Link</b> (older iPhones: People → Public Website). <a href="#s7" data-go="s7">Details in step 7</a>.</li>
+      <li>Base Camp → the ride → <b>Photo folder</b>: paste the album link, <b>Save</b>. Nothing to change in Cloudflare.</li></ol>`);
+    const rw = c.rwgps && c.rwgps !== "off";
+    if (at === "garmin") out.push(`<h3>Recorded tracks → Garmin Connect</h3><ol>
+      <li>Garmin Connect (on a computer) → Settings → <b>Personal API</b> → <b>Create Key</b>; copy it. <a href="#autotrack" data-go="autotrack" data-autosrc="garmin">Details</a>.</li>
+      <li>${CF}: add ${v("GARMIN_CONNECT_KEY", "Secret")}.${rw ? ` To stop Ride with GPS: Base Camp → a ride → <b>Disconnect Ride with GPS</b>, then <span class="remove">delete</span> ${v("RWGPS_API_KEY")}, ${v("RWGPS_CLIENT_ID")}, ${v("RWGPS_CLIENT_SECRET")}, ${v("RWGPS_API_SECRET")}. (Keeping both is fine too: the same ride just arrives twice and replaces itself.)` : ""}</li>
+      <li><b>Deploy</b>, then open Base Camp: it checks Garmin and adds rides from the last 30 days.</li></ol>`);
+    if (at === "rwgps") out.push(`<h3>Recorded tracks → Ride with GPS</h3><ol>
+      <li>Ride with GPS account, Garmin Connect → Connected Apps → Ride with GPS, and your own API client: <a href="#autotrack" data-go="autotrack" data-autosrc="rwgps">the Ride with GPS steps</a> (four values into Cloudflare).</li>
+      ${c.garminConnect ? `<li>${CF}: <span class="remove">delete</span> ${v("GARMIN_CONNECT_KEY")} (or keep it; the same ride just arrives twice and replaces itself).</li>` : ""}
+      <li><b>Deploy</b>, then Base Camp → a ride → <b>Connect Ride with GPS</b>.</li></ol>`);
+    if (at === "off") out.push(`<h3>Recorded tracks → off</h3><ol>
+      ${rw ? `<li>Base Camp → a ride → <b>Disconnect Ride with GPS</b>.</li>` : ""}
+      <li>${CF}: <span class="remove">delete</span> ${[c.garminConnect && v("GARMIN_CONNECT_KEY"), rw && `${v("RWGPS_API_KEY")}, ${v("RWGPS_CLIENT_ID")}, ${v("RWGPS_CLIENT_SECRET")}, ${v("RWGPS_API_SECRET")}`].filter(Boolean).join(", ") || "nothing: it's already off"}, then <b>Deploy</b>. Tracks already added stay.</li></ol>`);
+    const box = $("ch-recipe");
+    box.innerHTML = out.length ? out.join("") + `<p><button id="ch-check" type="button" class="primary">Check everything</button> <span class="hint">runs the setup checks on your tracker (step 6)</span></p>` : (chCfg ? `<p class="hint">Pick what to change in the right-hand column.</p>` : "");
+  }
+
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("[data-go]");
+    if (a) {
+      e.preventDefault();
+      if (a.dataset.device) { $("device").value = a.dataset.device; }
+      if (a.dataset.autosrc) { $("autosrc").value = a.dataset.autosrc; }
+      if (a.dataset.maps) { const r = document.querySelector(`input[name="maps"][value="${a.dataset.maps}"]`); if (r) r.checked = true; }
+      refresh();
+      exitChange(`#${a.dataset.go}`);
+      return;
+    }
+    if (e.target.id === "ch-check") { exitChange("#s6"); $("run-check")?.click(); }
+    if (e.target.id === "ch-exit") { e.preventDefault(); exitChange(""); }
+    if (e.target.id === "ch-load") {
+      $("worker").value = $("ch-worker").value.trim();
+      refresh();
+      chLoad(workerUrl());
+    }
+  });
+  ["ch-dev-to", "ch-map-to", "ch-ph-to", "ch-at-to"].forEach((id) => document.addEventListener("change", (e) => { if (e.target.id === id) chRecipe(); }));
+  window.addEventListener("hashchange", () => { if (location.hash === "#change") enterChange(); });
+
   // ---------- start ----------
 
   document.addEventListener("DOMContentLoaded", () => {
@@ -360,6 +478,9 @@ I'll attach a screenshot of what I see. What exactly should I click or type next
     if (!saved.autosrc && saved.device === "spot") $("autosrc").value = "rwgps";
     if (saved.maps) { const r = document.querySelector(`input[name="maps"][value="${saved.maps}"]`); if (r) r.checked = true; }
     if (!saved.worker && window.TRACKER_SETTINGS?.workerUrl) $("worker").value = window.TRACKER_SETTINGS.workerUrl;
+    // From Base Camp's "Change a service" link on another site: ?worker=…
+    const qw = new URLSearchParams(location.search).get("worker");
+    if (qw) $("worker").value = qw;
     FIELDS.forEach((f) => { $(f)?.addEventListener("input", refresh); $(f)?.addEventListener("change", refresh); });
     document.querySelectorAll('input[name="maps"]').forEach((r) => r.addEventListener("change", refresh));
     document.addEventListener("click", (e) => {
@@ -381,5 +502,6 @@ I'll attach a screenshot of what I see. What exactly should I click or type next
     });
     $("run-check").addEventListener("click", () => runChecks());
     refresh();
+    if (location.hash === "#change") enterChange();
   });
 })();

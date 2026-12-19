@@ -1,0 +1,15 @@
+{
+  "id": "ride-studio-map",
+  "name": "Live ride map",
+  "short_name": "Ride map",
+  "description": "Follow the ride: where they are now, the route and photos.",
+  "start_url": "./?app=map",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e1714",
+  "theme_color": "#0e1714",
+  "icons": [
+    { "src": "icons/map-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/map-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
