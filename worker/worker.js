@@ -403,7 +403,8 @@ function cleanDayPlan(x) {
   const dist = range(x.dist, 1000000), climb = range(x.climb, 20000);
   const rest = Math.round(Number(x.rest));
   if (!dist && !climb) return null;
-  return { dist, climb, rest: rest >= 0 && rest <= 3 ? rest : 0 };
+  const ws = Number(x.weekStart); // 0 = Sunday … 6 = Saturday; null = from the phone's region
+  return { dist, climb, rest: rest >= 0 && rest <= 3 ? rest : 0, weekStart: Number.isInteger(ws) && ws >= 0 && ws <= 6 && x.weekStart !== null ? ws : null };
 }
 
 function applyRideFields(ride, body) {

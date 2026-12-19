@@ -49,5 +49,22 @@
     syncToggle();
   });
 
+  // First day of the week for this phone's language and region (0 = Sunday …
+  // 6 = Saturday): Intl's week info where the browser has it, else a short
+  // list of regions that start on Sunday, Saturday or Friday; Monday otherwise.
+  Units.weekStartAuto = function () {
+    const lang = (navigator.languages && navigator.languages[0]) || navigator.language || "en-US";
+    try {
+      const loc = new Intl.Locale(lang);
+      const info = typeof loc.getWeekInfo === "function" ? loc.getWeekInfo() : loc.weekInfo;
+      if (info && info.firstDay) return info.firstDay % 7;
+    } catch (e) { /* older browser */ }
+    const region = (lang.split(/[-_]/)[1] || "").toUpperCase();
+    if (/^(US|CA|MX|BR|JP|KR|TW|HK|IL|PH|IN|ZA|SA|PE|CO|VE|GT|HN|SV|NI|PA|DO|PR|BZ|BS|JM|TT|KE|ET|ZW|TH|ID|PK|BD|NP|KH|LA|MM|MO|SG|YE|BT|BW|MZ|MT|PY|AS|GU|UM|VI|WS|AG|DM|LK)$/.test(region)) return 0;
+    if (/^(AE|AF|BH|DJ|DZ|EG|IQ|IR|JO|KW|LY|OM|QA|SD|SY)$/.test(region)) return 6;
+    if (region === "MV") return 5;
+    return 1;
+  };
+
   window.Units = Units;
 })();

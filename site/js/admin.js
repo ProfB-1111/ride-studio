@@ -410,6 +410,7 @@
       });
     };
     let rest = plan.rest ?? 1;
+    let weekStart = Number.isInteger(plan.weekStart) ? plan.weekStart : null; // null: from the phone
     const when = live ? (ride.startDate ? `Started ${new Date(ride.startDate + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : "") : ride.startDate ? `Starts ${new Date(ride.startDate + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : "No start date yet";
     const draw = () => {
       const dU = metric() ? "km" : "mi", eU = metric() ? "m" : "ft";
@@ -422,7 +423,9 @@
       </div>
       <b style="display:block;margin-top:12px;font-size:0.9rem;font-weight:600">Rest days per week</b>
       <div class="stepper"><button type="button" id="nr-minus" aria-label="One fewer rest day">−</button><output id="nr-rest" aria-live="polite"></output><button type="button" id="nr-plus" aria-label="One more rest day">+</button></div>
-      <p class="hint">Only used for the "at a glance" cards on the Studio home, and you can change it any time. Each day ends at the top distance or the top climbing, whichever comes first.</p>
+      <label for="nr-week" style="margin-top:12px;color:var(--text);font-weight:600;font-size:0.9rem">Weeks start on</label>
+      <select id="nr-week" style="max-width:280px"></select>
+      <p class="hint">Only used for the "at a glance" cards on the Studio home (the week start sets the calendar rows), and you can change it any time. Each day ends at the top distance or the top climbing, whichever comes first.</p>
       <div class="nr-foot"><button id="nr-save" class="primary small" type="button">Save plan</button><span id="nr-msg" class="hint"></span></div>`;
       box.querySelector("h2").textContent = `${live ? "Riding now" : "Upcoming ride"}: ${ride.name}`;
       box.querySelector(".nr-sub").textContent = when;
@@ -435,6 +438,11 @@
         // mi/km: the same setting as the map's, remembered on this device.
         b.addEventListener("click", () => { if (on || !U) return; readForm(); U.set(b.dataset.u === "metric"); draw(); });
       });
+      const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      const auto = U && U.weekStartAuto ? U.weekStartAuto() : 1;
+      $("nr-week").innerHTML = `<option value="">Automatic (${DAYS[auto]}, from this device)</option>` + DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join("");
+      $("nr-week").value = weekStart == null ? "" : String(weekStart);
+      $("nr-week").addEventListener("change", () => (weekStart = $("nr-week").value === "" ? null : Number($("nr-week").value)));
       const showRest = () => ($("nr-rest").value = $("nr-rest").textContent = String(rest));
       showRest();
       $("nr-minus").addEventListener("click", () => { rest = Math.max(0, rest - 1); showRest(); });
@@ -445,7 +453,7 @@
         if (d[0] != null && d[1] != null && d[0] > d[1]) throw new Error("The distance 'from' is more than 'to'");
         if (c[0] != null && c[1] != null && c[0] > c[1]) throw new Error("The climbing 'from' is more than 'to'");
         if (d[1] == null && c[1] == null) throw new Error("Fill in at least the top distance or the top climbing");
-        const saved = await api("PUT", `/admin/rides/${encodeURIComponent(ride.id)}`, { dayPlan: { dist: d[1] != null ? d : null, climb: c[1] != null ? c : null, rest } });
+        const saved = await api("PUT", `/admin/rides/${encodeURIComponent(ride.id)}`, { dayPlan: { dist: d[1] != null ? d : null, climb: c[1] != null ? c : null, rest, weekStart } });
         if (!saved.dayPlan) { $("nr-msg").textContent = "Your Worker doesn't keep the plan yet: paste the latest Worker code into Cloudflare (Update steps above), then save again."; $("nr-msg").className = "hint bad"; return; }
         $("nr-msg").textContent = "✓ Saved";
         $("nr-msg").className = "hint ok";

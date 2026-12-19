@@ -334,19 +334,34 @@
     return `<svg viewBox="0 0 76 76" role="img" aria-label="${Math.round(pct * 100)} percent of the ride's distance done"><circle cx="38" cy="38" r="${r}" fill="none" stroke="#26352f" stroke-width="8"/>${on > 0.5 ? `<circle cx="38" cy="38" r="${r}" fill="none" stroke="#ff6a2b" stroke-width="8" stroke-linecap="${pct >= 0.02 ? "round" : "butt"}" stroke-dasharray="${on.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 38 38)"/>` : ""}<text x="38" y="44" text-anchor="middle" fill="#eef0ea" font-size="17" font-weight="700" font-family="system-ui,sans-serif">${Math.round(pct * 100)}%</text></svg>`;
   }
 
-  // Days as tiles, a week per row; past rest days, today, and the days still
-  // to come (rest days at the end). Very long rides show the weeks around now.
-  function strip(tiles, todayIdx) {
-    const weeks = Math.ceil(tiles.length / 7);
+  // Days as a calendar: a week per row, starting on the week start chosen in
+  // Base Camp (or this phone's usual one), weekday letters on top, the first
+  // ride day under its weekday. Past rest days, today, and the days still to
+  // come (rest days at the end). Very long rides show the weeks around now.
+  function weekStartDay() {
+    const w = S.ride?.dayPlan?.weekStart;
+    return Number.isInteger(w) ? w : U.weekStartAuto ? U.weekStartAuto() : 1;
+  }
+  function strip(tiles, todayIdx, firstKey) {
+    const ws = weekStartDay();
+    const dow = firstKey ? new Date(firstKey + "T12:00:00Z").getUTCDay() : ws;
+    const lead = (dow - ws + 7) % 7;
+    const cells = Array(lead).fill(null).concat(tiles);
+    const weeks = Math.ceil(cells.length / 7);
     let first = 0, last = weeks - 1, note = "";
     if (weeks > 6) {
-      const w = Math.max(0, Math.floor(Math.max(0, todayIdx) / 7));
+      const w = Math.floor((lead + Math.max(0, todayIdx)) / 7);
       first = Math.max(0, w - 1); last = Math.min(weeks - 1, first + 2);
       const hidden = weeks - (last - first + 1);
       note = `<div class="more-weeks">Weeks ${first + 1}–${last + 1} of ${weeks} shown (${hidden} more week${hidden === 1 ? "" : "s"})</div>`;
     }
-    const cells = tiles.slice(first * 7, (last + 1) * 7).map((t) => `<div class="${t.cls}"${t.title ? ` title="${esc(t.title)}"` : ""}><span>${t.label}</span>${t.sub ? `<small>${t.sub}</small>` : ""}</div>`).join("");
-    return `<div class="strip" role="img" aria-label="${esc(tiles.map((t) => t.title).join(", "))}">${cells}</div>${note}`;
+    const lang = navigator.language || "en-US";
+    const names = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 0, 4 + ((ws + i) % 7))).toLocaleDateString(lang, { weekday: "narrow", timeZone: "UTC" }));
+    const head = `<div class="strip-head" aria-hidden="true">${names.map((n) => `<span>${esc(n)}</span>`).join("")}</div>`;
+    const row = cells.slice(first * 7, (last + 1) * 7);
+    while (row.length % 7) row.push(null);
+    const html = row.map((t) => (t ? `<div class="${t.cls}"${t.title ? ` title="${esc(t.title)}"` : ""}><span>${t.label}</span>${t.sub ? `<small>${t.sub}</small>` : ""}</div>` : `<div class="blank"></div>`)).join("");
+    return `${head}<div class="strip" role="img" aria-label="${esc(tiles.map((t) => t.title).join(", "))}">${html}</div>${note}`;
   }
 
   // ---------- load ----------
@@ -609,7 +624,9 @@
       const ahead = live ? leftAfterToday : ridingTotal;
       for (let i = 0; i < ahead; i++) { const n = tiles.length + 1; tiles.push({ cls: "", label: n, title: `Day ${n}` }); }
       for (let i = 0; i < restLeft; i++) tiles.push({ cls: "rest", label: "R", sub: "rest", title: "Rest day" });
-      c += strip(tiles, live ? done.length : -1);
+      const firstKey = live ? startKey : ride.startDate || null;
+      if (firstKey) tiles.forEach((t, i) => (t.title = `${t.title}, ${keyLabel(keyAdd(firstKey, i))}`));
+      c += strip(tiles, live ? done.length : -1, firstKey);
       if (live) c += `<div class="note">From your plan and ${restPerWeek} rest day${restPerWeek === 1 ? "" : "s"} a week. Take a rest day whenever you like; the finish date moves with it.</div>`;
       else {
         const dOnly = plan.dist?.[1] ? Math.ceil(R.totalM / plan.dist[1]) : 0, cOnly = plan.climb?.[1] && R.hasEle ? Math.ceil(R.up[R.up.length - 1] / plan.climb[1]) : 0;
