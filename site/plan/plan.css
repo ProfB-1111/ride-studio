@@ -154,3 +154,5 @@ button:disabled { opacity: 0.5; }
 .note-pop { color: #14181a; font: 13px/1.4 var(--font); }
 .note-pop b { display: block; font-size: 14px; }
 .note-pop p { margin: 4px 0 0; white-space: pre-wrap; }
+.plan-app { margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--line, #2f383c); border-radius: 10px; font-size: 0.85rem; color: var(--muted); }
+.plan-app a { color: #ff8a57; font-weight: 600; }

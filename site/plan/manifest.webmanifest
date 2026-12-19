@@ -2,7 +2,7 @@
   "name": "Ride planner",
   "short_name": "Planner",
   "description": "Offline distance and climbing between two points on a planned bikepacking route.",
-  "start_url": "./",
+  "start_url": "./?app=plan",
   "scope": "./",
   "display": "standalone",
   "background_color": "#14181a",
