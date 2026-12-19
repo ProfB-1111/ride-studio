@@ -3,9 +3,9 @@
  * Two installable apps share this site:
  *   - Ride Studio (app.webmanifest, from the Studio page): the rider's app,
  *     with a tab bar: Studio, Map, Plan, Workshop, Go, Base Camp.
- *   - RideTracker (map.webmanifest, from the live map): for followers, the map
- *     alone, no tabs.
- * The tab bar only appears inside the installed rider app; in a browser the
+ *   - RideTracker (map.webmanifest, from the live map): for followers, with
+ *     two tabs: Map and Photo album.
+ * The tab bars only appear inside the installed apps; in a browser the
  * pages look as they always have. Each app's start address says which one
  * it is (?app=rider / ?app=map), remembered for that app window.
  *
@@ -65,7 +65,7 @@
     }
     const head = which === "map" ? "Keep this map on your home screen" : "Ride Studio on your home screen";
     const lead = which === "map"
-      ? "One tap to see where the ride is, like any other app."
+      ? "One app with two tabs: the live map (where the ride is now) and the photo album."
       : "One app with tabs for Studio, Map, Plan, Workshop, Go and Base Camp. Sign in to Base Camp and download planner maps once inside the app" + (ios ? " (on iPhone, the app keeps its own sign-ins, separate from Safari)." : ".");
     d.innerHTML = `<h2>${head}</h2><p>${lead}</p><ol>${steps(which).map((s) => `<li>${s}</li>`).join("")}</ol><p><button type="button" data-close>OK</button></p>`;
     d.showModal ? d.showModal() : d.setAttribute("open", "");
@@ -90,6 +90,7 @@
     go: '<path d="M4.5 11.2 19.5 4.5l-6.7 15-1.9-6.4z"/>',
     workshop: '<path d="M5 18.5c3-1 3.5-5 7-6.5s4.5-4 7-6"/><circle cx="5" cy="18.5" r="1.8"/><circle cx="19" cy="6" r="1.8"/>',
     camp: '<path d="M12 4 3 20h18z"/><path d="M12 4v16M9 20l3-6 3 6"/>',
+    album: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/>',
   };
   const TABS = [
     ["studio", "Studio", "studio.html", /^(studio|album|setup)\.html/],
@@ -100,16 +101,28 @@
     ["camp", "Base Camp", "admin.html", /^admin\.html/],
   ];
 
-  function tabBar() {
+  // The followers' app (RideTracker): the live map and the photo album.
+  const FOLLOW_TABS = [
+    ["map", "Map", "./", /^(index\.html)?(\?|$)/],
+    ["album", "Photo album", "album.html", /^album\.html/],
+  ];
+
+  function tabBar(tabs, label) {
     const nav = document.createElement("nav");
     nav.className = "rs-tabs";
-    nav.setAttribute("aria-label", "Ride Studio");
-    nav.innerHTML = TABS.map(([k, label, href, re]) => {
+    nav.setAttribute("aria-label", label);
+    nav.innerHTML = tabs.map(([k, label, href, re]) => {
       const on = re.test(rel);
       return `<a href="${base}${href}"${on ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg><span>${label}</span></a>`;
     }).join("");
     document.body.appendChild(nav);
     document.documentElement.classList.add("rs-tabbed");
+    // On the map, the album tab opens the album of the ride being shown.
+    const album = nav.querySelector('a[href$="album.html"]');
+    if (album) album.addEventListener("click", (e) => {
+      const link = document.getElementById("album-link");
+      if (link && link.href && /album\.html/.test(link.href)) { e.preventDefault(); location.href = link.href; }
+    });
   }
 
   const css = document.createElement("style");
@@ -133,7 +146,8 @@
   document.head.appendChild(css);
 
   function ready() {
-    if (standalone && kind === "rider") tabBar();
+    if (standalone && kind === "rider") tabBar(TABS, "Ride Studio");
+    if (standalone && kind === "map") tabBar(FOLLOW_TABS, "RideTracker");
     // "Install" buttons: hidden inside an installed app.
     document.querySelectorAll("[data-rs-install]").forEach((b) => {
       b.hidden = standalone;
