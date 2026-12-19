@@ -93,7 +93,7 @@
     const base = siteBase(w);
     $("where-ok").hidden = !w.own;
     $("where-not").hidden = w.own;
-    [["site-url", ""], ["admin-url", "admin.html"], ["site-url2", ""], ["admin-url2", "admin.html"]].forEach(([id, page]) => {
+    [["site-url", ""], ["admin-url", "admin.html"], ["site-url2", ""], ["admin-url2", "admin.html"], ["admin-url3", "admin.html"]].forEach(([id, page]) => {
       const a = $(id);
       if (!a) return;
       a.href = base ? base + page : "#";
@@ -111,6 +111,10 @@
     $("v-mapshare").textContent = mapshareName($("mapshare").value) || "(fill in step 2)";
     $("v-spot").textContent = spotId($("spot").value) || "(fill in step 2)";
     $("v-gkey").textContent = ($("gkey").value || "").trim() || "(fill in step 3)";
+    // Ride with GPS (beta): where its sign-in and notices go.
+    const wu = workerUrl();
+    $("v-rw-cb").textContent = wu ? `${wu}/rwgps/callback` : "(fill in your Worker address in step 4)";
+    $("v-rw-hook").textContent = wu ? `${wu}/rwgps/webhook` : "(fill in your Worker address in step 4)";
     $("settings-out").textContent =
       `// Your tracker's settings: the address of your Cloudflare Worker, and your\n` +
       `// MapShare name (used for the "Garmin MapShare" backup link on your map).\n` +
@@ -294,6 +298,16 @@
           else { ca.bad(`The Worker answered ${r.status}.`); fail(); }
         } catch (e) { ca.bad("Couldn't reach the Worker."); fail(); }
       }
+      // Ride with GPS (beta, optional): only shown once it's being set up.
+      if (cfg.rwgps === "partial") {
+        item("Ride with GPS (optional, beta)").warn(`Almost: add ${(cfg.rwgpsMissing || []).join(", ")} to the Worker (see "Recorded tracks by themselves" below), then Deploy.`);
+      } else if (cfg.rwgps === "ready") {
+        const cr = item("Ride with GPS (optional, beta)");
+        let st = null;
+        if (pw) { try { const r = await getJson(`${worker}/admin/rwgps`, { headers: { Authorization: `Bearer ${pw}` } }); if (r.ok) st = r.body; } catch (e) { /* below */ } }
+        if (st?.connected) cr.ok(`Connected${st.name ? ` as ${st.name}` : ""}. Finished rides are added by themselves.`);
+        else cr.warn("Settings are in. Last step: admin page → a ride → Recorded tracks → Connect Ride with GPS." + (pw ? "" : " (Type your admin password above to see whether it's connected.)"));
+      }
     } else allGood = false;
 
     $("all-done").hidden = !allGood;
@@ -308,6 +322,7 @@
     4: "Cloudflare: creating a Worker, pasting code, making a KV namespace, adding a binding called RIDES, and adding variables and a secret",
     5: "GitHub: editing the file site/settings.js in my repository and committing the change",
     6: "Running the setup checks",
+    8: "Ride with GPS (optional): connecting Garmin Connect to Ride with GPS, making a Ride with GPS API client with a redirect URI and webhook URL, adding RWGPS_API_KEY, RWGPS_CLIENT_ID (text) and RWGPS_CLIENT_SECRET, RWGPS_API_SECRET (secrets) to my Cloudflare Worker, then Connect on my admin page",
   };
 
   function aiPrompt(step) {

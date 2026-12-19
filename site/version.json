@@ -5,6 +5,7 @@
   "notes": [
     "First release: live map, photo album, admin, route workshop, Go somewhere, offline planner and Ride Studio.",
     "Trackers: Garmin inReach (MapShare), or SPOT (beta).",
-    "Photos: a Google Drive folder, or an iCloud Shared Album (beta). iPhone and iPad friendly."
+    "Photos: a Google Drive folder, or an iCloud Shared Album (beta). iPhone and iPad friendly.",
+    "Optional: finished rides from Ride with GPS added as recorded tracks by themselves (beta)."
   ]
 }

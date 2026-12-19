@@ -49,6 +49,7 @@ body.free-maps .g-only { display: none; }
 .features li { margin: 4px 0; }
 
 /* Tracking device choice (SPOT is beta) */
+.tag-beta { font-size: 0.7em; font-weight: 700; vertical-align: middle; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(184, 150, 46, 0.8); color: #9a7a14; white-space: nowrap; }
 .beta { background: rgba(255, 196, 0, 0.12); border: 1px solid rgba(255, 196, 0, 0.4); border-radius: 8px; padding: 8px 12px; }
 [data-dev][hidden] { display: none !important; }
 #device { font: inherit; padding: 6px 8px; border-radius: 6px; margin-left: 6px; }
@@ -69,5 +70,6 @@ body.free-maps .g-only { display: none; }
   .checks li.warn { border-color: #75602b; background: #2b2412; }
   .opt:has(input:checked) { background: #1d2a40; border-color: #3b6fd8; }
   .beta { background: rgba(255, 196, 0, 0.10); border-color: rgba(255, 196, 0, 0.35); }
+  .tag-beta { color: #e0c062; }
   .toast { background: #e6e9e7; color: #121619; }
 }

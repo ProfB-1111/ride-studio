@@ -57,6 +57,9 @@ After changing anything in Cloudflare, the Worker must be **deployed** again for
 | Check says SPOT doesn't know the feed (SPOT, beta) | `SPOT_FEED_ID` is wrong: copy the XML Feed ID again (SPOT account → Settings & Billing → XML Feed → View Details). A private feed needs `SPOT_FEED_PASSWORD`. |
 | SPOT positions stop after a quiet week | The Worker's hourly Cron Trigger is missing (Worker → Settings → Trigger events → Cron Triggers → hourly). SPOT only keeps 7 days. |
 | iCloud album: "isn't open to anyone with the link" (beta) | In Photos: the album → ⋯ → Manage Shared Album → Sharing Options → Anyone with the link (older iPhones: People → Public Website), then copy the link again. |
+| Ride with GPS: "Connect" says to add RWGPS_… first (beta) | All four must be on the Worker: `RWGPS_API_KEY` and `RWGPS_CLIENT_ID` (Text), `RWGPS_CLIENT_SECRET` and `RWGPS_API_SECRET` (Secret), from my API client page at ridewithgps.com/api/api_clients. Then Deploy. |
+| Ride with GPS sign-in shows an error about the redirect URI (beta) | The API client's OAuth redirect URI must be exactly my Worker address + `/rwgps/callback` (copy it from the setup guide). |
+| Rides reach Ride with GPS but aren't added (beta) | The API client needs the Webhook URL (my Worker + `/rwgps/webhook`) and "Sync trips" ticked. Admin page → Check now catches up. Only rides inside one of my rides' dates (±12 h) are added; others are listed with Add to this ride. |
 | GPX files are greyed out on iPhone | Use the latest site: it lets iPhones pick any file. Or rename the file to end in .gpx. |
 | Check says Garmin doesn't know my MapShare name | `MAPSHARE_ID` is wrong, or MapShare is off. Use only the name after `share.garmin.com/`. |
 | Check says my MapShare has a password | Turn the MapShare password off at explore.garmin.com. |
@@ -91,6 +94,10 @@ Google Drive is preferred and tested (the Google Drive app on an iPhone uploads 
 ## Go somewhere
 
 go.html: search for a place or tap the map, get up to three bike routes from BRouter (OpenStreetMap), download a GPX Track or Route. With a Google Maps key it uses Google search (needs "Places API (New)" enabled on the key; without it, it falls back to OpenStreetMap search) and Google's bike/traffic/satellite layers; on the free map it uses Photon search and the CyclOSM bike map.
+
+## Recorded tracks from Ride with GPS (beta, optional)
+
+Instead of adding each day's GPX on the admin page, finished rides can be added automatically: Garmin Connect (or another app) sends each activity to Ride with GPS; Ride with GPS notifies my Worker (webhook), and the Worker downloads that trip's GPX and stores it exactly like "Add GPX files". Setup: a free Ride with GPS account and API client (ridewithgps.com/api/api_clients) with OAuth redirect URI `<my Worker>/rwgps/callback`, Webhook URL `<my Worker>/rwgps/webhook` and "Sync trips" ticked; then on the Worker: `RWGPS_API_KEY`, `RWGPS_CLIENT_ID` (Text), `RWGPS_CLIENT_SECRET`, `RWGPS_API_SECRET` (Secret); then admin page → a ride → Recorded tracks → Connect Ride with GPS. Only cycling trips inside a ride's dates are added automatically. Very long recordings may be finished by the admin page the next time it's opened (a free Worker has little CPU time per request).
 
 ## SPOT trackers (beta)
 

@@ -22,6 +22,12 @@
  *   3 minutes, as SPOT asks). Add a Cron Trigger (Settings → Trigger events →
  *   Cron, "every hour") so nothing is missed while nobody is looking.
  *
+ * Ride with GPS (beta, optional): finished rides become recorded tracks by
+ * themselves (same as "Add GPX files" on the admin page). Set RWGPS_API_KEY
+ * and RWGPS_CLIENT_ID (text), RWGPS_CLIENT_SECRET and RWGPS_API_SECRET
+ * (secrets) from your Ride with GPS API client, then "Connect Ride with GPS"
+ * on the admin page. See the Ride with GPS section further down.
+ *
  * Private tracker (optional): turn on on the admin page. Then ride data and
  * offline maps need the viewer password (header X-View-Key, or ?k=); the
  * admin password works too. Stored hashed in KV ("viewer").
@@ -31,6 +37,8 @@
  *   /spot-check                     does SPOT answer for SPOT_FEED_ID? (setup page, beta)
  *   /icloud-check/<token>           does this iCloud Shared Album have a public website? (admin page, beta)
  *   /tiles/<owner>/<repo>/<file>    offline planner map from that GitHub repo's "offline-maps" release
+ *   POST /rwgps/webhook             Ride with GPS change notices (signed with RWGPS_API_SECRET; beta)
+ *   /rwgps/callback                 where Ride with GPS sends you back after "Connect" (beta)
  *
  * Public (GET):
  *   /rides                          ride summaries, newest first
@@ -65,6 +73,13 @@
  *   PUT    /admin/rides/<id>/trail            add a recorded track {points: [[unixSec, lon, lat, ele?], …]};
  *                                             replaces stored points inside the upload's time span
  *   DELETE /admin/rides/<id>/trail            remove all recorded tracks
+ *   GET    /admin/rwgps                       Ride with GPS status {configured, missing, connected, name,
+ *                                             checked, log, unmatched, pending} (beta)
+ *   GET    /admin/rwgps/trips/<tripId>.gpx    that trip's GPX, passed through (the admin page adds it like a file)
+ *   POST   /admin/rwgps/done/<tripId> {ride, points, raw}   the admin page added it: log it
+ *   POST   /admin/rwgps/connect {back}        → {url} to send the browser to Ride with GPS's sign-in
+ *   POST   /admin/rwgps/check                 ask Ride with GPS for new trips now
+ *   POST   /admin/rwgps/disconnect            forget (and revoke) the connection
  */
 
 // Only this MapShare page can be read through the proxy (set from the
@@ -105,12 +120,19 @@ export default {
         await requireViewer(request, env, url);
         return await offlineMap(request, parts[1], parts[2], parts[3]);
       }
+      // Ride with GPS (beta): signed webhook, and the OAuth return address.
+      if (parts[0] === "rwgps" && parts.length === 2) {
+        requireKv(env);
+        if (parts[1] === "webhook" && request.method === "POST") return await rwgpsWebhook(request, env, ctx);
+        if (parts[1] === "callback" && request.method === "GET") return await rwgpsCallback(env, ctx, url);
+      }
       if (request.method !== "GET") throw httpError(405, "GET only");
       if (parts[0] === "config" && parts.length === 1) return json(await publicConfig(env), 200, { "Cache-Control": "no-store" });
       if (parts[0] === "mapshare-check" && parts.length === 1) return json(await mapshareCheck(), 200, { "Cache-Control": "no-store" });
       if (parts[0] === "icloud-check" && parts.length === 2) return json(await icloudCheck(parts[1], ctx), 200, { "Cache-Control": "no-store" });
       if (parts[0] === "spot-check" && parts.length === 1) return json(await spotCheck(), 200, { "Cache-Control": "no-store" });
       if (parts[0] === "rides") {
+        if (env.RIDES) ctx.waitUntil(rwgpsMaybeSync(env).catch(() => {}));
         const priv = await requireViewer(request, env, url);
         const res = await handlePublic(request, env, ctx, url, parts.slice(1));
         if (!priv) return res;
@@ -125,10 +147,12 @@ export default {
     }
   },
 
-  // Cron Trigger (only needed for SPOT): keep saving SPOT positions while
+  // Cron Trigger (needed for SPOT): keep saving SPOT positions while
   // nobody is looking at the map, since SPOT forgets them after 7 days.
+  // Also checks Ride with GPS (beta) for finished rides, if connected.
   async scheduled(event, env, ctx) {
     readDeviceSettings(env);
+    if (env.RIDES) ctx.waitUntil(rwgpsSync(env).catch(() => {})); // Ride with GPS (beta), if connected
     if (device() !== "spot" || !env.RIDES) return;
     for (const r of await getIndex(env)) {
       if (r.archived || !r.startUtc || Date.parse(r.startUtc) > Date.now()) continue;
@@ -223,6 +247,22 @@ async function handleAdmin(request, env, url, p) {
       await env.RIDES.put("viewer", JSON.stringify({ salt, hash: await sha256Hex(salt + pw) }));
       return json({ private: true });
     }
+  }
+  // Ride with GPS (beta): status, connect, check now, disconnect.
+  if (p[0] === "rwgps" && p.length === 1 && m === "GET") return json(await rwgpsStatus(env), 200, { "Cache-Control": "no-store" });
+  if (p[0] === "rwgps" && p.length === 2 && m === "POST") {
+    if (p[1] === "connect") return json(await rwgpsConnect(env, url, await readJson(request)));
+    if (p[1] === "check") {
+      const r = await rwgpsSync(env);
+      return json({ ...(await rwgpsStatus(env)), result: r.result || [], trips: r.trips || 0 });
+    }
+    if (p[1] === "disconnect") { await rwgpsDisconnect(env); return json(await rwgpsStatus(env)); }
+  }
+  if (p[0] === "rwgps" && p.length === 3) {
+    const tripId = Number(String(p[2]).replace(/\.gpx$/, ""));
+    if (!Number.isInteger(tripId) || tripId <= 0) throw httpError(400, "Bad trip id");
+    if (p[1] === "trips" && m === "GET") return await rwgpsGpx(env, tripId);
+    if (p[1] === "done" && m === "POST") return json(await rwgpsDone(env, tripId, await readJson(request)));
   }
   if (p[0] !== "rides") throw httpError(404, "Not found");
 
@@ -348,18 +388,7 @@ async function handleAdmin(request, env, url, p) {
   }
 
   if (p[2] === "trail" && p.length === 3 && m === "PUT") {
-    const upload = validateTrail(await readJson(request));
-    const lo = upload[0][0], hi = upload[upload.length - 1][0];
-    const stored = JSON.parse((await env.RIDES.get(`trail:${ride.id}`)) || "[]");
-    // A re-upload of the same day (or the same ride from Strava and Garmin)
-    // replaces what was there instead of interleaving two versions.
-    const trail = stored.filter((q) => q[0] < lo || q[0] > hi).concat(upload).sort((x, y) => x[0] - y[0]);
-    if (trail.length > MAX_TRAIL_POINTS) throw httpError(413, "Too many recorded-track points for one ride");
-    await env.RIDES.put(`trail:${ride.id}`, JSON.stringify(trail));
-    ride.trailPoints = trail.length;
-    ride.trailVersion = Date.now();
-    await saveRide(env, ride);
-    return json(publicRide(ride));
+    return json(publicRide(await addTrail(env, ride, (await readJson(request)).points)));
   }
 
   if (p[2] === "trail" && p.length === 3 && m === "DELETE") {
@@ -522,6 +551,22 @@ function validatePoints(geo) {
 
 // [[unixSec, lon, lat, ele?], …] → validated, rounded, sorted, one point per second.
 // Elevation (metres) is kept when present.
+// Add recorded-track points to a ride (admin "Add GPX files", and Ride with GPS imports).
+async function addTrail(env, ride, points) {
+  const upload = validateTrail({ points });
+  const lo = upload[0][0], hi = upload[upload.length - 1][0];
+  const stored = JSON.parse((await env.RIDES.get(`trail:${ride.id}`)) || "[]");
+  // A re-upload of the same day (or the same ride from Strava and Garmin)
+  // replaces what was there instead of interleaving two versions.
+  const trail = stored.filter((q) => q[0] < lo || q[0] > hi).concat(upload).sort((x, y) => x[0] - y[0]);
+  if (trail.length > MAX_TRAIL_POINTS) throw httpError(413, "Too many recorded-track points for one ride");
+  await env.RIDES.put(`trail:${ride.id}`, JSON.stringify(trail));
+  ride.trailPoints = trail.length;
+  ride.trailVersion = Date.now();
+  await saveRide(env, ride);
+  return ride;
+}
+
 function validateTrail(body) {
   const pts = Array.isArray(body?.points) ? body.points : [];
   const out = new Map();
@@ -601,6 +646,9 @@ async function publicConfig(env) {
     googleDriveKey: v("GOOGLE_DRIVE_KEY"),
     storage: !!env.RIDES,
     adminPassword: !!env.ADMIN_PASSWORD,
+    // Ride with GPS (beta): "off", "partial" (names of the missing settings in rwgpsMissing) or "ready"
+    rwgps: rwgpsConfig(env).ready ? "ready" : rwgpsConfig(env).missing.length < 4 ? "partial" : "off",
+    rwgpsMissing: rwgpsConfig(env).ready ? [] : rwgpsConfig(env).missing,
     workerVersion: WORKER_VERSION,
   };
 }
@@ -616,6 +664,504 @@ async function mapshareCheck() {
   const pts = parseGarminKml(text);
   const last = pts.sort((a, b) => b.properties.timestamp.localeCompare(a.properties.timestamp))[0];
   return { ok: true, points: pts.length, last: last ? last.properties.timestamp : null };
+}
+
+// ---------- Ride with GPS (beta): recorded tracks arrive by themselves ----------
+//
+// When a finished ride reaches Ride with GPS (for example through Garmin
+// Connect's own sync to Ride with GPS), Ride with GPS tells this Worker
+// (webhook), and the Worker adds that ride's GPX as a recorded track, exactly
+// as "Add GPX files" on the admin page would. Webhooks are not retried, so the
+// Worker also asks Ride with GPS what changed at most every 15 minutes when
+// someone opens the map, on the Cron Trigger if there is one, and on "Check now".
+//
+// A very long recording can need more CPU than a free Worker gets (10 ms). Such
+// a trip stays "pending", and the admin page finishes it the next time it's
+// opened, with the same code as "Add GPX files" (nothing to click).
+//
+// Settings (all four, from your API client page at ridewithgps.com/api/api_clients):
+//   RWGPS_API_KEY        text: "API key"
+//   RWGPS_CLIENT_ID      text: "OAuth client ID"
+//   RWGPS_CLIENT_SECRET  secret: "OAuth secret"
+//   RWGPS_API_SECRET     secret: "API secret" (checks that webhooks come from Ride with GPS)
+// Then "Connect Ride with GPS" on the admin page. KV keeps the access token
+// ("rwgps:auth"), the sync cursor and a short log ("rwgps:state").
+
+const RWGPS = "https://ridewithgps.com";
+const RWGPS_CHECK_SECONDS = 900;
+const RWGPS_WINDOW_MS = 12 * 3600 * 1000; // a trip may start up to 12 h before or end 12 h after the ride
+const RWGPS_LOG = 30;
+const RWGPS_TRIES = 2; // Worker attempts per trip before leaving it to the admin page
+// Riding only; a walk around camp or a drive to the start stays out
+// (it can still be added by hand from the admin page's list).
+const rwgpsRidden = (type) => /^(cycling|e_biking):/.test(type || "") && !/:(indoor|virtual)$/.test(type || "");
+
+function rwgpsKindText(type) {
+  const [k, sub] = String(type || "").split(":");
+  if (k === "cycling" || k === "e_biking") return sub === "virtual" ? "a virtual ride" : "an indoor ride";
+  return { walking: "a walk or hike", running: "a run", driving: "a drive", motorcycling: "a motorbike ride", swimming: "a swim", snow: "snow sports", training: "a workout" }[k] || "not marked as a ride";
+}
+
+function rwgpsConfig(env) {
+  const v = (k) => String(env[k] || "").trim();
+  const c = { apiKey: v("RWGPS_API_KEY"), clientId: v("RWGPS_CLIENT_ID"), clientSecret: v("RWGPS_CLIENT_SECRET"), apiSecret: v("RWGPS_API_SECRET") };
+  c.ready = !!(c.apiKey && c.clientId && c.clientSecret && c.apiSecret);
+  c.missing = Object.entries({ RWGPS_API_KEY: c.apiKey, RWGPS_CLIENT_ID: c.clientId, RWGPS_CLIENT_SECRET: c.clientSecret, RWGPS_API_SECRET: c.apiSecret })
+    .filter(([, x]) => !x).map(([k]) => k);
+  return c;
+}
+const rwgpsAuth = async (env) => JSON.parse((await env.RIDES.get("rwgps:auth")) || "null");
+const rwgpsState = async (env) => JSON.parse((await env.RIDES.get("rwgps:state")) || "null") || { since: null, log: [], unmatched: [], pending: [] };
+const rwgpsSaveState = (env, s) => env.RIDES.put("rwgps:state", JSON.stringify(s));
+
+async function rwgpsFetch(env, auth, path, kind = "json") {
+  const res = await fetch(`${RWGPS}${path}`, {
+    headers: { Authorization: `Bearer ${auth.token}`, "x-rwgps-api-key": rwgpsConfig(env).apiKey, Accept: kind === "gpx" ? "application/gpx+xml" : "application/json", "User-Agent": "ride-studio-worker" },
+  });
+  if (res.status === 401) {
+    // Disconnected on Ride with GPS's side: forget the token so the admin page says so.
+    await env.RIDES.delete("rwgps:auth");
+    throw httpError(401, "Ride with GPS no longer accepts the connection: connect again on the admin page");
+  }
+  if (!res.ok) throw httpError(502, `Ride with GPS returned ${res.status}`);
+  return kind === "gpx" ? res.text() : res.json();
+}
+
+// The admin page's "Connect" button: send the browser to Ride with GPS.
+async function rwgpsConnect(env, url, body) {
+  const c = rwgpsConfig(env);
+  if (!c.ready) throw httpError(400, `Add ${c.missing.join(", ")} to the Worker first`);
+  const back = String(body.back || "");
+  if (!/^https:\/\/[^\s]+$/.test(back)) throw httpError(400, "back must be the admin page's https address");
+  const state = crypto.randomUUID();
+  await env.RIDES.put(`rwgps:oauth:${state}`, back, { expirationTtl: 600 });
+  const q = new URLSearchParams({ client_id: c.clientId, redirect_uri: `${url.origin}/rwgps/callback`, response_type: "code", state });
+  return { url: `${RWGPS}/oauth/authorize?${q}` };
+}
+
+// Ride with GPS sends the browser back here with a one-time code.
+async function rwgpsCallback(env, ctx, url) {
+  const state = url.searchParams.get("state") || "";
+  const back = state && (await env.RIDES.get(`rwgps:oauth:${state}`));
+  if (!back) throw httpError(400, "This sign-in link has expired: start again from the admin page");
+  await env.RIDES.delete(`rwgps:oauth:${state}`);
+  const go = (result) => Response.redirect(`${back.split("#")[0]}#rwgps=${result}`, 302);
+  const code = url.searchParams.get("code");
+  if (!code) return go("declined");
+  const c = rwgpsConfig(env);
+  const res = await fetch(`${RWGPS}/oauth/token.json`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ grant_type: "authorization_code", code, client_id: c.clientId, client_secret: c.clientSecret, redirect_uri: `${url.origin}/rwgps/callback` }),
+  });
+  const tok = res.ok ? await res.json().catch(() => null) : null;
+  if (!tok?.access_token) return go("failed");
+  const auth = { token: tok.access_token, userId: tok.user_id, at: new Date().toISOString(), name: "" };
+  try {
+    const me = await rwgpsFetch(env, auth, "/api/v1/users/current.json");
+    auth.name = cleanText(me?.user?.name || me?.user?.display_name || "", 80);
+  } catch {}
+  await env.RIDES.put("rwgps:auth", JSON.stringify(auth));
+  // Start from the last 30 days, so a ride that's already underway is filled in.
+  const s = await rwgpsState(env);
+  s.since = new Date(Date.now() - 30 * 86400000).toISOString();
+  await rwgpsSaveState(env, s);
+  ctx.waitUntil(rwgpsSync(env).catch(() => {}));
+  return go("connected");
+}
+
+async function rwgpsDisconnect(env) {
+  const auth = await rwgpsAuth(env);
+  if (auth) {
+    const c = rwgpsConfig(env);
+    await fetch(`${RWGPS}/oauth/revoke`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: auth.token, client_id: c.clientId, client_secret: c.clientSecret }),
+    }).catch(() => {});
+  }
+  await env.RIDES.delete("rwgps:auth");
+  return { connected: false };
+}
+
+// POST from Ride with GPS. Only trusted when signed with the API secret.
+async function rwgpsWebhook(request, env, ctx) {
+  const c = rwgpsConfig(env);
+  if (!c.ready) throw httpError(404, "Not found");
+  const raw = await request.text();
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(c.apiSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = [...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(raw)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const given = (request.headers.get("x-rwgps-signature") || "").trim().toLowerCase();
+  if (!given || given.length !== sig.length || !timingSafeEqualHex(given, sig)) throw httpError(401, "Bad signature");
+  const auth = await rwgpsAuth(env);
+  const notes = JSON.parse(raw || "{}").notifications || [];
+  const trips = [...new Set(notes
+    .filter((n) => n.item_type === "trip" && (n.action === "created" || n.action === "updated") && auth && String(n.user_id ?? n.item_user_id) === String(auth.userId))
+    .map((n) => Number(n.item_id)).filter(Number.isInteger))];
+  if (notes.some((n) => n.item_type === "authorization")) ctx.waitUntil(env.RIDES.delete("rwgps:auth"));
+  if (auth && trips.length) ctx.waitUntil(rwgpsImportMany(env, auth, trips).catch(() => {}));
+  return json({ ok: true, trips: trips.length });
+}
+
+function timingSafeEqualHex(a, b) {
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+// Ask Ride with GPS what changed since last time (webhooks aren't retried).
+async function rwgpsSync(env) {
+  const auth = await rwgpsAuth(env);
+  if (!auth || !rwgpsConfig(env).ready) return { connected: false };
+  const s = await rwgpsState(env);
+  const since = s.since || new Date(Date.now() - 30 * 86400000).toISOString();
+  const data = await rwgpsFetch(env, auth, `/api/v1/sync.json?since=${encodeURIComponent(since)}&assets=trips`);
+  const ids = [...new Set((data.items || [])
+    .filter((x) => x.item_type === "trip" && (x.action === "created" || x.action === "updated"))
+    .map((x) => Number(x.item_id)).filter(Number.isInteger))];
+  const result = ids.length ? await rwgpsImportMany(env, auth, ids) : [];
+  // Trips a webhook started but didn't finish (one more go, then the admin page).
+  for (const x of (await rwgpsState(env)).pending || []) {
+    if (ids.includes(x.id) || (x.tries || 0) >= RWGPS_TRIES) continue;
+    const ride = await getRide(env, x.ride).catch(() => null);
+    if (ride) result.push(await rwgpsAddTrip(env, auth, x.id, ride, x).catch((e) => ({ id: x.id, result: `error: ${e.message || e}` })));
+  }
+  const s2 = await rwgpsState(env); // re-read: imports write the log
+  s2.since = data.meta?.rwgps_datetime || new Date().toISOString();
+  s2.checked = new Date().toISOString();
+  await rwgpsSaveState(env, s2);
+  return { connected: true, checked: s2.checked, trips: ids.length, result };
+}
+
+// At most every 15 minutes, while someone has the map open (no Cron needed).
+async function rwgpsMaybeSync(env) {
+  const gate = new Request("https://ride-studio.invalid/rwgps-gate");
+  if (await caches.default.match(gate)) return;
+  await caches.default.put(gate, new Response("1", { headers: { "Cache-Control": `max-age=${RWGPS_CHECK_SECONDS}` } }));
+  if (!rwgpsConfig(env).ready || !(await env.RIDES.get("rwgps:auth"))) return;
+  const s = await rwgpsState(env);
+  const last = Math.max(Date.parse(s.checked || 0) || 0, Date.parse(s.tried || 0) || 0);
+  if (Date.now() - last < RWGPS_CHECK_SECONDS * 1000) return;
+  s.tried = new Date().toISOString(); // even if Ride with GPS is down, don't ask again for 15 minutes
+  await rwgpsSaveState(env, s);
+  await rwgpsSync(env);
+}
+
+// Look the trips up in the user's recent list (no track points: cheap), then
+// download a GPX only for rides that fall within one of your rides.
+async function rwgpsImportMany(env, auth, ids) {
+  const want = new Set(ids);
+  const found = new Map();
+  for (let page = 1; page <= 5 && found.size < want.size; page++) {
+    const list = await rwgpsFetch(env, auth, `/api/v1/trips.json?page=${page}&page_size=100`);
+    (list.trips || []).forEach((t) => want.has(t.id) && found.set(t.id, t));
+    if ((list.trips || []).length < 100) break;
+  }
+  const rides = [];
+  for (const r of await getIndex(env)) if (r.startUtc) rides.push(r);
+  const out = [];
+  for (const id of ids) {
+    const trip = found.get(id);
+    if (!trip) { out.push({ id, result: "not found" }); continue; }
+    out.push(await rwgpsPlace(env, auth, trip, rides).catch((e) => ({ id, result: `error: ${e.message || e}` })));
+  }
+  return out;
+}
+
+const rwgpsSpan = (trip) => {
+  const from = Date.parse(trip.departed_at);
+  return [from, from + 1000 * Math.max(Number(trip.duration) || 0, 0)];
+};
+
+function rwgpsSummary(trip) {
+  return {
+    id: trip.id,
+    name: cleanText(trip.name || "Ride", 80),
+    type: trip.activity_type || "",
+    departed: trip.departed_at || null,
+    km: Math.round((Number(trip.distance) || 0) / 100) / 10,
+    url: trip.html_url || `${RWGPS}/trips/${trip.id}`,
+  };
+}
+
+// Which of your rides this trip belongs to: the one its time overlaps most.
+function rwgpsMatch(trip, rides) {
+  const [a, b] = rwgpsSpan(trip);
+  if (!Number.isFinite(a)) return null;
+  let best = null, bestOverlap = 0;
+  for (const r of rides) {
+    const lo = Date.parse(r.startUtc) - RWGPS_WINDOW_MS;
+    const hi = (r.endUtc ? Date.parse(r.endUtc) : Date.now()) + RWGPS_WINDOW_MS;
+    const overlap = Math.min(b, hi) - Math.max(a, lo);
+    if (overlap >= 0 && (overlap > bestOverlap || !best)) { best = r; bestOverlap = overlap; }
+  }
+  return best;
+}
+
+async function rwgpsPlace(env, auth, trip, rides) {
+  const info = rwgpsSummary(trip);
+  const ride = rwgpsMatch(trip, rides);
+  if (!rwgpsRidden(trip.activity_type) || !ride) {
+    await rwgpsRemember(env, { ...info, result: ride ? "skipped" : "no ride", why: ride ? rwgpsKindText(info.type) : "outside every ride's dates" }, true);
+    return { id: info.id, result: ride ? "skipped" : "no ride" };
+  }
+  return rwgpsAddTrip(env, auth, trip.id, await getRide(env, ride.id), info);
+}
+
+// Download the trip's GPX and add it to this ride: the same path as the
+// admin page's "Add GPX files".
+async function rwgpsAddTrip(env, auth, tripId, ride, info) {
+  const base = { ...(info || { id: tripId, name: `Trip ${tripId}`, url: `${RWGPS}/trips/${tripId}` }), id: tripId, ride: ride.id, rideName: ride.name };
+  delete base.result; delete base.why; delete base.tries; delete base.at;
+  // Marked pending first: if this runs out of CPU, the admin page finishes it.
+  const s = await rwgpsState(env);
+  const prev = (s.pending || []).find((x) => x.id === tripId);
+  s.pending = [{ ...base, tries: (prev?.tries || 0) + 1, at: new Date().toISOString() }, ...(s.pending || []).filter((x) => x.id !== tripId)].slice(0, RWGPS_LOG);
+  await rwgpsSaveState(env, s);
+  const gpx = await rwgpsFetch(env, auth, `/api/v1/trips/${tripId}.gpx`, "gpx");
+  const { points, raw } = trailFromGpxText(gpx, `${tripId}.gpx`);
+  const saved = await addTrail(env, ride, points);
+  await rwgpsRemember(env, { ...base, result: "added", by: "worker", points: points.length, raw });
+  return { id: tripId, result: "added", ride: ride.id, points: points.length, rideTrail: saved.trailPoints };
+}
+
+// The admin page added a trip itself (pending, or "Add to this ride"): log it.
+async function rwgpsDone(env, tripId, body) {
+  const s = await rwgpsState(env);
+  const info = [...(s.pending || []), ...(s.unmatched || []), ...(s.log || [])].find((x) => x.id === tripId) || { id: tripId, name: `Trip ${tripId}`, url: `${RWGPS}/trips/${tripId}` };
+  const ride = await getRide(env, String(body.ride || ""));
+  const entry = { ...info, id: tripId, ride: ride.id, rideName: ride.name, result: "added", by: "admin page", points: Number(body.points) || 0, raw: Number(body.raw) || 0 };
+  delete entry.why; delete entry.tries;
+  await rwgpsRemember(env, entry);
+  return rwgpsStatus(env);
+}
+
+// The trip's GPX, passed straight through (no parsing here) for the admin page.
+async function rwgpsGpx(env, tripId) {
+  const auth = await rwgpsAuth(env);
+  if (!auth) throw httpError(400, "Connect Ride with GPS first");
+  const res = await fetch(`${RWGPS}/api/v1/trips/${tripId}.gpx`, {
+    headers: { Authorization: `Bearer ${auth.token}`, "x-rwgps-api-key": rwgpsConfig(env).apiKey, Accept: "application/gpx+xml", "User-Agent": "ride-studio-worker" },
+  });
+  if (!res.ok) throw httpError(res.status === 404 ? 404 : 502, `Ride with GPS returned ${res.status}`);
+  return new Response(res.body, { headers: { "Content-Type": "application/gpx+xml", "Cache-Control": "no-store", ...corsHeaders() } });
+}
+
+// Log of the last imports, and trips that didn't fit any ride (the admin page
+// offers "Add to this ride" for those).
+async function rwgpsRemember(env, entry, unmatched) {
+  const s = await rwgpsState(env);
+  entry.at = new Date().toISOString();
+  s.log = [entry, ...(s.log || []).filter((x) => x.id !== entry.id)].slice(0, RWGPS_LOG);
+  s.unmatched = (s.unmatched || []).filter((x) => x.id !== entry.id);
+  if (entry.result === "added") s.pending = (s.pending || []).filter((x) => x.id !== entry.id);
+  if (unmatched) s.unmatched = [entry, ...s.unmatched].slice(0, RWGPS_LOG);
+  await rwgpsSaveState(env, s);
+}
+
+async function rwgpsStatus(env) {
+  const c = rwgpsConfig(env);
+  const auth = c.ready ? await rwgpsAuth(env) : null;
+  const s = await rwgpsState(env);
+  return {
+    configured: c.ready,
+    missing: c.missing,
+    connected: !!auth,
+    name: auth?.name || "",
+    userId: auth?.userId ?? null,
+    connectedAt: auth?.at || null,
+    checked: s.checked || null,
+    log: s.log || [],
+    unmatched: s.unmatched || [],
+    // Left for the admin page: no Worker attempt is still due.
+    pending: (s.pending || []).filter((x) => (x.tries || 0) >= RWGPS_TRIES || Date.now() - Date.parse(x.at) > 120000),
+  };
+}
+
+// ----- GPX → recorded track, step for step as the admin page does it -----
+// Geo.parseTrack (GPX branch) then trailFromGpx in site/js/admin.js; keep in step with those.
+
+const TRAIL_SIMPLIFY_M = 5;    // drop points within 5 m of the line through their neighbours
+const TRAIL_MAX_GAP_S = 300;   // but keep at least one point every 5 minutes
+
+function trailFromGpxText(text, name) {
+  // Each point: [lon, lat, ele?] rounded, and its time in ms (from the ISO
+  // string the browser would build). "odd" marks a time the fast path
+  // didn't handle; then the sort falls back to the browser's string order.
+  const feats = [];
+  let odd = false;
+  for (const { attrs, body } of gpxTrkpts(text)) {
+    const t = gpxText1(body, "time");
+    const c = [Number(gpxAttr(attrs, "lon")), Number(gpxAttr(attrs, "lat"))];
+    const ele = parseFloat(gpxText1(body, "ele"));
+    if (Number.isFinite(ele)) c.push(ele);
+    if (!t || !gpxValidLonLat(c)) continue;
+    let ms = gpxFastMs(t), ts = null;
+    if (ms === null) { ts = gpxIsoZ(t); ms = Date.parse(ts); odd = true; }
+    feats.push({ c: gpxRound(c), ms, ts });
+  }
+  if (!feats.length) throw new Error("No timestamped points found in this file");
+  let sorted = true;
+  for (let i = 1; i < feats.length && sorted; i++) if (!(feats[i - 1].ms <= feats[i].ms)) sorted = false;
+  if (odd) {
+    // Browser order exactly: sort the ISO strings (localeCompare).
+    feats.forEach((f) => { if (f.ts === null) f.ts = new Date(f.ms).toISOString().replace(".000Z", "Z"); });
+    feats.sort((a, b) => a.ts.localeCompare(b.ts));
+  } else if (!sorted) {
+    // All plain ISO times: string order is time order (ties keep file order).
+    feats.sort((a, b) => a.ms - b.ms);
+  }
+  const pts = [];
+  for (const f of feats) {
+    const sec = Math.round(f.ms / 1000);
+    if (Number.isFinite(sec)) pts.push([f.c[0], f.c[1], sec, f.c[2]]);
+  }
+  let inOrder = true;
+  for (let i = 1; i < pts.length && inOrder; i++) if (pts[i - 1][2] > pts[i][2]) inOrder = false;
+  if (!inOrder) pts.sort((a, b) => a[2] - b[2]);
+  if (!pts.length) throw new Error(`${name}: no timestamped track points (export the activity as GPX)`);
+  const kept = simplifyKeep(pts, TRAIL_SIMPLIFY_M);
+  const out = [];
+  let last = -Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (kept[i] || p[2] - last >= TRAIL_MAX_GAP_S || i === pts.length - 1) {
+      out.push(Number.isFinite(p[3]) ? [p[2], p[0], p[1], p[3]] : [p[2], p[0], p[1]]);
+      last = p[2];
+    }
+  }
+  return { points: out, raw: pts.length };
+}
+
+// "2026-07-04T15:02:09Z" (or with .123): its ms without building Dates,
+// for times new Date() reads the same way. Anything else → null (slow path).
+const GPX_ISO = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.(\d{1,3}))?Z$/;
+function gpxFastMs(t) {
+  const m = GPX_ISO.exec(t);
+  if (!m) return null;
+  const y = +m[1], mo = +m[2], d = +m[3], h = +m[4], mi = +m[5], s = +m[6];
+  if (y < 1000 || mo < 1 || mo > 12 || d < 1 || d > 28 || h > 23 || mi > 59 || s > 59) return null;
+  const frac = m[7] ? +(m[7] + "00").slice(0, 3) : 0;
+  return Date.UTC(y, mo - 1, d, h, mi, s, frac);
+}
+
+// Every <trkpt> (any namespace prefix): its opening tag and what's inside.
+// Plain string scanning, so a day of 1-second points stays light.
+function* gpxTrkpts(text) {
+  const prefixed = text.indexOf(":trkpt") >= 0 && /<[\w.-]+:trkpt[\s/>]/.test(text);
+  const OPEN = /<(?:[\w.-]+:)?trkpt(?=[\s/>])/g;
+  const CLOSE = /<\/(?:[\w.-]+:)?trkpt\s*>/g;
+  let at = 0;
+  for (;;) {
+    let start, nameEnd;
+    if (prefixed) {
+      OPEN.lastIndex = at;
+      const m = OPEN.exec(text);
+      if (!m) return;
+      start = m.index; nameEnd = m.index + m[0].length;
+    } else {
+      start = text.indexOf("<trkpt", at);
+      if (start < 0) return;
+      nameEnd = start + 6;
+      const ch = text.charCodeAt(nameEnd);
+      if (!(ch === 32 || ch === 9 || ch === 10 || ch === 13 || ch === 47 || ch === 62)) { at = nameEnd; continue; }
+    }
+    const tagEnd = text.indexOf(">", nameEnd);
+    if (tagEnd < 0) return;
+    const attrs = text.slice(nameEnd, tagEnd);
+    if (text.charCodeAt(tagEnd - 1) === 47 /* "/" */) { yield { attrs, body: "" }; at = tagEnd + 1; continue; }
+    let end = prefixed ? -1 : text.indexOf("</trkpt>", tagEnd);
+    let after;
+    if (end >= 0) after = end + 8;
+    else {
+      CLOSE.lastIndex = tagEnd;
+      const c = CLOSE.exec(text);
+      end = c ? c.index : text.length;
+      after = c ? CLOSE.lastIndex : text.length;
+    }
+    yield { attrs, body: text.slice(tagEnd + 1, end) };
+    at = after;
+  }
+}
+
+// getAttribute: null when missing (Number(null) is 0, as in the browser).
+const GPX_ATTR = { lat: /(?:^|\s)lat\s*=\s*(?:"([^"]*)"|'([^']*)')/, lon: /(?:^|\s)lon\s*=\s*(?:"([^"]*)"|'([^']*)')/ };
+function gpxAttr(attrs, name) {
+  const m = GPX_ATTR[name].exec(attrs);
+  return m ? xmlUnescape(m[1] ?? m[2]) : null;
+}
+// First element of that name inside the point (any namespace prefix), its
+// text trimmed: textContent.trim() in the browser.
+const GPX_TAG = {
+  time: /<(?:[\w.-]+:)?time(?=[\s/>])(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:[\w.-]+:)?time\s*>)/,
+  ele: /<(?:[\w.-]+:)?ele(?=[\s/>])(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:[\w.-]+:)?ele\s*>)/,
+};
+function gpxText1(body, tag) {
+  const open = tag === "time" ? "<time>" : "<ele>";
+  const i = body.indexOf(open);
+  // Fast path: the first such element is a plain <tag> with plain text.
+  if (i >= 0 && body.indexOf("<" + tag) === i && body.indexOf(":" + tag) < 0) {
+    const j = body.indexOf("</" + tag + ">", i);
+    if (j >= 0) {
+      const v = body.slice(i + open.length, j);
+      if (v.indexOf("<") < 0 && v.indexOf("&") < 0) return v.trim();
+    }
+  }
+  if (body.indexOf(tag) < 0) return "";
+  const m = GPX_TAG[tag].exec(body);
+  if (!m) return "";
+  let v = m[1] || "";
+  if (v.indexOf("<") >= 0) v = v.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]*>/g, "");
+  return (v.indexOf("&") >= 0 ? xmlUnescape(v) : v).trim();
+}
+function xmlUnescape(s) {
+  if (s.indexOf("&") < 0) return s;
+  return s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-f]+);/gi, (_, e) =>
+    e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" }[e.toLowerCase()]);
+}
+function gpxValidLonLat(c) {
+  return c && Number.isFinite(c[0]) && Number.isFinite(c[1]) && Math.abs(c[0]) <= 180 && Math.abs(c[1]) <= 90;
+}
+function gpxIsoZ(t) {
+  const d = new Date(t);
+  return Number.isNaN(d.getTime()) ? t : d.toISOString().replace(".000Z", "Z");
+}
+function gpxRound(c) {
+  const out = [Math.round(c[0] * 1e5) / 1e5, Math.round(c[1] * 1e5) / 1e5];
+  if (Number.isFinite(c[2])) out.push(Math.round(c[2] * 10) / 10);
+  return out;
+}
+// Douglas–Peucker on a local flat projection (metres): Geo.simplify, but
+// returning which points it keeps (the same points).
+function simplifyKeep(pts, tol) {
+  const n = pts.length;
+  const keep = new Uint8Array(n);
+  if (n < 3) { keep.fill(1); return keep; }
+  const lat0 = (pts[0][1] * Math.PI) / 180;
+  const kx = 111320 * Math.cos(lat0), ky = 110540;
+  const X = new Float64Array(n), Y = new Float64Array(n);
+  for (let i = 0; i < n; i++) { X[i] = pts[i][0] * kx; Y[i] = pts[i][1] * ky; }
+  keep[0] = keep[n - 1] = 1;
+  const stack = [0, n - 1];
+  while (stack.length) {
+    const b = stack.pop(), a = stack.pop();
+    let maxD = 0, idx = -1;
+    const ax = X[a], ay = Y[a], bx = X[b], by = Y[b];
+    const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+    for (let i = a + 1; i < b; i++) {
+      const px = X[i], py = Y[i];
+      let t = len2 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const ex = ax + t * dx - px, ey = ay + t * dy - py;
+      const d = ex * ex + ey * ey;
+      if (d > maxD) { maxD = d; idx = i; }
+    }
+    if (idx > 0 && maxD > tol * tol) {
+      keep[idx] = 1;
+      stack.push(a, idx, idx, b);
+    }
+  }
+  return keep;
 }
 
 // ---------- removed time ranges ----------

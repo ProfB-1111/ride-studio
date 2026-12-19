@@ -141,6 +141,7 @@
       store.set("admin.pw", state.pw);
       msg.textContent = "";
       openList();
+      rwgpsLoad(true).then(rwgpsFinishPending).catch(() => {});
     } catch (err) {
       msg.className = "hint bad";
       msg.textContent = err.message === "Failed to fetch" ? "Can't reach that address." : err.message;
@@ -474,6 +475,7 @@
     renderSketch();
     renderStatusActions();
     renderTrailDays();
+    renderRwgps();
   }
 
   async function renderBanner() {
@@ -1288,6 +1290,144 @@
     renderRide();
   });
 
+  // ---------- Ride with GPS (beta): finished rides added by themselves ----------
+  // The Worker adds them as they arrive. Anything it couldn't finish (very
+  // long recordings on a free Worker), and "Add to this ride", is done here
+  // with trailFromGpx: the same steps as "Add GPX files".
+
+  const rw = { status: null, working: new Set() };
+  const RW_SETUP = "setup.html#rwgps";
+
+  async function rwgpsLoad(fresh) {
+    if (!rw.status || fresh) rw.status = await api("GET", "/admin/rwgps").catch(() => null);
+    return rw.status;
+  }
+
+  async function rwgpsAdd(trip, rideId) {
+    if (rw.working.has(trip.id)) return;
+    rw.working.add(trip.id);
+    try {
+      const res = await fetch(`${state.api}/admin/rwgps/trips/${trip.id}.gpx`, { headers: { Authorization: `Bearer ${state.pw}` }, cache: "no-store" });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || `Ride with GPS file failed (${res.status})`);
+      const { points, raw } = trailFromGpx(await res.text(), `${trip.name || trip.id}.gpx`);
+      const ride = await api("PUT", `/admin/rides/${rideId}/trail`, { points });
+      rw.status = await api("POST", `/admin/rwgps/done/${trip.id}`, { ride: rideId, points: points.length, raw });
+      if (state.ride && state.ride.id === rideId) state.ride = ride;
+      return ride;
+    } finally {
+      rw.working.delete(trip.id);
+    }
+  }
+
+  // Finish what the Worker left (any ride), quietly, then redraw.
+  async function rwgpsFinishPending() {
+    const st = rw.status;
+    if (!st?.connected || !st.pending?.length) return;
+    let n = 0;
+    for (const x of st.pending) {
+      if (!x.ride) continue;
+      try { await rwgpsAdd(x, x.ride); n++; } catch (e) { toast(`Ride with GPS: ${x.name || x.id}: ${e.message}`, true); }
+    }
+    if (n) { toast(`Added ${n} ride${n > 1 ? "s" : ""} from Ride with GPS`); renderRide(); }
+  }
+
+  const rwDate = (iso) => iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: rideTimezone(state.ride).tz }) : "";
+  const rwAgo = (iso) => {
+    const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+    return !iso ? "not yet" : m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : rwDate(iso);
+  };
+
+  async function renderRwgps() {
+    const r = state.ride;
+    const box = $("rwgps");
+    const st = await rwgpsLoad();
+    if (state.ride !== r) return;
+    box.hidden = !st;
+    if (!st) return;
+    const hint = $("rwgps-hint"), list = $("rwgps-list");
+    list.textContent = "";
+    $("btn-rwgps-connect").hidden = !(st.configured && !st.connected);
+    $("btn-rwgps-check").hidden = $("btn-rwgps-off").hidden = !st.connected;
+    $("rwgps-who").textContent = st.connected ? `Connected${st.name ? ` as ${st.name}` : ""} · checked ${rwAgo(st.checked)}` : "";
+    hint.textContent = "";
+    if (!st.configured) {
+      hint.append("Have finished rides added here by themselves: when Garmin Connect sends a ride to Ride with GPS, it shows up on the map as its recorded track. ");
+      const a = document.createElement("a");
+      a.href = RW_SETUP;
+      a.textContent = "Set it up";
+      hint.append(a, " (optional, free).");
+      return;
+    }
+    if (!st.connected) {
+      hint.textContent = "Sign in to Ride with GPS once. After that, each ride that reaches Ride with GPS during this ride's dates is added here, like Add GPX files.";
+      return;
+    }
+    hint.textContent = "Rides that reach Ride with GPS during this ride's dates are added by themselves, as their GPX. Walks, drives and indoor rides are left out; add one by hand below if you want it.";
+    const lo = r.startUtc ? Date.parse(r.startUtc) - 3 * 86400000 : -Infinity;
+    const hi = (r.endUtc ? Date.parse(r.endUtc) : Date.now()) + 3 * 86400000;
+    const near = (x) => x.departed && Date.parse(x.departed) >= lo && Date.parse(x.departed) <= hi;
+    const added = (st.log || []).filter((x) => x.result === "added" && x.ride === r.id);
+    const waiting = (st.pending || []).filter((x) => x.ride === r.id);
+    const offer = (st.unmatched || []).filter((x) => near(x) && !added.some((y) => y.id === x.id));
+    const row = (x, right) => {
+      const li = document.createElement("li");
+      const what = document.createElement("span");
+      what.className = "what";
+      const a = document.createElement("a");
+      a.href = x.url || `https://ridewithgps.com/trips/${x.id}`;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = x.name || `Trip ${x.id}`;
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = " · " + [rwDate(x.departed), x.km ? `${x.km} km` : "", x.points ? `${x.points.toLocaleString()} points kept` : "", x.why || ""].filter(Boolean).join(" · ");
+      what.append(a, meta);
+      li.append(what, right);
+      list.appendChild(li);
+    };
+    added.forEach((x) => { const s = document.createElement("span"); s.className = "ok"; s.textContent = "✓ added"; row(x, s); });
+    waiting.forEach((x) => { const s = document.createElement("span"); s.className = "meta"; s.textContent = "adding…"; row(x, s); });
+    offer.forEach((x) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "Add to this ride";
+      b.addEventListener("click", () => busy(b, async () => {
+        await rwgpsAdd(x, r.id);
+        toast(`${x.name || "Ride"} added`);
+        renderRide();
+      }));
+      row(x, b);
+    });
+    if (!list.children.length) {
+      const li = document.createElement("li");
+      li.className = "meta";
+      li.textContent = r.status === "planned" ? "Nothing yet: rides are added once this ride starts." : "No rides from Ride with GPS for these dates yet.";
+      list.appendChild(li);
+    }
+  }
+
+  $("btn-rwgps-connect").addEventListener("click", (e) => busy(e.currentTarget, async () => {
+    store.set("rwgps.returnRide", state.ride ? state.ride.id : "");
+    const { url } = await api("POST", "/admin/rwgps/connect", { back: location.href.split("#")[0] });
+    location.href = url;
+  }));
+  $("btn-rwgps-check").addEventListener("click", (e) => busy(e.currentTarget, async () => {
+    const r = await api("POST", "/admin/rwgps/check");
+    rw.status = r;
+    const n = (r.result || []).filter((x) => x.result === "added").length;
+    toast(n ? `Added ${n} ride${n > 1 ? "s" : ""} from Ride with GPS` : "Nothing new on Ride with GPS");
+    await rwgpsFinishPending();
+    if (state.ride) state.ride = await api("GET", `/rides/${encodeURIComponent(state.ride.id)}`).catch(() => state.ride);
+    renderRide();
+  }));
+  $("btn-rwgps-off").addEventListener("click", (e) =>
+    armThen(e.currentTarget, "Tap again to disconnect", () => busy(e.currentTarget, async () => {
+      rw.status = await api("POST", "/admin/rwgps/disconnect");
+      toast("Ride with GPS disconnected");
+      renderRwgps();
+    })),
+  );
+
   $("btn-trail-clear").addEventListener("click", (e) =>
     armThen(e.currentTarget, "Tap again to remove all", () =>
       busy(e.currentTarget, async () => {
@@ -1347,7 +1487,19 @@
 
   const initialHash = location.hash;
   boot().then(() => {
+    // Back from Ride with GPS's sign-in (#rwgps=connected|declined|failed).
+    const rwBack = /^#rwgps=(\w+)$/.exec(initialHash);
+    if (rwBack) {
+      const back = store.get("rwgps.returnRide");
+      store.del("rwgps.returnRide");
+      history.replaceState(null, "", location.pathname + location.search);
+      const msg = { connected: "Ride with GPS connected", declined: "Ride with GPS: not connected (permission not given)", failed: "Ride with GPS sign-in didn't finish: try Connect again" }[rwBack[1]] || "Ride with GPS: something went wrong";
+      toast(msg, rwBack[1] !== "connected");
+      if (back && state.pw && !$("view-list").hidden) openRide(back);
+    }
     const m = /^#ride=([a-z0-9-]+)$/.exec(initialHash);
     if (m && state.pw && !$("view-list").hidden) openRide(m[1]);
+    // Finish any Ride with GPS trips the Worker left for this page.
+    if (state.pw) rwgpsLoad(true).then(rwgpsFinishPending).catch(() => {});
   });
 }

@@ -36,6 +36,17 @@
   button.trail-day.ok { color: var(--ok); }
   button.trail-day.removed { color: var(--bad); border-color: var(--bad); border-style: dashed; text-decoration: line-through; }
   button.trail-day.picked { outline: 2px solid var(--main); outline-offset: 1px; }
+  .rwgps { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 12px 0 4px; background: var(--panel); }
+  .rwgps-head { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+  .rwgps-head .tag { font-size: 0.72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; border: 1px solid #b8962e; color: #e0c062; }
+  .rwgps-head .who { color: var(--muted); font-size: 0.85rem; }
+  .rwgps .hint { margin: 4px 0 8px; }
+  .rwgps-list { list-style: none; margin: 8px 0 0; padding: 0; font-size: 0.9rem; }
+  .rwgps-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; justify-content: space-between; padding: 7px 0; border-top: 1px solid var(--line); }
+  .rwgps-list .what { flex: 1 1 220px; }
+  .rwgps-list .meta { color: var(--muted); font-size: 0.82rem; }
+  .rwgps-list .ok { color: var(--ok); }
+  .rwgps-list button { min-height: 36px; padding: 6px 12px; font-size: 0.9rem; }
   .day-action { flex-basis: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--panel); }
   .day-action .hint { margin: 0 0 8px; color: var(--text); }
   button, .btn { font: 600 16px var(--font); min-height: 46px; padding: 10px 16px; border-radius: 8px; cursor: pointer;
@@ -202,13 +213,23 @@
 
     <h2>Days and recorded tracks</h2>
     <p class="hint">Tap a day to remove it (an accidental recording, say): its pings, recorded track and photos are hidden; tap a struck-through day to restore it.</p>
-    <p class="hint">Optional. Export an activity as GPX from Garmin Connect or Strava (or copy it off the device) and add it here: the map then follows the roads you actually rode for those hours. Without one, the map joins your pings with straight lines. Add them any time, in any order, even after the ride; adding the same day again replaces it.</p>
+    <p class="hint">Optional. Export an activity as GPX from Garmin Connect or Strava (or copy it off the device) and add it here: the map then follows the roads you actually rode for those hours. Without one, the map joins your pings with straight lines. Add them any time, in any order, even after the ride; adding the same day again replaces it. Or let Ride with GPS add them for you (below).</p>
     <div id="trail-days" class="trail-days"></div>
     <div class="row">
       <span class="btn file-btn small">Add GPX files<input id="trail-file" type="file" multiple accept=".gpx,application/gpx+xml" /></span>
       <button id="btn-trail-clear" class="small" type="button" hidden>Remove all</button>
     </div>
     <p id="trail-msg" class="hint"></p>
+    <div id="rwgps" class="rwgps" hidden>
+      <p class="rwgps-head"><strong>Ride with GPS</strong> <span class="tag">beta</span> <span id="rwgps-who" class="who"></span></p>
+      <p id="rwgps-hint" class="hint"></p>
+      <div class="row">
+        <button id="btn-rwgps-connect" class="small primary" type="button" hidden>Connect Ride with GPS</button>
+        <button id="btn-rwgps-check" class="small" type="button" hidden>Check now</button>
+        <button id="btn-rwgps-off" class="small" type="button" hidden>Disconnect</button>
+      </div>
+      <ul id="rwgps-list" class="rwgps-list"></ul>
+    </div>
 
     <h2>Ride status</h2>
     <div id="status-actions" class="row"></div>
@@ -235,7 +256,7 @@
 <script src="js/boot.js"></script>
 <script src="js/geo.js?v=202612142344"></script>
 <script src="js/progress.js?v=202612160407"></script>
-<script src="js/admin.js?v=202612181142"></script>
+<script src="js/admin.js?v=202612190733"></script>
 <script src="js/feedback.js?v=202612180529"></script>
   <script src="js/ios.js?v=202612181140"></script>
 </body>
