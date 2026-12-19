@@ -102,7 +102,7 @@ window.tracker = { ride: null, trail: [], trackData: null };
 
     // Photos, exactly as the map page places them.
     const folder = ridePhotoFolderId();
-    if (!folder) return message("No photo folder is linked to this ride.");
+    if (!folder) return routeOnly("No photo folder is linked to this ride yet.");
     const files = dedupeFiles(await fetchAllPhotoFiles(folder));
     const sorted = buildSortedTrack(track, trail);
     const zones = [...new Set(track.features.map((f) => f.properties.tz))];
@@ -119,7 +119,7 @@ window.tracker = { ride: null, trail: [], trackData: null };
       });
     });
     A.photos.sort((a, b) => a.utcMs - b.utcMs);
-    if (!A.photos.length) return message("No photos for this ride yet.");
+    if (!A.photos.length) return routeOnly("No photos for this ride yet.");
 
     // Day menu: all days, or one day that has photos.
     const daySel = $("day-select");
@@ -212,6 +212,29 @@ window.tracker = { ride: null, trail: [], trackData: null };
     show();
   }
 
+  // No photos (yet): still show the ride on the map, its planned route and
+  // whatever has been ridden, instead of an empty map.
+  function routeOnly(text) {
+    message(text);
+    A.photos = [];
+    A.seq = [];
+    A.i = 0;
+    A.ready = true;
+    drawMapData();
+  }
+
+  function fitRide() {
+    const b = new google.maps.LatLngBounds();
+    let n = 0;
+    const add = (c) => { b.extend({ lat: c[1], lng: c[0] }); n++; };
+    A.routes.forEach((r) => r.data.features.forEach((f) => {
+      const g = f.geometry;
+      (g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : []).forEach((c) => c.forEach(add));
+    }));
+    A.days.forEach((d) => (d.paths || []).forEach((p) => p.coords.forEach(add)));
+    if (n) A.map.fitBounds(b, 24);
+  }
+
   // ---------- map ----------
 
   window.initAlbumMap = function () {
@@ -242,7 +265,8 @@ window.tracker = { ride: null, trail: [], trackData: null };
         setSequence(p);
       });
     });
-    if (A.seq[A.i]) followOnMap(A.seq[A.i]);
+    if (A.seq && A.seq[A.i]) followOnMap(A.seq[A.i]);
+    else fitRide();
   }
 
   function followOnMap(p) {
