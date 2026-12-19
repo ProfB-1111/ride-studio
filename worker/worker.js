@@ -393,6 +393,19 @@ async function handleAdmin(request, env, url, p) {
   throw httpError(404, "Not found");
 }
 
+function cleanDayPlan(x) {
+  if (!x || typeof x !== "object") return null;
+  const range = (r, max) => {
+    const lo = Math.round(Number(r?.[0]) * 10) / 10, hi = Math.round(Number(r?.[1]) * 10) / 10; // 0.1 m: whole feet and miles survive the round trip
+    if (!(hi > 0 && hi <= max)) return null;
+    return [lo > 0 && lo <= hi ? lo : null, hi];
+  };
+  const dist = range(x.dist, 1000000), climb = range(x.climb, 20000);
+  const rest = Math.round(Number(x.rest));
+  if (!dist && !climb) return null;
+  return { dist, climb, rest: rest >= 0 && rest <= 3 ? rest : 0 };
+}
+
 function applyRideFields(ride, body) {
   if ("name" in body) ride.name = cleanText(body.name, 80) || ride.name;
   if ("note" in body) ride.note = cleanText(body.note, 300);
@@ -401,6 +414,9 @@ function applyRideFields(ride, body) {
     const s = body.start;
     ride.start = s && typeof s.route === "string" && ride.routes.some((r) => r.id === s.route) ? { route: s.route, reverse: !!s.reverse } : null;
   }
+  // Daily plan, for the Studio home's "at a glance" cards only: distance and
+  // climbing per day as ranges (metres), and rest days per week. null clears it.
+  if ("dayPlan" in body) ride.dayPlan = cleanDayPlan(body.dayPlan);
   if ("startDate" in body) ride.startDate = /^\d{4}-\d{2}-\d{2}$/.test(body.startDate || "") ? body.startDate : null;
   if ("startUtc" in body) ride.startUtc = body.startUtc ? parseDate(body.startUtc, "startUtc").toISOString() : null;
   if ("endUtc" in body) ride.endUtc = body.endUtc ? parseDate(body.endUtc, "endUtc").toISOString() : null;

@@ -23,6 +23,10 @@
   const ss = { get: (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
   const q = new URLSearchParams(location.search).get("app");
   if (q === "rider" || q === "map") ss.set("rs.app", q);
+  // Opening the Studio home in a browser (not the installed app) shows the
+  // rider's tab bar for the rest of that browser tab, so the home works as
+  // a hub there too. Followers never open it, so their map stays as it is.
+  if (!standalone && /^studio\.html/.test(rel)) { ss.set("rs.app", "rider"); ss.set("rs.tabs", "1"); }
   let kind = ss.get("rs.app");
   if (!kind && standalone) {
     // Opened from a home screen without our start address (older iPhones
@@ -31,7 +35,7 @@
     ss.set("rs.app", kind);
   }
 
-  if ("serviceWorker" in navigator && location.protocol === "https:") {
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register(base + "sw-app.js", { scope: base }).catch(() => {});
   }
 
@@ -130,6 +134,9 @@
     html.rs-tabbed { --rs-tabs-h: calc(56px + env(safe-area-inset-bottom, 0px)); }
     html.rs-tabbed body { box-sizing: border-box; padding-bottom: var(--rs-tabs-h) !important; }
     .rs-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2147483000; display: flex; height: var(--rs-tabs-h); padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: border-box; background: #0e1714; border-top: 1px solid #22332c; font: 500 11px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    html.rs-tabbed .savebar { bottom: var(--rs-tabs-h) !important; padding-bottom: 10px !important; }
+    html.rs-tabbed .toast { bottom: calc(var(--rs-tabs-h) + 18px) !important; }
+    html.rs-tabbed .savebar:not([hidden]) ~ .toast { bottom: calc(var(--rs-tabs-h) + 84px) !important; }
     .rs-tabs a { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #a9b8b1; text-decoration: none; -webkit-tap-highlight-color: transparent; }
     .rs-tabs a[aria-current] { color: #ff6a2b; }
     .rs-tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
@@ -146,7 +153,7 @@
   document.head.appendChild(css);
 
   function ready() {
-    if (standalone && kind === "rider") tabBar(TABS, "Ride Studio");
+    if ((standalone || ss.get("rs.tabs") === "1") && kind === "rider") tabBar(TABS, "Ride Studio");
     if (standalone && kind === "map") tabBar(FOLLOW_TABS, "RideTracker");
     // "Install" buttons: hidden inside an installed app.
     document.querySelectorAll("[data-rs-install]").forEach((b) => {

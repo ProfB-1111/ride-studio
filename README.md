@@ -51,7 +51,9 @@ Either way, each finished ride inside one of your rides' dates is added exactly 
 
 ## Ride Studio as an app
 
-On a phone, open your Ride Studio page and tap **Install the Ride Studio app**: one app on your home screen with tabs for Studio, Map, Plan, Workshop, Go and Base Camp (Base Camp is the password page where you set up rides and settings, `site/admin.html`). In a normal browser the pages look as before. People following your ride get their own, simpler app: **Download the RideTracker app** on the live map puts the map and photo album on their phone, as **RideTracker** (two tabs). On iPhone an installed app keeps its own sign-ins, so sign in to Base Camp and download planner maps once inside it.
+**Ride Studio home** (`site/studio.html`) shows your current ride at a glance: today (ridden, weather, sunset), tomorrow (distance, climbing, forecast at both ends), and the whole ride (progress, days left, finish date). Set a daily plan (distance and climbing ranges, rest days per week) on Base Camp; rest days you've taken are found from days with no tracking. Tap a day to open it in the planner with A and B set; tap the ride to open the map. It opens with no signal too, from data saved on the phone.
+
+On a phone, open Base Camp → Tools and settings and tap **Install the Ride Studio app**: one app on your home screen with tabs for Studio, Map, Plan, Workshop, Go and Base Camp (Base Camp is the password page where you set up rides and settings, `site/admin.html`). In a normal browser the pages look as before. People following your ride get their own, simpler app: **Download the RideTracker app** on the live map puts the map and photo album on their phone, as **RideTracker** (two tabs). On iPhone an installed app keeps its own sign-ins, so sign in to Base Camp and download planner maps once inside it.
 
 ## Changing a service later
 
@@ -59,7 +61,7 @@ Switching from Garmin to SPOT, from the free map to Google Maps, between photo s
 
 ## Feedback
 
-Something not working, or an idea? Use **Send feedback** on Base Camp or Ride Studio page, or [open a form here](https://github.com/ProfB-1111/ride-studio/issues/new/choose). For open questions or to share a ride, use [Discussions](https://github.com/ProfB-1111/ride-studio/discussions). It's public, so never post passwords, keys or your Worker's address.
+Something not working, or an idea? Use **Send feedback** in Base Camp → Tools and settings, or [open a form here](https://github.com/ProfB-1111/ride-studio/issues/new/choose). For open questions or to share a ride, use [Discussions](https://github.com/ProfB-1111/ride-studio/discussions). It's public, so never post passwords, keys or your Worker's address.
 
 ## Cost
 

@@ -4,7 +4,7 @@
 // there's signal and served from the cache when there isn't. Map libraries,
 // fonts and map icons from the CDNs are cached once and reused. Rides,
 // routes and the downloaded map are stored by plan.js itself ("plan-data").
-const APP_CACHE = "plan-app-v37";
+const APP_CACHE = "plan-app-v38";
 const LIB_CACHE = "plan-lib-v1";
 const NET_TIMEOUT_MS = 3500;
 

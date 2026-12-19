@@ -966,7 +966,19 @@
 
   // ---------- rides ----------
 
+  // A link from the Studio home: plan/?ride=<id>&a=<lat,lon>&b=<lat,lon>
+  // opens that ride with A and B already on that day's start and end.
+  const LINK = (() => {
+    const q = new URLSearchParams(location.search);
+    const pt = (v) => { const m = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(v || ""); return m ? { lat: Number(m[1]), lon: Number(m[2]) } : null; };
+    const ride = q.get("ride");
+    if (!ride) return null;
+    return { ride, a: pt(q.get("a")), b: pt(q.get("b")) };
+  })();
+  if (LINK) try { history.replaceState(null, "", location.pathname); } catch (e) { /* fine */ }
+
   function pickDefault(rides) {
+    if (LINK && rides.some((r) => r.id === LINK.ride)) return LINK.ride;
     const saved = prefs().ride;
     if (saved && rides.some((r) => r.id === saved)) return saved;
     const now = Date.now();
@@ -1069,6 +1081,17 @@
     S.me = null;
     S.byRoute = {};
     S.view = null;
+    // From a Studio link: A and B on the whole main route, nearest points.
+    if (LINK && LINK.ride === id && LINK.a && S.routes.length) {
+      const r = S.routes[0], sa = snap(r, LINK.a.lon, LINK.a.lat), sb = LINK.b ? snap(r, LINK.b.lon, LINK.b.lat) : null;
+      if (sa && sa.d < 5000) {
+        S.routeIdx = 0;
+        S.a = sa.m;
+        S.b = sb && sb.d < 5000 && Math.abs(sb.m - sa.m) > 50 ? sb.m : null;
+        S.c = null;
+      }
+      LINK.ride = null; // only once
+    }
     await loadMetas();
     renderRouteList();
     await setBasemap();
