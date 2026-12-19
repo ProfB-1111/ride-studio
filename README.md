@@ -40,9 +40,14 @@ An **iCloud Shared Album** shared with anyone with the link (Public Website on o
 
 Ride Studio can follow a SPOT (Gen4, SPOT X and others with an XML Feed) instead of a Garmin: choose **SPOT (beta)** in step 2 of the setup guide. In Cloudflare that means `SPOT_FEED_ID` instead of `MAPSHARE_ID`, plus an hourly Cron Trigger, because SPOT only keeps the last 7 days and the Worker saves your positions as they come. It hasn't been tried with a real SPOT yet, so please send feedback if you use it.
 
-## Recorded tracks from Ride with GPS (beta)
+## Recorded tracks by themselves (beta)
 
-Optional. Your map joins GPS pings with straight lines until a ride's recorded track (GPX) is added on the admin page. With your own free Ride with GPS API client connected, the Worker does that by itself: when a finished ride reaches Ride with GPS (for example, sent there by Garmin Connect), its GPX is added to the ride whose dates it falls in, exactly as **Add GPX files** would. Walks, drives and indoor rides are left out (the admin page offers them with **Add to this ride**). Setup: the "Recorded tracks by themselves" section of the setup guide (four values from Ride with GPS into Cloudflare, then **Connect Ride with GPS** on the admin page). A free Worker has little CPU time per run, so it adds rides up to about an hour (1-second recording) itself and queues longer ones; the admin page adds those the next time it's opened, all at once and with nothing to click.
+Optional. Your map joins GPS pings with straight lines until a ride's recorded track is added on the admin page. The Worker can do that by itself, from either:
+
+- **Garmin Connect**: one Personal API key from Garmin Connect's settings, added to the Worker as the secret `GARMIN_CONNECT_KEY`. No new account. Garmin doesn't announce new activities, so the Worker asks when the admin page opens and at most every 15 minutes while someone has the map open. Keys expire (a year at most); the admin page says when to make a new one.
+- **Ride with GPS**: your own free API client (four values into Cloudflare), then **Connect Ride with GPS** on the admin page. Ride with GPS tells the Worker about each new ride.
+
+Either way, each finished ride inside one of your rides' dates is added exactly as **Add GPX files** would add it (a Garmin .FIT file goes through the same steps as a GPX). Walks, drives and indoor rides are left out; the admin page offers them with **Add to this ride**. A free Worker has little CPU time per run, so it adds short rides itself and queues full days; the admin page adds those the next time it's opened, all at once and with nothing to click. Setup: "Recorded tracks by themselves" in the setup guide.
 
 ## Feedback
 
@@ -50,12 +55,12 @@ Something not working, or an idea? Use **Send feedback** on your admin page or R
 
 ## Cost
 
-Free. GitHub Pages, Cloudflare Workers, Garmin MapShare, SPOT's XML Feed and Ride with GPS's API are free for this (your device's own satellite plan aside), as are Google Drive and iCloud Shared Albums for photos. Maps are free too, unless you choose Google Maps in the setup guide, which needs a card on file with Google (a personal tracker normally stays within Google's free monthly allowance).
+Free. GitHub Pages, Cloudflare Workers, Garmin MapShare, SPOT's XML Feed, Garmin's Personal API and Ride with GPS's API are free for this (your device's own satellite plan aside), as are Google Drive and iCloud Shared Albums for photos. Maps are free too, unless you choose Google Maps in the setup guide, which needs a card on file with Google (a personal tracker normally stays within Google's free monthly allowance).
 
 ## What's where (for the curious)
 
 - `site/settings.js`: the website-side settings (your Worker's address, and your MapShare name for the backup link; empty with SPOT)
 - `site/version.json`: which version of the kit this is (the admin page compares it with the latest)
 - `.github/workflows/update.yml` / `undo-update.yml`: get the latest version / put the previous one back
-- `worker/worker.js`: the small backend that runs on Cloudflare; its settings (MapShare name or SPOT Feed ID, keys, admin password, optional Ride with GPS client) live in Cloudflare
+- `worker/worker.js`: the small backend that runs on Cloudflare; its settings (MapShare name or SPOT Feed ID, keys, admin password, optional Garmin Connect key or Ride with GPS client) live in Cloudflare
 - Map data © OpenStreetMap contributors; terrain map © OpenTopoMap (CC-BY-SA); weather and elevation from Open-Meteo

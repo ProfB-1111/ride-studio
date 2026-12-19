@@ -213,22 +213,22 @@
 
     <h2>Days and recorded tracks</h2>
     <p class="hint">Tap a day to remove it (an accidental recording, say): its pings, recorded track and photos are hidden; tap a struck-through day to restore it.</p>
-    <p class="hint">Optional. Export an activity as GPX from Garmin Connect or Strava (or copy it off the device) and add it here: the map then follows the roads you actually rode for those hours. Without one, the map joins your pings with straight lines. Add them any time, in any order, even after the ride; adding the same day again replaces it. Or let Ride with GPS add them for you (below).</p>
+    <p class="hint">Optional. Export an activity as GPX from Garmin Connect or Strava (or copy it off the device) and add it here: the map then follows the roads you actually rode for those hours. Without one, the map joins your pings with straight lines. Add them any time, in any order, even after the ride; adding the same day again replaces it. A Garmin .FIT file (or the ZIP Garmin Connect downloads) works too. Or let them be added by themselves (below).</p>
     <div id="trail-days" class="trail-days"></div>
     <div class="row">
-      <span class="btn file-btn small">Add GPX files<input id="trail-file" type="file" multiple accept=".gpx,application/gpx+xml" /></span>
+      <span class="btn file-btn small">Add GPX files<input id="trail-file" type="file" multiple accept=".gpx,.fit,.zip,application/gpx+xml" /></span>
       <button id="btn-trail-clear" class="small" type="button" hidden>Remove all</button>
     </div>
     <p id="trail-msg" class="hint"></p>
-    <div id="rwgps" class="rwgps" hidden>
-      <p class="rwgps-head"><strong>Ride with GPS</strong> <span class="tag">beta</span> <span id="rwgps-who" class="who"></span></p>
-      <p id="rwgps-hint" class="hint"></p>
+    <div id="autotrack" class="rwgps" hidden>
+      <p class="rwgps-head"><strong>Recorded tracks by themselves</strong> <span class="tag">beta</span> <span id="at-who" class="who"></span></p>
+      <p id="at-hint" class="hint"></p>
       <div class="row">
         <button id="btn-rwgps-connect" class="small primary" type="button" hidden>Connect Ride with GPS</button>
-        <button id="btn-rwgps-check" class="small" type="button" hidden>Check now</button>
-        <button id="btn-rwgps-off" class="small" type="button" hidden>Disconnect</button>
+        <button id="btn-at-check" class="small" type="button" hidden>Check now</button>
+        <button id="btn-rwgps-off" class="small" type="button" hidden>Disconnect Ride with GPS</button>
       </div>
-      <ul id="rwgps-list" class="rwgps-list"></ul>
+      <ul id="at-list" class="rwgps-list"></ul>
     </div>
 
     <h2>Ride status</h2>
@@ -256,7 +256,8 @@
 <script src="js/boot.js"></script>
 <script src="js/geo.js?v=202612142344"></script>
 <script src="js/progress.js?v=202612160407"></script>
-<script src="js/admin.js?v=202612190733"></script>
+<script src="js/fit.js?v=202612190938"></script>
+<script src="js/admin.js?v=202612190938"></script>
 <script src="js/feedback.js?v=202612180529"></script>
   <script src="js/ios.js?v=202612181140"></script>
 </body>

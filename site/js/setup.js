@@ -9,7 +9,7 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const KEY = "rideTrackerSetup.v1";
-  const FIELDS = ["device", "mapshare", "spot", "gkey", "worker", "folder", "gh-user", "gh-repo"];
+  const FIELDS = ["device", "mapshare", "spot", "gkey", "worker", "folder", "gh-user", "gh-repo", "autosrc"];
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { saved = {}; }
   const remember = () => {
@@ -93,7 +93,7 @@
     const base = siteBase(w);
     $("where-ok").hidden = !w.own;
     $("where-not").hidden = w.own;
-    [["site-url", ""], ["admin-url", "admin.html"], ["site-url2", ""], ["admin-url2", "admin.html"], ["admin-url3", "admin.html"]].forEach(([id, page]) => {
+    [["site-url", ""], ["admin-url", "admin.html"], ["site-url2", ""], ["admin-url2", "admin.html"], ["admin-url3", "admin.html"], ["admin-url4", "admin.html"]].forEach(([id, page]) => {
       const a = $(id);
       if (!a) return;
       a.href = base ? base + page : "#";
@@ -111,7 +111,9 @@
     $("v-mapshare").textContent = mapshareName($("mapshare").value) || "(fill in step 2)";
     $("v-spot").textContent = spotId($("spot").value) || "(fill in step 2)";
     $("v-gkey").textContent = ($("gkey").value || "").trim() || "(fill in step 3)";
-    // Ride with GPS (beta): where its sign-in and notices go.
+    // Recorded tracks by themselves (beta): Garmin Connect or Ride with GPS.
+    document.querySelectorAll("[data-src]").forEach((el) => (el.hidden = el.dataset.src !== $("autosrc").value));
+    // Ride with GPS: where its sign-in and notices go.
     const wu = workerUrl();
     $("v-rw-cb").textContent = wu ? `${wu}/rwgps/callback` : "(fill in your Worker address in step 4)";
     $("v-rw-hook").textContent = wu ? `${wu}/rwgps/webhook` : "(fill in your Worker address in step 4)";
@@ -298,13 +300,27 @@
           else { ca.bad(`The Worker answered ${r.status}.`); fail(); }
         } catch (e) { ca.bad("Couldn't reach the Worker."); fail(); }
       }
-      // Ride with GPS (beta, optional): only shown once it's being set up.
+      // Recorded tracks by themselves (beta, optional): only shown once being set up.
+      let auto = null;
+      if ((cfg.garminConnect || cfg.rwgps === "ready") && pw) {
+        try { const r = await getJson(`${worker}/admin/autotrack`, { headers: { Authorization: `Bearer ${pw}` } }); if (r.ok) auto = r.body; } catch (e) { /* below */ }
+      }
+      if (cfg.garminConnect) {
+        const gi = item("Garmin Connect (optional, beta)");
+        const g = auto?.garmin;
+        if (pw && g) {
+          let err = g.error;
+          if (!g.checked && !err) {
+            try { const r = await getJson(`${worker}/admin/autotrack/garmin/check`, { method: "POST", headers: { Authorization: `Bearer ${pw}` } }); err = r.ok ? r.body?.garmin?.error : r.body?.error || `check failed (${r.status})`; } catch (e) { err = e.message; }
+          }
+          if (err) gi.bad(err); else gi.ok("Key works. Finished rides are added by themselves.");
+        } else gi.ok("Key is set." + (pw ? "" : " (Type your admin password above to test it.)"));
+      }
       if (cfg.rwgps === "partial") {
         item("Ride with GPS (optional, beta)").warn(`Almost: add ${(cfg.rwgpsMissing || []).join(", ")} to the Worker (see "Recorded tracks by themselves" below), then Deploy.`);
       } else if (cfg.rwgps === "ready") {
         const cr = item("Ride with GPS (optional, beta)");
-        let st = null;
-        if (pw) { try { const r = await getJson(`${worker}/admin/rwgps`, { headers: { Authorization: `Bearer ${pw}` } }); if (r.ok) st = r.body; } catch (e) { /* below */ } }
+        const st = auto?.rwgps;
         if (st?.connected) cr.ok(`Connected${st.name ? ` as ${st.name}` : ""}. Finished rides are added by themselves.`);
         else cr.warn("Settings are in. Last step: admin page → a ride → Recorded tracks → Connect Ride with GPS." + (pw ? "" : " (Type your admin password above to see whether it's connected.)"));
       }
@@ -322,7 +338,7 @@
     4: "Cloudflare: creating a Worker, pasting code, making a KV namespace, adding a binding called RIDES, and adding variables and a secret",
     5: "GitHub: editing the file site/settings.js in my repository and committing the change",
     6: "Running the setup checks",
-    8: "Ride with GPS (optional): connecting Garmin Connect to Ride with GPS, making a Ride with GPS API client with a redirect URI and webhook URL, adding RWGPS_API_KEY, RWGPS_CLIENT_ID (text) and RWGPS_CLIENT_SECRET, RWGPS_API_SECRET (secrets) to my Cloudflare Worker, then Connect on my admin page",
+    8: "Recorded tracks by themselves (optional): either a Garmin Connect Personal API key (connect.garmin.com/app/settings/personalApiToken) added to my Cloudflare Worker as the secret GARMIN_CONNECT_KEY, or Ride with GPS (a Ride with GPS API client with a redirect URI and webhook URL; RWGPS_API_KEY, RWGPS_CLIENT_ID as text and RWGPS_CLIENT_SECRET, RWGPS_API_SECRET as secrets; then Connect on my admin page)",
   };
 
   function aiPrompt(step) {
@@ -340,6 +356,8 @@ I'll attach a screenshot of what I see. What exactly should I click or type next
 
   document.addEventListener("DOMContentLoaded", () => {
     FIELDS.forEach((f) => { if ($(f) && saved[f]) $(f).value = saved[f]; });
+    // SPOT riders have no Garmin Connect: start them on Ride with GPS.
+    if (!saved.autosrc && saved.device === "spot") $("autosrc").value = "rwgps";
     if (saved.maps) { const r = document.querySelector(`input[name="maps"][value="${saved.maps}"]`); if (r) r.checked = true; }
     if (!saved.worker && window.TRACKER_SETTINGS?.workerUrl) $("worker").value = window.TRACKER_SETTINGS.workerUrl;
     FIELDS.forEach((f) => { $(f)?.addEventListener("input", refresh); $(f)?.addEventListener("change", refresh); });

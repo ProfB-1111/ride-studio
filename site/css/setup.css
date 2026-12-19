@@ -49,6 +49,8 @@ body.free-maps .g-only { display: none; }
 .features li { margin: 4px 0; }
 
 /* Tracking device choice (SPOT is beta) */
+[data-src][hidden] { display: none; }
+#autosrc { font: inherit; padding: 6px 8px; border-radius: 6px; }
 .tag-beta { font-size: 0.7em; font-weight: 700; vertical-align: middle; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(184, 150, 46, 0.8); color: #9a7a14; white-space: nowrap; }
 .beta { background: rgba(255, 196, 0, 0.12); border: 1px solid rgba(255, 196, 0, 0.4); border-radius: 8px; padding: 8px 12px; }
 [data-dev][hidden] { display: none !important; }
