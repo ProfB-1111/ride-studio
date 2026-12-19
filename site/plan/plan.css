@@ -41,9 +41,15 @@ body { background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); o
 .stats-big[hidden], .pf-hint[hidden] { display: none; }
 .pf-hint { flex: 1; margin: 0; align-self: center; }
 .more { text-align: center; font-size: 0.7rem; color: var(--muted); padding: 0 0 max(4px, env(safe-area-inset-bottom)); }
+/* A strip under the profile that only scrolls the page: the map and the
+   profile keep all their own touches, so a not-quite-sideways drag on the
+   profile never scrolls. */
+.more { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 48px; padding-top: 4px; border-top: 1px solid var(--line); background: var(--bg); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.more::before { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--muted); opacity: 0.55; }
+html.rs-tabbed .more { padding-bottom: 4px; }
 .map-wrap { position: relative; flex: 1; min-height: 120px; }
 .pf-band { flex: 0 0 auto; padding: 4px max(10px, env(safe-area-inset-right)) 2px max(10px, env(safe-area-inset-left)); border-top: 1px solid var(--line); background: var(--bg); }
-.pf-band .profile { margin: 2px 0 0; height: clamp(130px, calc(52svh - 170px), 400px); }
+.pf-band .profile { margin: 2px 0 0; height: clamp(110px, calc(52svh - 204px - var(--rs-tabs-h, 0px)), 400px); }
 /* Where A and B are along the route, under the profile. */
 .pos { margin: 0; min-height: 18px; font-size: 0.8rem; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
 #map { position: absolute; inset: 0; background: #2a3033; }

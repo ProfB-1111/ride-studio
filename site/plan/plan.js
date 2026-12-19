@@ -563,7 +563,7 @@
     const eStep = niceStep(Units.elev(e1) - Units.elev(e0), 3);
     for (let v = Math.ceil(Units.elev(e0) / eStep) * eStep; v <= Units.elev(e1); v += eStep) {
       const y = Y(Units.metric ? v : v / 3.28084);
-      out += `<line x1="${PM.l}" x2="${W - PM.r}" y1="${y}" y2="${y}" class="pf-grid"/><text x="${PM.l - 5}" y="${y + 3}" text-anchor="end" class="pf-axis">${Math.round(v).toLocaleString("en-US")}</text>`;
+      out += `<line x1="${PM.l}" x2="${W - PM.r}" y1="${y}" y2="${y}" class="pf-grid"/><text x="${PM.l - 5}" y="${y + 3}" text-anchor="end" class="pf-axis">${(Math.round(v) || 0).toLocaleString("en-US")}</text>`; // || 0: no "-0"
     }
     const d0 = Units.dist(v0), d1 = Units.dist(v1), dStep = niceStep(d1 - d0, Math.max(3, Math.floor(W / 90)));
     const dec = dStep < 1 ? (dStep < 0.1 ? 2 : 1) : 0;
