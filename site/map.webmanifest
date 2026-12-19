@@ -1,7 +1,7 @@
 {
   "id": "ride-studio-map",
-  "name": "Live ride map",
-  "short_name": "Ride map",
+  "name": "RideTracker",
+  "short_name": "RideTracker",
   "description": "Follow the ride: where they are now, the route and photos.",
   "start_url": "./?app=map",
   "scope": "./",

@@ -51,7 +51,7 @@ Either way, each finished ride inside one of your rides' dates is added exactly 
 
 ## Ride Studio as an app
 
-On a phone, open your Ride Studio page and tap **Install the Ride Studio app**: one app on your home screen with tabs for Studio, Map, Plan, Go and Base Camp (Base Camp is the password page where you set up rides and settings, `site/admin.html`). In a normal browser the pages look as before. People following your ride get their own, simpler app: **Add to home screen** on the live map puts just the map on their phone. On iPhone an installed app keeps its own sign-ins, so sign in to Base Camp and download planner maps once inside it.
+On a phone, open your Ride Studio page and tap **Install the Ride Studio app**: one app on your home screen with tabs for Studio, Map, Plan, Go and Base Camp (Base Camp is the password page where you set up rides and settings, `site/admin.html`). In a normal browser the pages look as before. People following your ride get their own, simpler app: **Add to home screen** on the live map puts just the map on their phone, as **RideTracker**. On iPhone an installed app keeps its own sign-ins, so sign in to Base Camp and download planner maps once inside it.
 
 ## Changing a service later
 

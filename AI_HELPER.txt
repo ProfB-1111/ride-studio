@@ -106,7 +106,7 @@ Either way the track is stored exactly like "Add GPX files". Only cycling inside
 ## The app, Base Camp, and changing services
 
 - Base Camp is the password-protected page (site/admin.html; older notes call it the admin page) for rides, photos, recorded tracks, privacy and updates.
-- Ride Studio installs as a home-screen app from the Ride Studio page (studio.html): one app with tabs Studio, Map, Plan, Go, Base Camp. Followers can add just the live map from its "Add to home screen" link. On iPhone the installed app has its own storage: sign in to Base Camp and download planner maps again inside it.
+- Ride Studio installs as a home-screen app from the Ride Studio page (studio.html): one app with tabs Studio, Map, Plan, Go, Base Camp. Followers can add just the live map from its "Add to home screen" link (it installs as "RideTracker"). On iPhone the installed app has its own storage: sign in to Base Camp and download planner maps again inside it.
 - To switch tracker (Garmin/SPOT), map (free/Google), photos (Drive/iCloud) or recorded tracks (Garmin Connect/Ride with GPS/off): setup.html#change ("Change a service", also linked from Base Camp). It reads the Worker's /config and lists only the steps, including variables to delete.
 
 ## SPOT trackers (beta)

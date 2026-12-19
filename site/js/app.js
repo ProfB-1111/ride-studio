@@ -3,7 +3,7 @@
  * Two installable apps share this site:
  *   - Ride Studio (app.webmanifest, from the Studio page): the rider's app,
  *     with a tab bar: Studio, Map, Plan, Go, Base Camp.
- *   - Ride map (map.webmanifest, from the live map): for followers, the map
+ *   - RideTracker (map.webmanifest, from the live map): for followers, the map
  *     alone, no tabs.
  * The tab bar only appears inside the installed rider app; in a browser the
  * pages look as they always have. Each app's start address says which one
@@ -49,7 +49,7 @@
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
   function steps(which) {
-    const name = which === "map" ? "Ride map" : "Ride Studio";
+    const name = which === "map" ? "RideTracker" : "Ride Studio";
     if (ios) return [`Tap <b>Share</b> <span aria-hidden="true">(the square with an arrow)</span>. In Safari it's in the toolbar; in Chrome it's next to the address.`, "Scroll down and tap <b>Add to Home Screen</b>.", `Keep the name <b>${name}</b> and tap <b>Add</b>.`];
     return ["Open your browser's menu (⋮ or ⋯).", "Tap <b>Install app</b> or <b>Add to Home screen</b>.", `Confirm. <b>${name}</b> appears with your other apps.`];
   }
