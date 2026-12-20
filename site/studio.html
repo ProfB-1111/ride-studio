@@ -109,8 +109,8 @@
   .empty a, .gps { color: var(--amber); }
   .gps { background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
   #cards { display: flex; flex-direction: column; gap: 14px; }
-  .get-app { margin: 18px 0 0; text-align: center; font-size: 0.9rem; }
-  .get-app a { color: var(--muted, #a9b8b1); text-underline-offset: 3px; }
+  .get-app { margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--line, #2f383c); border-radius: 10px; font-size: 0.85rem; color: var(--muted, #a9b8b1); }
+  .get-app a { color: #ff8a57; font-weight: 600; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css" />
@@ -130,7 +130,7 @@
   </div>
   <div id="net" class="net" hidden></div>
   <div id="cards"></div>
-  <p class="get-app"><a href="#" data-rs-install="rider" hidden>Install the Ride Studio app</a></p>
+  <p class="get-app" data-rs-install="rider" hidden>Use Ride Studio a lot? <a href="#">Download the Ride Studio app</a>: its own icon on your home screen, with tabs for Studio, Map, Album, Plan, Workshop and Go.</p>
 </main>
 <script src="settings.js"></script>
 <script src="js/viewkey.js"></script>
