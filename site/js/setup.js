@@ -194,19 +194,26 @@
     const reason = ((e.details || []).find((d) => d && d.reason) || {}).reason || "";
     const msg = String(e.message || "");
     const step = (id, n) => `<a href="#${id}">step ${n} above</a>`;
-    // Google answers a website it doesn't allow with a plain "Permission denied" (ACCESS_DENIED).
+    const wait = " If you changed something in the last few minutes, Google may still be catching up: wait about 5 minutes and check again.";
+    const list = (items) => items.map((t) => `<br />• ${t}`).join("") + "<br />";
+    const TITLE = "! Google's map isn't working with this key yet";
+    // Google answers a website it doesn't allow with a plain "Permission denied"
+    // (ACCESS_DENIED), so it doesn't say which setting it is: offer the likely ones.
     if (reason === "API_KEY_HTTP_REFERRER_BLOCKED" || reason === "ACCESS_DENIED" || /referer|referrer|permission denied on the service/i.test(msg))
-      return say("bad", "✗ Your key's website setting doesn't include this site", `Add <code>${site}</code> under <b>Application restrictions</b> → <b>Websites</b> (${step("pg-site", 3)}). If it's already there, check that <b>Map Tiles API</b> is ticked under <b>API restrictions</b> (${step("pg-api", 2)}).`);
+      return say("warn", TITLE, `Google said no without giving a reason. These are the usual causes, most likely first:${list([
+        `<b>Websites</b> (under Application restrictions) may need <code>${site}</code> (${step("pg-site", 3)}).`,
+        `<b>Map Tiles API</b> may need ticking under <b>API restrictions</b> (${step("pg-api", 2)}).`,
+      ])}${wait}`);
     if (reason === "SERVICE_DISABLED" || /has not been used|is disabled/i.test(msg))
-      return say("bad", "✗ Map Tiles API isn't turned on", `Enable <b>Map Tiles API</b> in Google Cloud's Library (step 1 above). If you just did, wait 5 minutes and check again.`);
+      return say("warn", TITLE, `Google says Map Tiles API isn't enabled yet for this key's project. Turning it on is step 1 above.${wait}`);
     if (reason === "API_KEY_SERVICE_BLOCKED" || /not authorized to use this service/i.test(msg))
-      return say("bad", "✗ Your key's API restrictions leave out Map Tiles", `Tick <b>Map Tiles API</b> under <b>API restrictions</b> (${step("pg-api", 2)}).`);
+      return say("warn", TITLE, `Google says this key isn't allowed to use Map Tiles yet. Ticking <b>Map Tiles API</b> under <b>API restrictions</b> usually sorts it (${step("pg-api", 2)}).${wait}`);
     if (reason === "API_KEY_INVALID" || /api key not valid|invalid api key/i.test(msg))
-      return say("bad", "✗ Google doesn't know this key", "Copy the key again from Google Cloud → <b>APIs &amp; Services</b> → <b>Credentials</b> → <b>Show key</b>, paste it above, and check again.");
+      return say("warn", TITLE, "Google didn't recognise this key. Often it's just a small copy-and-paste slip: copy it again from Google Cloud → <b>APIs &amp; Services</b> → <b>Credentials</b> → <b>Show key</b>, paste it above, and check again.");
     if (reason === "BILLING_DISABLED" || /billing/i.test(msg))
-      return say("bad", "✗ Google wants a billing account on this project", 'Link one in Google Cloud → <b>Billing</b> (see <a href="map.html">step 3</a>). The free monthly allowance still applies.');
+      return say("warn", TITLE, 'Google is asking for a billing account on this key\'s project. You can link one in Google Cloud → <b>Billing</b> (see <a href="map.html">step 3</a>); the free monthly allowance still applies.');
     const p = document.createElement("span"); p.textContent = msg || `Google said ${res.status}`;
-    say("bad", "✗ Google refused the key", `Google's words: ${p.innerHTML}`);
+    say("warn", TITLE, `Google's message: "${p.innerHTML}". Steps 1 to 3 above cover the usual settings.${wait}`);
   }
 
   async function getJson(url, opts) {
