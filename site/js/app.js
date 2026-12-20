@@ -97,6 +97,9 @@
 
   async function install(which) {
     if (which === "plan" && standalone) return showSteps("plan");
+    // From any other page in a browser: the planner page itself offers its
+    // own app (this page's install button would install Ride Studio).
+    if (which === "plan" && !/^plan\//.test(rel)) { location.href = `${base}plan/#get-app`; return; }
     if (prompt) {
       const p = prompt;
       prompt = null;
@@ -164,6 +167,7 @@
     html.rs-tabbed .savebar:not([hidden]) ~ .toast { bottom: calc(var(--rs-tabs-h) + 84px) !important; }
     .rs-tabs a { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #a9b8b1; text-decoration: none; -webkit-tap-highlight-color: transparent; }
     .rs-tabs a[aria-current] { color: #ff6a2b; }
+    .rs-get-app-here { outline: 2px solid #ff6a2b; outline-offset: 2px; transition: outline-color 1s; }
     .rs-tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
     .rs-tabs span { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
     dialog.rs-install { max-width: min(420px, calc(100vw - 32px)); border: 0; border-radius: 14px; padding: 20px 22px; background: #fff; color: #1c2226; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
@@ -187,6 +191,11 @@
       b.hidden = b.dataset.rsInstall === "plan" ? kind === "plan" : standalone;
       b.addEventListener("click", (e) => { e.preventDefault(); install(b.dataset.rsInstall || "rider"); });
     });
+    // Arriving from "Install the Ride planner app" elsewhere: show its line.
+    if (location.hash === "#get-app") {
+      const line = document.querySelector('[data-rs-install="plan"]:not([hidden])');
+      if (line) setTimeout(() => { line.scrollIntoView({ block: "center", behavior: "smooth" }); line.classList.add("rs-get-app-here"); }, 600);
+    }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready);
   else ready();

@@ -153,8 +153,7 @@
   #qr-big p { color: #14181a; font: 600 1.1rem var(--font); margin: 0; text-align: center; }
   #qr-big .qr-big-hint { color: #5d676c; font-weight: 400; font-size: 0.85rem; }
   .tool-list { margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
-  .tool-list a { display: flex; flex-direction: column; padding: 11px 14px; min-height: 52px; justify-content: center; color: var(--text); text-decoration: none; border-top: 1px solid var(--line); }
-  .tool-list a:first-child, .tool-list a[hidden] + a { border-top: 0; }
+  .tool-list a { display: flex; flex-direction: column; padding: 11px 14px; min-height: 52px; justify-content: center; color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line); margin-bottom: -1px; }
   .tool-list a span { font-weight: 600; }
   .tool-list a small { color: var(--muted); font-size: 0.82rem; }
   #view-ride.is-new > :not(.back):not(h1):not(#ride-banner):not(#ride-form) { display: none; }
@@ -243,6 +242,7 @@
       <div id="qr-big" hidden role="dialog" aria-label="QR code to follow my ride"><div class="qr-big-code"></div><p>Scan to follow my ride</p><p class="qr-big-hint">Tap anywhere to close</p></div>
       <nav class="tool-list" aria-label="Tools">
         <a href="#" data-rs-install="rider" hidden><span>Install the Ride Studio app</span><small>Tabs for Studio, Map, Album, Plan, Workshop and Go (Base Camp is the gear on Studio)</small></a>
+        <a href="#" data-rs-install="plan" hidden><span>Install the Ride planner app</span><small>Just the planner, with its own icon: opens straight to it and works with no signal</small></a>
         <a data-mapshare-link href="https://share.garmin.com/" target="_blank" rel="noopener"><span>Garmin MapShare ↗</span><small>Garmin's own page, the backup</small></a>
         <a href="guide/change.html"><span>Switch a device or service</span><small>New GPS device (Garmin inReach or SPOT), a different map (free or Google), photos from Google Drive or iCloud, or finished rides from Garmin Connect or Ride with GPS. Shows only the steps to switch; your rides stay.</small></a>
         <a href="guide/"><span>Help and setup guide</span><small>Every setup step, optional extras, updating, and what each page does, with Check my setup to test everything again</small></a>
