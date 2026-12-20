@@ -629,7 +629,11 @@
     });
     // A new window size or turning the phone: same share of the new room.
     let rz = 0;
-    window.addEventListener("resize", () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { keep = null; apply(); }); });
+    const again = () => { if (drag) return; cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { keep = null; apply(); }); };
+    window.addEventListener("resize", again);
+    // The rows around them settle once the ride loads (hint → totals): share again then.
+    const ro = new ResizeObserver(again);
+    [".tools", ".pf-head", ".pos"].forEach((sel) => { const el = document.querySelector(sel); if (el) ro.observe(el); });
     apply();
   }
 
