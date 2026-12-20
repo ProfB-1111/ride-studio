@@ -358,6 +358,9 @@
     if (cache) cache.put(url, new Response(blob, { headers: { "Content-Type": "application/octet-stream" } })).catch(() => {});
     return fromBlob(blob);
   }
+  // The kit's Worker serves maps from this copy's GitHub repo, at the same
+  // address the planner uses (so the planner's saved copies are found here too).
+  const TILES_REPO = /\.github\.io$/i.test(location.hostname) ? `${location.hostname.split(".")[0]}/${location.pathname.split("/").filter(Boolean)[0] || ""}` : "";
   async function mapArchives() {
     if (MAPS.archives) return MAPS.archives;
     let cache = null;
@@ -365,7 +368,7 @@
     const out = [];
     MAPS.why = [];
     for (const r of S.routes) {
-      const url = `${API}/tiles/${S.ride.id}--${r.meta.id}.pmtiles`;
+      const url = `${API}/tiles/${TILES_REPO}/${S.ride.id}--${r.meta.id}.pmtiles`;
       try {
         const a = await openArchive(url, `${S.ride.id}--${r.meta.id}.pmtiles`, cache);
         if (a) { await a.getHeader(); out.push(a); }

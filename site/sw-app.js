@@ -7,7 +7,7 @@
  * the Worker are never touched. The planner (plan/) has its own, more
  * specific service worker that keeps it working offline.
  */
-const CACHE = "rs-app-v6";
+const CACHE = "rs-app-v7";
 const OFFLINE = new URL("offline.html", self.registration.scope).href;
 const at = (p) => new URL(p, self.registration.scope).href;
 const KEEP = [OFFLINE, at("js/app.js"), at("icons/rider-192.png")];
