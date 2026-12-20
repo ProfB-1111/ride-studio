@@ -381,10 +381,59 @@
     });
   }
 
+  // Planner map with signal: Google or OpenStreetMap. The planner reads the
+  // same saved choice (ridePlanner.v1 → basemap); default osm.
+  function planMapSetting(hasGoogle) {
+    const box = $("plan-map");
+    if (!box) return;
+    const KEY = "ridePlanner.v1";
+    const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; } };
+    const show = () => box.querySelectorAll("[data-basemap]").forEach((b) => b.classList.toggle("on", (read().basemap || "osm") === b.dataset.basemap));
+    box.hidden = !hasGoogle;
+    if (!box.dataset.wired) {
+      box.dataset.wired = "1";
+      box.querySelectorAll("[data-basemap]").forEach((b) => b.addEventListener("click", () => {
+        const p = read(); p.basemap = b.dataset.basemap;
+        try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* fine */ }
+        show();
+      }));
+    }
+    show();
+  }
+
+  // Has the rider turned on Google's Map Tiles API for their key? If not, a
+  // note under the planner map setting points to the guide. A good answer is
+  // kept as the planner's Google session, so the planner reuses it.
+  async function checkMapTiles(key) {
+    const note = $("plan-map-note");
+    if (!note) return;
+    try {
+      const c = JSON.parse(localStorage.getItem("plan.gsession") || "null");
+      if (c && c.key === key && Number(c.expiry) * 1000 > Date.now() + 3600e3) { note.hidden = true; return; }
+    } catch (e) { /* none saved */ }
+    try {
+      const res = await fetch(`https://tile.googleapis.com/v1/createSession?key=${encodeURIComponent(key)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mapType: "roadmap", language: navigator.language || "en-US", region: "US", scale: "scaleFactor2x", highDpi: true }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (res.ok && j.session) {
+        try { localStorage.setItem("plan.gsession", JSON.stringify({ key, session: j.session, expiry: j.expiry })); } catch (e) { /* fine */ }
+        note.hidden = true;
+      } else note.hidden = false;
+    } catch (e) { /* no signal: say nothing */ }
+  }
+
   // ---------- ride list ----------
   async function openList() {
     show("list");
     checkMapToken();
+    planMapSetting(!!localStorage.getItem("plan.gkey"));
+    fetch(`${state.api}/config`, { cache: "no-store" }).then((r) => r.json()).then((c) => {
+      try { localStorage.setItem("plan.gkey", c.googleMapsKey || ""); } catch (e) { /* fine */ }
+      planMapSetting(!!c.googleMapsKey);
+      if (c.googleMapsKey) checkMapTiles(c.googleMapsKey);
+    }).catch(() => { /* offline: keep what we knew */ });
     checkUpdates();
     renderPrivacy();
     location.hash = "";

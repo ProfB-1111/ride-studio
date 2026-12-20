@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Google's map in the planner · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612200759" />
+<link rel="stylesheet" href="../css/guide.css?v=202612200946" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="planner-google.html">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <p class="g-crumb">Optional</p>
+    <h1>Google's map in the planner</h1>
+    <section class="step">
+      <p>Google Maps is shown with signal; with no signal the planner switches to OpenStreetMap. Saving for offline always uses OpenStreetMap. This needs the Google key from <a href="map.html">step 3</a>.</p>
+      <ol>
+        <li>Google Cloud → Menu ☰ → <b>APIs &amp; Services</b> → <b>Library</b>. Search for and <b>Enable</b>: <span class="copyline"><code>Map Tiles API</code><button class="copy" data-copy="Map Tiles API">Copy</button></span></li>
+        <li><b>APIs &amp; Services</b> → <b>Credentials</b> → click your key's name → <b>API restrictions</b> → tick <b>Map Tiles API</b> too → <b>Save</b>.</li>
+        <li>Open your Ride Studio → the gear (Base Camp) → <b>Tools and settings</b> → <b>Planner map with signal</b> → <b>Google</b>.</li>
+      </ol>
+      <p class="hint">Google counts these map views separately, with a free monthly allowance. To go back, pick <b>OpenStreetMap</b> in the same place.</p>
+    </section>
+    <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612201205"></script>
+<script src="../js/setup.js?v=202612200946"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612200946"></script>
+<script src="../js/feedback-button.js?v=202612200946"></script>
+</body>
+</html>
