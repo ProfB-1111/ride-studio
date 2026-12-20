@@ -18,6 +18,12 @@
   .top > div:first-child { flex: 1 1 200px; min-width: 0; }
   .brand { font-size: 12px; font-weight: 600; color: var(--muted); }
   h1 { margin: 2px 0 0; font: 700 34px/1 var(--cond); letter-spacing: 0.01em; overflow-wrap: anywhere; }
+  main { position: relative; }
+  .top { padding-right: 50px; }
+  .top-right { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+  .gear { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); z-index: 2; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); color: var(--soft); background: var(--card); }
+  .gear:hover, .gear:focus-visible { color: var(--text); border-color: #3d5660; outline: none; }
+  .gear svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
   .pill { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; background: #173126; border: 1px solid #2f6b4d; color: #9ff0bf; }
   .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
   .pill.planned { background: #16233a; border-color: #2f4f8a; color: #9cc1ff; }
@@ -102,9 +108,10 @@
 </head>
 <body>
 <main id="home" aria-live="polite">
+  <a class="gear" href="admin.html" aria-label="Base Camp: rides, daily plan, settings" title="Base Camp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.4A7.5 7.5 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.5 7.5 0 0 0 2.6 1.5l.4 2.4h4l.4-2.4a7.5 7.5 0 0 0 2.6-1.5l2.4.9 2-3.4z"/></svg></a>
   <div class="top">
     <div><div class="brand">Ride Studio</div><h1 id="ride-name">Loading…</h1></div>
-    <div id="ride-pill" class="pill" hidden></div>
+    <div class="top-right"><div id="ride-pill" class="pill" hidden></div></div>
   </div>
   <div id="net" class="net" hidden></div>
   <div id="cards"></div>
@@ -116,6 +123,6 @@
 <script src="js/geo.js?v=202612142344"></script>
 <script src="js/progress.js?v=202612160407"></script>
 <script src="js/studio-home.js?v=202612191358"></script>
-<script src="js/app.js?v=202612191351"></script>
+<script src="js/app.js?v=202612200342"></script>
 </body>
 </html>

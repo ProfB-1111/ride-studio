@@ -2,7 +2,7 @@
  *
  * Two installable apps share this site:
  *   - Ride Studio (app.webmanifest, from the Studio page): the rider's app,
- *     with a tab bar: Studio, Map, Plan, Workshop, Go, Base Camp.
+ *     with a tab bar: Studio, Map, Album, Plan, Workshop, Go; Base Camp opens from the gear on Studio.
  *   - RideTracker (map.webmanifest, from the live map): for followers, with
  *     two tabs: Map and Photo album.
  * The tab bars only appear inside the installed apps; in a browser the
@@ -73,7 +73,7 @@
       ? "One app with two tabs: the live map (where the ride is now) and the photo album."
       : which === "plan"
       ? "Opens straight to the planner, one tap from your home screen, and works with no signal. Save maps inside the planner app once it's installed" + (ios ? " (on iPhone, maps saved in Safari stay in Safari)." : ".")
-      : "One app with tabs for Studio, Map, Plan, Workshop, Go and Base Camp. Sign in to Base Camp and download planner maps once inside the app" + (ios ? " (on iPhone, the app keeps its own sign-ins, separate from Safari)." : ".");
+      : "One app with tabs for Studio, Map, Album, Plan, Workshop and Go (Base Camp is the gear on Studio). Sign in to Base Camp and download planner maps once inside the app" + (ios ? " (on iPhone, the app keeps its own sign-ins, separate from Safari)." : ".");
     d.innerHTML = `<h2>${head}</h2><p>${lead}</p><ol>${steps(which).map((s) => `<li>${s}</li>`).join("")}</ol><p><button type="button" data-close>OK</button></p>`;
     d.showModal ? d.showModal() : d.setAttribute("open", "");
   }
@@ -115,13 +115,15 @@
     camp: '<path d="M12 4 3 20h18z"/><path d="M12 4v16M9 20l3-6 3 6"/>',
     album: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/>',
   };
+  // Base Camp isn't a tab: it opens from the gear on the Studio tab (and
+  // counts as part of Studio here, with the setup guide).
   const TABS = [
-    ["studio", "Studio", "studio.html", /^(studio|album|setup)\.html/],
+    ["studio", "Studio", "studio.html", /^(studio|admin|setup)\.html/],
     ["map", "Map", "./", /^(index\.html)?(\?|$)/],
+    ["album", "Album", "album.html", /^album\.html/],
     ["plan", "Plan", "plan/", /^plan\//],
     ["workshop", "Workshop", "routes.html", /^routes\.html/],
     ["go", "Go", "go.html", /^go\.html/],
-    ["camp", "Base Camp", "admin.html", /^admin\.html/],
   ];
 
   // The followers' app (RideTracker): the live map and the photo album.

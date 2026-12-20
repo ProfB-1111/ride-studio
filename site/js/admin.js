@@ -1389,6 +1389,8 @@
   const AT_SETUP = "setup.html#autotrack";
   const atSources = () => Object.entries(at.status || {}).filter(([, s]) => s && s.configured);
   const atConnected = () => atSources().filter(([, s]) => s.connected);
+  // Connected and switched on (the switches show when two services are connected).
+  const atActive = () => atConnected().filter(([, s]) => !s.paused);
 
   async function atLoad(fresh) {
     if (!at.status || fresh) at.status = await api("GET", "/admin/autotrack").catch(() => null);
@@ -1423,11 +1425,11 @@
     if (at.checking) return at.checking;
     at.checking = (async () => {
       await atLoad(true);
-      for (const [src] of atConnected()) {
+      for (const [src] of atActive()) {
         try { at.status = await api("POST", `/admin/autotrack/${src}/check`); } catch (e) { /* shown via status.error */ }
       }
       let n = 0;
-      for (const [src, s] of atConnected()) {
+      for (const [src, s] of atActive()) {
         for (const x of s.pending || []) {
           if (!x.ride) continue;
           try { await atAdd(src, x, x.ride); n++; } catch (e) { toast(`${s.label}: ${x.name || x.id}: ${e.message}`, true); }
@@ -1460,8 +1462,36 @@
     const rw = all.rwgps || {}, srcs = atSources(), on = atConnected();
     $("btn-rwgps-connect").hidden = !(rw.configured && !rw.connected);
     $("btn-rwgps-off").hidden = !rw.connected;
-    $("btn-at-check").hidden = !on.length;
-    $("at-who").textContent = on.map(([, s]) => `${s.label}${s.name ? ` (${s.name})` : ""} · checked ${atAgo(s.checked)}`).join("  ·  ");
+    $("btn-at-check").hidden = !atActive().length;
+    $("at-who").textContent = on.length > 1 ? "" : on.map(([, s]) => `${s.label}${s.name ? ` (${s.name})` : ""} · checked ${atAgo(s.checked)}`).join("  ·  ");
+    // Two services connected: an on/off switch for each, to compare them.
+    const sw = $("at-switch");
+    sw.textContent = "";
+    sw.hidden = on.length < 2;
+    on.forEach(([src, s]) => {
+      const lab = document.createElement("label");
+      lab.className = "at-sw";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = !s.paused;
+      cb.setAttribute("role", "switch");
+      const txt = document.createElement("span");
+      txt.innerHTML = `<b></b><small></small>`;
+      txt.querySelector("b").textContent = s.label;
+      txt.querySelector("small").textContent = s.paused ? "Off: not checked" : `On · checked ${atAgo(s.checked)}`;
+      cb.addEventListener("change", async () => {
+        cb.disabled = true;
+        try {
+          at.status = await api("POST", `/admin/autotrack/${src}/switch`, { on: cb.checked });
+          if (at.status[src] && at.status[src].paused === undefined) throw new Error("Paste the latest Worker code into Cloudflare to use these switches");
+          toast(`${s.label} ${cb.checked ? "on" : "off"}`);
+        } catch (e) { cb.checked = !cb.checked; toast(e.message, true); }
+        cb.disabled = false;
+        renderAutotrack();
+      });
+      lab.append(cb, txt);
+      sw.appendChild(lab);
+    });
     hint.textContent = "";
     hint.className = "hint";
     if (!srcs.length) {

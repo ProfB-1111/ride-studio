@@ -151,6 +151,14 @@
   .tool-list a small { color: var(--muted); font-size: 0.82rem; }
   .tool-list a:hover { background: #232b2e; }
   @media (max-width: 420px) { .tools .follow { grid-template-columns: 1fr; justify-items: start; } .next-ride .nr-grid { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); } }
+  .at-switch { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 6px 0 8px; }
+  .at-sw { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .at-sw input { appearance: none; -webkit-appearance: none; flex: 0 0 auto; width: 42px; height: 24px; margin: 0; border-radius: 12px; background: #3a4448; position: relative; cursor: pointer; transition: background .15s; }
+  .at-sw input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .at-sw input:checked { background: var(--ok, #3ccb6a); }
+  .at-sw input:checked::after { transform: translateX(18px); }
+  .at-sw span { display: flex; flex-direction: column; line-height: 1.25; }
+  .at-sw small { color: var(--muted); font-size: 0.8rem; }
   [hidden] { display: none !important; }
 /* boot.js: shown when the tracker isn't connected yet */
 .setup-notice { position: relative; z-index: 50; background: #fff3cd; color: #3b2f00; padding: 12px 16px; font: 15px/1.4 system-ui, sans-serif; border-bottom: 1px solid #e0c97a; }
@@ -223,7 +231,7 @@
       </div>
       <div id="qr-big" hidden role="dialog" aria-label="QR code to follow my ride"><div class="qr-big-code"></div><p>Scan to follow my ride</p><p class="qr-big-hint">Tap anywhere to close</p></div>
       <nav class="tool-list" aria-label="Tools">
-        <a href="#" data-rs-install="rider" hidden><span>Install the Ride Studio app</span><small>Tabs for Studio, Map, Plan, Workshop, Go and Base Camp</small></a>
+        <a href="#" data-rs-install="rider" hidden><span>Install the Ride Studio app</span><small>Tabs for Studio, Map, Album, Plan, Workshop and Go (Base Camp is the gear on Studio)</small></a>
         <a data-mapshare-link href="https://share.garmin.com/" target="_blank" rel="noopener"><span>Garmin MapShare ↗</span><small>Garmin's own page, the backup</small></a>
         <a href="setup.html#change"><span>Change a service</span><small>Switch your tracker, map, photos or recorded tracks</small></a>
         <a href="setup.html"><span>Setup guide</span><small>Step-by-step setup, and everything your tracker can do</small></a>
@@ -292,6 +300,7 @@
     <p id="trail-msg" class="hint"></p>
     <div id="autotrack" class="rwgps" hidden>
       <p class="rwgps-head"><strong>Recorded tracks by themselves</strong> <span class="tag">beta</span> <span id="at-who" class="who"></span></p>
+      <div id="at-switch" class="at-switch" hidden></div>
       <p id="at-hint" class="hint"></p>
       <div class="row">
         <button id="btn-rwgps-connect" class="small primary" type="button" hidden>Connect Ride with GPS</button>
@@ -327,12 +336,12 @@
 <script src="js/geo.js?v=202612142344"></script>
 <script src="js/progress.js?v=202612160407"></script>
 <script src="js/fit.js?v=202612191016"></script>
-<script src="js/admin.js?v=202612191340"></script>
+<script src="js/admin.js?v=202612200342"></script>
 <script src="js/feedback.js?v=202612180529"></script>
 <script src="js/units.js?v=202612191340"></script>
 <script src="js/vendor/qrcode.js?v=202612190440"></script>
 <script src="js/follow-qr.js?v=202612191315"></script>
   <script src="js/ios.js?v=202612181140"></script>
-<script src="js/app.js?v=202612191351"></script>
+<script src="js/app.js?v=202612200342"></script>
 </body>
 </html>

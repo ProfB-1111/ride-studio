@@ -852,6 +852,7 @@ async function atMaybeSync(env) {
   for (const src of Object.values(AT_SOURCES)) {
     if (!(await src.connected(env))) continue;
     const s = await atState(env, src);
+    if (s.paused) continue; // switched off in Base Camp
     const last = Math.max(Date.parse(s.checked || 0) || 0, Date.parse(s.tried || 0) || 0);
     if (Date.now() - last < AT_CHECK_SECONDS * 1000) continue;
     s.tried = new Date().toISOString(); // even if the source is down, don't ask again for 15 minutes
@@ -861,7 +862,7 @@ async function atMaybeSync(env) {
 }
 
 async function atSyncAll(env) {
-  for (const src of Object.values(AT_SOURCES)) if (await src.connected(env)) await src.sync(env).catch(() => {});
+  for (const src of Object.values(AT_SOURCES)) if ((await src.connected(env)) && !(await atState(env, src)).paused) await src.sync(env).catch(() => {});
 }
 
 // The Base Camp added an activity itself (pending, or "Add to this ride"): log it.
@@ -881,6 +882,7 @@ async function atStatus(env, src) {
     label: src.label,
     ...(await src.status(env)),
     checked: s.checked || null,
+    paused: !!s.paused,
     error: s.error || null,
     log: s.log || [],
     unmatched: s.unmatched || [],
@@ -900,6 +902,14 @@ async function atAdmin(request, env, url, p, m) {
   if (p.length === 1 && m === "GET") return json(await atStatusAll(env), 200, { "Cache-Control": "no-store" });
   const src = AT_SOURCES[p[1]];
   if (!src) throw httpError(404, "Not found");
+  // On/off switch per source (Base Camp), e.g. to compare Garmin Connect and
+  // Ride with GPS one at a time. Off: not checked by the Worker or by Base Camp.
+  if (p.length === 3 && p[2] === "switch" && m === "POST") {
+    const s = await atState(env, src);
+    s.paused = !(await readJson(request)).on;
+    await atSave(env, src, s);
+    return json(await atStatusAll(env));
+  }
   if (p.length === 3 && p[2] === "check" && m === "POST") {
     if (!(await src.connected(env))) throw httpError(400, `${src.label} isn't connected`);
     const r = await src.sync(env);
@@ -1184,7 +1194,7 @@ async function rwgpsWebhook(request, env, ctx) {
     .map((n) => Number(n.item_id)).filter(Number.isInteger))];
   if (notes.some((n) => n.item_type === "authorization")) ctx.waitUntil(env.RIDES.delete("rwgps:auth"));
   const src = AT_SOURCES.rwgps;
-  if (auth && trips.length) ctx.waitUntil(rwgpsSummaries(env, auth, trips).then((l) => atQueue(env, src, l)).then(() => atWork(env, src)).catch(() => {}));
+  if (auth && trips.length && !(await atState(env, src)).paused) ctx.waitUntil(rwgpsSummaries(env, auth, trips).then((l) => atQueue(env, src, l)).then(() => atWork(env, src)).catch(() => {}));
   return json({ ok: true, trips: trips.length });
 }
 
