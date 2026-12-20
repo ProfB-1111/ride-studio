@@ -20,6 +20,7 @@
       ["first-ride.html", "Your first ride", 7],
     ]],
     ["Optional", [
+      ["optional.html", "Optional extras at a glance"],
       ["recorded-tracks.html", "Recorded tracks by themselves"],
       ["one-tap.html", "One-tap maps and updates"],
       ["private-map.html", "A private map"],
