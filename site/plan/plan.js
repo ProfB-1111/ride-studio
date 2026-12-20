@@ -517,6 +517,122 @@
     S.map.fitBounds(b, { padding: 40, maxZoom: 15, duration: 500 });
   }
 
+  // ---------- the bar between the map and the profile ----------
+  // Drag it (mouse, finger, or arrow keys when focused) to give the map or the
+  // profile more of the room; double-click resets. The share is remembered on
+  // this device. While it moves, A–B stays in view, taking the same share of
+  // the map and sitting in the same place as before.
+  function initSplit() {
+    const bar = $("split");
+    const top = document.querySelector(".top-fixed");
+    const pf = document.querySelector(".pf-band .profile");
+    const mapEl = $("map");
+    const root = document.documentElement.style;
+    const KEY = "plan.split";
+    const MIN_MAP = 120, MIN_PF = 70;
+    const desk = () => matchMedia("(min-width: 900px)").matches;
+    const h = (el) => el.getBoundingClientRect().height;
+    let share = null; // the profile's share of map + profile; null = the page's own sizes
+    try { const v = parseFloat(localStorage.getItem(KEY)); if (v > 0 && v < 1) share = v; } catch (e) { /* fine */ }
+
+    // Map height m and profile height p, in pixels.
+    const set = (m, p) => {
+      const extra = h(top) - h(mapEl); // the bar itself, and the notch on phones
+      root.setProperty("--plan-pf-h", `${Math.round(p)}px`);
+      if (desk()) root.removeProperty("--plan-map-h"); // there the map takes what's left
+      else root.setProperty("--plan-map-h", `${Math.round(m + extra)}px`);
+    };
+    const clampMap = (m, t) => Math.max(MIN_MAP, Math.min(t - MIN_PF, m));
+    const apply = () => {
+      root.removeProperty("--plan-pf-h");
+      root.removeProperty("--plan-map-h");
+      if (share == null) return;
+      const t = h(mapEl) + h(pf);
+      const m = clampMap(t * (1 - share), t);
+      set(m, t - m);
+    };
+
+    // Where A–B sits on the map now, so it can be put back the same way.
+    function frame() {
+      const r = S.routes[S.routeIdx];
+      if (!S.map || !r || S.a == null || S.b == null) return null;
+      const [m0, m1] = [Math.min(S.a, S.b), Math.max(S.a, S.b)];
+      const pts = [pointAt(r, m0), ...r.pts.filter((p) => p.m > m0 && p.m < m1), pointAt(r, m1)];
+      const b = new maplibregl.LngLatBounds([pts[0].lon, pts[0].lat], [pts[0].lon, pts[0].lat]);
+      pts.forEach((p) => b.extend([p.lon, p.lat]));
+      const W = mapEl.clientWidth, H = mapEl.clientHeight;
+      const nw = S.map.project(b.getNorthWest()), se = S.map.project(b.getSouthEast());
+      const fx = Math.abs(se.x - nw.x) / W, fy = Math.abs(se.y - nw.y) / H;
+      const inView = Math.min(nw.x, se.x) >= 0 && Math.max(nw.x, se.x) <= W && Math.min(nw.y, se.y) >= 0 && Math.max(nw.y, se.y) <= H;
+      const c = b.getCenter(), pc = S.map.project(c);
+      // A–B not fully on the map: from now on show it all, centred, like Fit A–B.
+      if (!inView) return { b, c, fill: 0.8, rx: 0, ry: 0 };
+      return { b, c, fill: Math.max(0.02, fx, fy), rx: (pc.x - W / 2) / W, ry: (pc.y - H / 2) / H };
+    }
+    function reframe(f) {
+      if (!f) return;
+      const cam = S.map.cameraForBounds(f.b, { padding: 0, bearing: S.map.getBearing() });
+      if (!cam) return;
+      const z = Math.max(S.map.getMinZoom(), Math.min(S.map.getMaxZoom(), cam.zoom + Math.log2(f.fill)));
+      S.map.jumpTo({ center: f.c, zoom: z });
+      const W = mapEl.clientWidth, H = mapEl.clientHeight;
+      S.map.jumpTo({ center: S.map.unproject([W / 2 - f.rx * W, H / 2 - f.ry * H]) });
+      // Keep both pins fully on the map (they're 30 px): zoom out or nudge if needed.
+      const M = 36;
+      const box = () => { const a = S.map.project(f.b.getNorthWest()), b = S.map.project(f.b.getSouthEast()); return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) }; };
+      let k = box();
+      const s = Math.min(1, (W - 2 * M) / Math.max(1, k.x1 - k.x0), (H - 2 * M) / Math.max(1, k.y1 - k.y0));
+      if (s < 1) { S.map.jumpTo({ zoom: S.map.getZoom() + Math.log2(s) }); k = box(); }
+      const dx = k.x0 < M ? k.x0 - M : k.x1 > W - M ? k.x1 - (W - M) : 0;
+      const dy = k.y0 < M ? k.y0 - M : k.y1 > H - M ? k.y1 - (H - M) : 0;
+      if (dx || dy) S.map.jumpTo({ center: S.map.unproject([W / 2 + dx, H / 2 + dy]) });
+    }
+    let raf = 0, keep = null;
+    const redraw = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = 0; if (!S.map) return; S.map.resize(); reframe(keep); });
+    };
+    const save = () => {
+      const t = h(mapEl) + h(pf);
+      share = h(pf) / t;
+      try { localStorage.setItem(KEY, share.toFixed(3)); } catch (e) { /* fine */ }
+    };
+    const moveBy = (start, dy) => { const t = start.m + start.p; const m = clampMap(start.m + dy, t); set(m, t - m); redraw(); };
+
+    let drag = null;
+    bar.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      e.preventDefault();
+      bar.setPointerCapture(e.pointerId);
+      bar.classList.add("drag");
+      keep = frame();
+      drag = { y: e.clientY, m: h(mapEl), p: h(pf) };
+    });
+    bar.addEventListener("pointermove", (e) => { if (drag) moveBy(drag, e.clientY - drag.y); });
+    const end = () => { if (!drag) return; drag = null; bar.classList.remove("drag"); save(); };
+    bar.addEventListener("pointerup", end);
+    bar.addEventListener("pointercancel", end);
+    bar.addEventListener("keydown", (e) => {
+      const dy = { ArrowUp: -24, ArrowDown: 24, PageUp: -96, PageDown: 96 }[e.key];
+      if (!dy) return;
+      e.preventDefault();
+      keep = frame();
+      moveBy({ m: h(mapEl), p: h(pf) }, dy);
+      save();
+    });
+    bar.addEventListener("dblclick", () => {
+      keep = frame();
+      share = null;
+      try { localStorage.removeItem(KEY); } catch (e) { /* fine */ }
+      apply();
+      redraw();
+    });
+    // A new window size or turning the phone: same share of the new room.
+    let rz = 0;
+    window.addEventListener("resize", () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { keep = null; apply(); }); });
+    apply();
+  }
+
   // ---------- profile view (which stretch of the route it shows) ----------
 
   const MIN_VIEW_M = 500;
@@ -1337,6 +1453,7 @@
       }
     } catch (e) { /* offline or no Worker yet */ }
     initMap();
+    initSplit();
     profileGestures();
     $("btn-a-here").addEventListener("click", () => locate(true));
     $("btn-locate").addEventListener("click", () => locate(false));

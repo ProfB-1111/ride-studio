@@ -9,7 +9,7 @@
   <link rel="icon" href="icon-192.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="plan.css?v=202612201223" />
+  <link rel="stylesheet" href="plan.css?v=202612201420" />
 </head>
 <body>
   <!-- First screen: the map (pinned at the top), the tool buttons, the A–B
@@ -24,6 +24,8 @@
         <button id="btn-full" class="map-btn" type="button" title="Full-screen map" aria-label="Full-screen map" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="i-open" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path class="i-close" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button id="btn-locate" class="fab" type="button" title="Show my location" aria-label="Show my location">◎</button>
       </div>
+      <!-- Drag up or down to give the map or the elevation profile more room (plan.js initSplit). -->
+      <div id="split" class="split" role="separator" aria-orientation="horizontal" aria-label="Map and profile size: drag up or down" tabindex="0" title="Drag to make the map or the profile bigger. Double-click to reset."><span></span></div>
     </div>
 
     <div class="tools">
@@ -93,7 +95,7 @@
   <script src="../js/units.js?v=202612191340"></script>
   <script src="../js/geo.js?v=202612142344"></script>
   <script src="../js/progress.js?v=202612160407"></script>
-  <script src="plan.js?v=202612201223"></script>
+  <script src="plan.js?v=202612201420"></script>
   <script src="../js/ios.js?v=202612181140"></script>
 <script src="../js/app.js?v=202612200946"></script>
 <script src="../js/feedback-button.js?v=202612201400"></script>
