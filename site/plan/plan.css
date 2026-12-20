@@ -160,7 +160,7 @@ button:disabled { opacity: 0.5; }
   .pf-band .profile { grid-column: 1 / 3; grid-row: 3; margin: 0; border-top: 1px solid var(--line); height: var(--plan-pf-h, clamp(248px, calc(30vh + 48px), 388px)); }
   .pos { grid-column: 1 / 3; grid-row: 4; padding-bottom: 2px; }
   .sheet { grid-column: 3; grid-row: 1 / 5; }
-  .stats-big { gap: 0 24px; }
+  .stats-big { gap: 0 24px; justify-content: center; }
   .stats-big .stat.big .v { font-size: 1.15rem; }
   .pf-hint { font-size: 0.85rem; line-height: 1.3; }
 }
