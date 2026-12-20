@@ -191,5 +191,73 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready);
   else ready();
 
+  // ---------- Update waiting: a small badge on every page ----------
+  // Only for the rider (signed in to Base Camp on this device), never in the
+  // followers' app, and not on Base Camp itself (it shows the full card).
+  // One colour per kind: Web Update (blue), Worker Update (amber), Web and
+  // Worker Update (purple). Tapping it opens Base Camp at that card.
+  const KIT_RELEASE = "https://raw.githubusercontent.com/ProfB-1111/ride-studio/release/site/version.json";
+  const newer = (x, y) => {
+    const a = String(x).split(".").map(Number), b = String(y).split(".").map(Number);
+    for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+    return false;
+  };
+  const BADGES = {
+    web: "Web Update available",
+    worker: "Worker Update waiting",
+    both: "Web and Worker Update available",
+  };
+  function updateBadge() {
+    const ls = { get: (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
+    const api = ls.get("admin.api").replace(/\/$/, "");
+    if (framed || kind === "map" || !api || !ls.get("admin.pw") || /^admin\.html/.test(rel)) return;
+    const show = (which, worker) => {
+      if (!BADGES[which]) return;
+      const a = document.createElement("a");
+      a.className = `rs-update-badge ${which}`;
+      a.href = `${base}admin.html`;
+      a.innerHTML = `<span aria-hidden="true">●</span> ${BADGES[which]} <b>Open ›</b>`;
+      // The Worker Update alone opens straight at its steps.
+      if (which === "worker") a.addEventListener("click", () => ls.set("rs.wantWorker", String(worker)));
+      // On top of the tab bar, which grows to make room, so nothing is covered.
+      (document.querySelector(".rs-tabs") || document.body).appendChild(a);
+      document.documentElement.classList.add("rs-update-waiting");
+    };
+    // Asked at most every 10 minutes per tab; the answer is kept meanwhile.
+    const KEY = "rs.updateBadge", seen = (ss.get(KEY) || "").split("|");
+    if (seen.length === 3 && Date.now() - Number(seen[0]) < 10 * 60000) return show(seen[1], seen[2]);
+    const get = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    Promise.all([get(`${base}version.json`), get(KIT_RELEASE), get(`${api}/config`)]).then(([mine, latest, cfg]) => {
+      if (!mine || !cfg) return;
+      const has = Number(cfg.workerVersion) || 0;
+      let which = "";
+      if (latest && newer(latest.version, mine.version)) which = (Number(latest.worker) || 0) > has ? "both" : "web";
+      else if ((Number(mine.worker) || 0) > has) which = "worker";
+      ss.set(KEY, `${Date.now()}|${which}|${Number(mine.worker) || 0}`);
+      show(which, Number(mine.worker) || 0);
+    });
+  }
+  const badgeCss = document.createElement("style");
+  badgeCss.textContent = `
+    .rs-update-badge { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2147483001; height: 30px; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 10px; box-sizing: border-box; border-top: 1px solid; font: 600 13px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; text-decoration: none; white-space: nowrap; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+    .rs-update-badge span { font-size: 10px; }
+    .rs-update-badge b { font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+    .rs-update-badge.web { background: #14213d; color: #9dbcff; border-color: #4a7be0; }
+    .rs-update-badge.web span { color: #4a7be0; }
+    .rs-update-badge.worker { background: #2a2110; color: #f3c56b; border-color: #e0a43a; }
+    .rs-update-badge.worker span { color: #e0a43a; }
+    .rs-update-badge.both { background: #261a3a; color: #cdb2ff; border-color: #9a6ee6; }
+    .rs-update-badge.both span { color: #9a6ee6; }
+    .rs-update-badge:hover { filter: brightness(1.25); }
+    html.rs-update-waiting:not(.rs-tabbed) body { padding-bottom: 30px !important; }
+    html.rs-tabbed.rs-update-waiting { --rs-tabs-h: calc(86px + env(safe-area-inset-bottom, 0px)); }
+    html.rs-tabbed.rs-update-waiting .rs-tabs { padding-top: 30px; }
+    .rs-tabs a.rs-update-badge { position: absolute; top: 0; bottom: auto; flex-direction: row; gap: 7px; border-top: 0; border-bottom: 1px solid; font-size: 13px; }
+    .rs-tabs a.rs-update-badge span { font-size: 10px; max-width: none; overflow: visible; }
+  `;
+  document.head.appendChild(badgeCss);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", updateBadge);
+  else updateBadge();
+
   window.RSApp = { standalone, kind, install, ios };
 })();
