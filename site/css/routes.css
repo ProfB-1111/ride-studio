@@ -105,6 +105,8 @@ body.adding-poi #map { cursor: crosshair; }
 .poi-edit { display: grid; gap: 6px; padding: 0 8px 8px; }
 .poi-edit select, .poi-edit input, .poi-edit textarea { font: 15px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 40px; width: 100%; }
 .poi-edit textarea { min-height: 70px; resize: vertical; }
+.poi-save { justify-self: end; min-width: 120px; background: #ffd400; border-color: #ffd400; color: #14181a; }
+.poi.saved { border-color: #3ecf8e; transition: border-color .4s; }
 .poi.other { opacity: 0.6; }
 button.primary { background: #1e4fb4; border-color: #1e4fb4; color: #fff; }
 .send button.primary { white-space: normal; text-align: left; }
