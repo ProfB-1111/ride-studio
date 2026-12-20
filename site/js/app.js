@@ -211,49 +211,76 @@
     const ls = { get: (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
     const api = ls.get("admin.api").replace(/\/$/, "");
     if (framed || kind === "map" || !api || !ls.get("admin.pw") || /^admin\.html/.test(rel)) return;
-    const show = (which, worker) => {
+    // "Hide" on the right: the strip stays away for the chosen time, but
+    // comes back at once for a different update.
+    const HIDE_KEY = "rs.updateHide";
+    const HIDES = [
+      ["1 hour", () => Date.now() + 3600e3],
+      ["Until tomorrow", () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(6, 0, 0, 0); return d.getTime(); }],
+      ["3 days", () => Date.now() + 3 * 86400e3],
+      ["1 week", () => Date.now() + 7 * 86400e3],
+    ];
+    const show = (which, worker, tag) => {
       if (!BADGES[which]) return;
-      const a = document.createElement("a");
-      a.className = `rs-update-badge ${which}`;
-      a.href = `${base}admin.html`;
-      a.innerHTML = `<span aria-hidden="true">●</span> ${BADGES[which]} <b>Open ›</b>`;
+      const id = `${which}:${tag}`, [hidId, until] = ls.get(HIDE_KEY).split("|");
+      if (hidId === id && Date.now() < Number(until)) return;
+      const bar = document.createElement("div");
+      bar.className = `rs-update-badge ${which}`;
+      bar.innerHTML = `<a class="rs-ub-open" href="${base}admin.html"><span aria-hidden="true">●</span> ${BADGES[which]} <b>Open ›</b></a>
+        <button type="button" class="rs-ub-hide" aria-haspopup="true" aria-expanded="false">Hide ▾</button>
+        <div class="rs-ub-menu" role="menu" hidden><p>Hide this for</p>${HIDES.map(([t], i) => `<button type="button" role="menuitem" data-i="${i}">${t}</button>`).join("")}</div>`;
       // The Worker Update alone opens straight at its steps.
-      if (which === "worker") a.addEventListener("click", () => ls.set("rs.wantWorker", String(worker)));
+      if (which === "worker") bar.querySelector(".rs-ub-open").addEventListener("click", () => ls.set("rs.wantWorker", String(worker)));
+      const btn = bar.querySelector(".rs-ub-hide"), menu = bar.querySelector(".rs-ub-menu");
+      const toggle = (open) => { menu.hidden = !open; btn.setAttribute("aria-expanded", String(open)); };
+      btn.addEventListener("click", (e) => { e.stopPropagation(); toggle(menu.hidden); });
+      document.addEventListener("click", (e) => { if (!bar.contains(e.target)) toggle(false); });
+      menu.addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-i]");
+        if (!b) return;
+        ls.set(HIDE_KEY, `${id}|${HIDES[Number(b.dataset.i)][1]()}`);
+        bar.remove();
+        document.documentElement.classList.remove("rs-update-waiting");
+      });
       // On top of the tab bar, which grows to make room, so nothing is covered.
-      (document.querySelector(".rs-tabs") || document.body).appendChild(a);
+      (document.querySelector(".rs-tabs") || document.body).appendChild(bar);
       document.documentElement.classList.add("rs-update-waiting");
     };
     // Asked at most every 10 minutes per tab; the answer is kept meanwhile.
     const KEY = "rs.updateBadge", seen = (ss.get(KEY) || "").split("|");
-    if (seen.length === 3 && Date.now() - Number(seen[0]) < 10 * 60000) return show(seen[1], seen[2]);
+    if (seen.length === 4 && Date.now() - Number(seen[0]) < 10 * 60000) return show(seen[1], seen[2], seen[3]);
     const get = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     Promise.all([get(`${base}version.json`), get(KIT_RELEASE), get(`${api}/config`)]).then(([mine, latest, cfg]) => {
       if (!mine || !cfg) return;
-      const has = Number(cfg.workerVersion) || 0;
-      let which = "";
-      if (latest && newer(latest.version, mine.version)) which = (Number(latest.worker) || 0) > has ? "both" : "web";
-      else if ((Number(mine.worker) || 0) > has) which = "worker";
-      ss.set(KEY, `${Date.now()}|${which}|${Number(mine.worker) || 0}`);
-      show(which, Number(mine.worker) || 0);
+      const has = Number(cfg.workerVersion) || 0, w = Number(mine.worker) || 0;
+      let which = "", tag = "";
+      if (latest && newer(latest.version, mine.version)) { which = (Number(latest.worker) || 0) > has ? "both" : "web"; tag = latest.version; }
+      else if (w > has) { which = "worker"; tag = `w${w}`; }
+      ss.set(KEY, `${Date.now()}|${which}|${w}|${tag}`);
+      show(which, w, tag);
     });
   }
   const badgeCss = document.createElement("style");
   badgeCss.textContent = `
-    .rs-update-badge { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2147483001; height: 30px; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 10px; box-sizing: border-box; border-top: 1px solid; font: 600 13px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; text-decoration: none; white-space: nowrap; overflow: hidden; -webkit-tap-highlight-color: transparent; }
-    .rs-update-badge span { font-size: 10px; }
-    .rs-update-badge b { font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
-    .rs-update-badge.web { background: #14213d; color: #9dbcff; border-color: #4a7be0; }
-    .rs-update-badge.web span { color: #4a7be0; }
-    .rs-update-badge.worker { background: #2a2110; color: #f3c56b; border-color: #e0a43a; }
-    .rs-update-badge.worker span { color: #e0a43a; }
-    .rs-update-badge.both { background: #261a3a; color: #cdb2ff; border-color: #9a6ee6; }
-    .rs-update-badge.both span { color: #9a6ee6; }
-    .rs-update-badge:hover { filter: brightness(1.25); }
+    .rs-update-badge { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2147483001; height: 30px; display: flex; align-items: center; box-sizing: border-box; border-top: 1px solid; font: 600 13px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .rs-update-badge a.rs-ub-open { flex: 1 1 auto; min-width: 0; height: 100%; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 7px; padding: 0 0 0 10px; color: inherit; font: inherit; text-decoration: none; white-space: nowrap; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+    .rs-update-badge a.rs-ub-open span { font-size: 10px; max-width: none; overflow: visible; color: var(--rs-ub-dot); }
+    .rs-update-badge a.rs-ub-open b { font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+    .rs-update-badge a.rs-ub-open:hover { filter: brightness(1.25); }
+    .rs-update-badge .rs-ub-hide { flex: 0 0 auto; height: 100%; margin: 0; padding: 0 12px; border: 0; border-left: 1px solid var(--rs-ub-dot); border-radius: 0; background: transparent; color: inherit; font: 500 12px/1 system-ui, -apple-system, "Segoe UI", sans-serif; opacity: .85; cursor: pointer; }
+    .rs-update-badge .rs-ub-hide:hover, .rs-update-badge .rs-ub-hide[aria-expanded="true"] { opacity: 1; background: rgba(255,255,255,.08); }
+    .rs-update-badge .rs-ub-menu { position: absolute; right: 6px; bottom: calc(100% + 6px); min-width: 170px; padding: 6px; border-radius: 10px; border: 1px solid var(--rs-ub-dot); background: #161c1f; box-shadow: 0 8px 24px rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 2px; }
+    .rs-update-badge .rs-ub-menu[hidden] { display: none; }
+    .rs-update-badge .rs-ub-menu p { margin: 2px 8px 4px; color: #a9b8b1; font: 500 12px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .rs-update-badge .rs-ub-menu button { margin: 0; padding: 9px 10px; border: 0; border-radius: 7px; background: transparent; color: #e6e9e7; text-align: left; font: 500 14px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; cursor: pointer; }
+    .rs-update-badge .rs-ub-menu button:hover { background: rgba(255,255,255,.08); }
+    .rs-update-badge.web { --rs-ub-dot: #4a7be0; background: #14213d; color: #9dbcff; border-color: #4a7be0; }
+    .rs-update-badge.worker { --rs-ub-dot: #e0a43a; background: #2a2110; color: #f3c56b; border-color: #e0a43a; }
+    .rs-update-badge.both { --rs-ub-dot: #9a6ee6; background: #261a3a; color: #cdb2ff; border-color: #9a6ee6; }
     html.rs-update-waiting:not(.rs-tabbed) body { padding-bottom: 30px !important; }
     html.rs-tabbed.rs-update-waiting { --rs-tabs-h: calc(86px + env(safe-area-inset-bottom, 0px)); }
     html.rs-tabbed.rs-update-waiting .rs-tabs { padding-top: 30px; }
-    .rs-tabs a.rs-update-badge { position: absolute; top: 0; bottom: auto; flex-direction: row; gap: 7px; border-top: 0; border-bottom: 1px solid; font-size: 13px; }
-    .rs-tabs a.rs-update-badge span { font-size: 10px; max-width: none; overflow: visible; }
+    .rs-tabs .rs-update-badge { position: absolute; top: 0; bottom: auto; border-top: 0; border-bottom: 1px solid; }
   `;
   document.head.appendChild(badgeCss);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", updateBadge);
