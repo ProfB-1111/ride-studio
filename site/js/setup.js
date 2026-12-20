@@ -162,6 +162,53 @@
     };
   }
 
+  // Optional page "Google's map in the planner": Check my Google key. Asks
+  // Google's Map Tiles for a session from this site, the same request the
+  // planner makes, and turns Google's answer into the step to fix.
+  async function checkTiles() {
+    const out = $("tiles-result");
+    out.innerHTML = "";
+    const li = document.createElement("li");
+    out.appendChild(li);
+    const say = (cls, title, html) => { li.className = cls; li.innerHTML = `<div class="t"></div><div class="fix">${html || ""}</div>`; li.querySelector(".t").textContent = title; };
+    say("", "⏳ Asking Google…");
+    let key = val("gkey").trim();
+    if (!key && workerUrl()) {
+      try { key = ((await getJson(`${workerUrl()}/config`)).body || {}).googleMapsKey || ""; if (key && $("gkey")) { $("gkey").value = key; remember(); } } catch (e) { /* no Worker answer */ }
+    }
+    if (!key) return say("warn", "! No Google key yet", 'Paste your Google key above (Google Cloud → <b>APIs &amp; Services</b> → <b>Credentials</b> → <b>Show key</b>), then check again.');
+    const w = where();
+    const site = w.user ? `https://${w.user}.github.io/*` : "https://YOUR-GITHUB-NAME.github.io/*";
+    let res, j = {};
+    try {
+      res = await fetch(`https://tile.googleapis.com/v1/createSession?key=${encodeURIComponent(key)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+        body: JSON.stringify({ mapType: "roadmap", language: navigator.language || "en-US", region: "US" }),
+      });
+      j = await res.json().catch(() => ({}));
+    } catch (e) { return say("warn", "! Couldn't reach Google", "Check your signal and try again."); }
+    if (res.ok && j.session) {
+      return say("ok", "✓ Map Tiles is on for this key", w.own ? "The planner will show Google's map while you have signal." : "Note: this page isn't on your own copy, so the website setting wasn't tested. Open this page on your own Ride Studio to be sure.");
+    }
+    const e = j.error || {};
+    const reason = ((e.details || []).find((d) => d && d.reason) || {}).reason || "";
+    const msg = String(e.message || "");
+    const step = (id, n) => `<a href="#${id}">step ${n} above</a>`;
+    // Google answers a website it doesn't allow with a plain "Permission denied" (ACCESS_DENIED).
+    if (reason === "API_KEY_HTTP_REFERRER_BLOCKED" || reason === "ACCESS_DENIED" || /referer|referrer|permission denied on the service/i.test(msg))
+      return say("bad", "✗ Your key's website setting doesn't include this site", `Add <code>${site}</code> under <b>Application restrictions</b> → <b>Websites</b> (${step("pg-site", 3)}). If it's already there, check that <b>Map Tiles API</b> is ticked under <b>API restrictions</b> (${step("pg-api", 2)}).`);
+    if (reason === "SERVICE_DISABLED" || /has not been used|is disabled/i.test(msg))
+      return say("bad", "✗ Map Tiles API isn't turned on", `Enable <b>Map Tiles API</b> in Google Cloud's Library (step 1 above). If you just did, wait 5 minutes and check again.`);
+    if (reason === "API_KEY_SERVICE_BLOCKED" || /not authorized to use this service/i.test(msg))
+      return say("bad", "✗ Your key's API restrictions leave out Map Tiles", `Tick <b>Map Tiles API</b> under <b>API restrictions</b> (${step("pg-api", 2)}).`);
+    if (reason === "API_KEY_INVALID" || /api key not valid|invalid api key/i.test(msg))
+      return say("bad", "✗ Google doesn't know this key", "Copy the key again from Google Cloud → <b>APIs &amp; Services</b> → <b>Credentials</b> → <b>Show key</b>, paste it above, and check again.");
+    if (reason === "BILLING_DISABLED" || /billing/i.test(msg))
+      return say("bad", "✗ Google wants a billing account on this project", 'Link one in Google Cloud → <b>Billing</b> (see <a href="map.html">step 3</a>). The free monthly allowance still applies.');
+    const p = document.createElement("span"); p.textContent = msg || `Google said ${res.status}`;
+    say("bad", "✗ Google refused the key", `Google's words: ${p.innerHTML}`);
+  }
+
   async function getJson(url, opts) {
     const res = await fetch(url, { cache: "no-store", ...opts });
     let body = null;
@@ -520,6 +567,7 @@ I'll attach a screenshot of what I see. What exactly should I click or type next
       }
     });
     $("run-check")?.addEventListener("click", () => runChecks());
+    $("check-tiles")?.addEventListener("click", () => checkTiles());
     refresh();
     if ($("change")) enterChange();
     // From Switch a device or service's "Check everything".

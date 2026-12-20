@@ -24,12 +24,20 @@
       <p>Google Maps is shown with signal; with no signal the planner switches to OpenStreetMap. Saving for offline always uses OpenStreetMap. This needs the Google key from <a href="map.html">step 3</a>.</p>
       <ol>
         <li>Google Cloud → Menu ☰ → <b>APIs &amp; Services</b> → <b>Library</b>. Search for and <b>Enable</b>: <span class="copyline"><code>Map Tiles API</code><button class="copy" data-copy="Map Tiles API">Copy</button></span></li>
-        <li><b>APIs &amp; Services</b> → <b>Credentials</b> → click your key's name → <b>API restrictions</b> → tick <b>Map Tiles API</b> too → <b>Save</b>.</li>
+        <li id="pg-api"><b>APIs &amp; Services</b> → <b>Credentials</b> → click your key's name → <b>API restrictions</b> → tick <b>Map Tiles API</b> too → <b>Save</b>.</li>
+        <li id="pg-site">On the same page, <b>Application restrictions</b> → <b>Websites</b> must include your whole site, not only one folder of it:<br />
+          <span class="copyline"><code id="referrer">https://YOUR-GITHUB-NAME.github.io/*</code><button class="copy" data-copy-from="referrer">Copy</button></span><br />
+          If it isn't there, <b>Add</b> it and <b>Save</b>. (The planner asks Google from your site's main address, so a folder-only entry such as <code>…github.io/ride-studio/*</code> isn't enough.)</li>
       </ol>
+      <h2>Check my Google key</h2>
+      <p>Asks Google for a small test map from this site, the same way the planner does, and says what to fix. Changes in Google Cloud can take about 5 minutes to work.</p>
+      <p class="inline">Your Google key (from <a href="map.html">step 3</a>): <input id="gkey" class="wide" placeholder="AIza…" autocomplete="off" /></p>
+      <button id="check-tiles" class="primary" type="button">Check my Google key</button>
+      <ul id="tiles-result" class="checks"></ul>
       <p class="hint">Google counts these map views separately, with a free monthly allowance. Once it's on, the planner uses Google's map by itself.</p>
     </section>
     <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
-    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud), and Check my Google key on this page, which asks Google. Your admin password is never stored here.</p></footer>
   </main>
 </div>
 <div id="toast" class="toast" hidden></div>
