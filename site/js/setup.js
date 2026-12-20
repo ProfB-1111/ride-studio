@@ -162,6 +162,60 @@
     };
   }
 
+  // Optional page "Google's map in the planner": Check my Google key. Asks
+  // Google's Map Tiles for a session from this site, the same request the
+  // planner makes, and turns Google's answer into the step to fix.
+  async function checkTiles() {
+    const out = $("tiles-result");
+    out.innerHTML = "";
+    const li = document.createElement("li");
+    out.appendChild(li);
+    const say = (cls, title, html) => { li.className = cls; li.innerHTML = `<div class="t"></div><div class="fix">${html || ""}</div>`; li.querySelector(".t").textContent = title; };
+    say("", "⏳ Asking Google…");
+    let key = val("gkey").trim();
+    if (!key && workerUrl()) {
+      try { key = ((await getJson(`${workerUrl()}/config`)).body || {}).googleMapsKey || ""; if (key && $("gkey")) { $("gkey").value = key; remember(); } } catch (e) { /* no Worker answer */ }
+    }
+    if (!key) return say("warn", "! No Google key yet", 'Paste your Google key above (Google Cloud → <b>APIs &amp; Services</b> → <b>Credentials</b> → <b>Show key</b>), then check again.');
+    const w = where();
+    const site = w.user ? `https://${w.user}.github.io/*` : "https://YOUR-GITHUB-NAME.github.io/*";
+    let res, j = {};
+    try {
+      res = await fetch(`https://tile.googleapis.com/v1/createSession?key=${encodeURIComponent(key)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+        body: JSON.stringify({ mapType: "roadmap", language: navigator.language || "en-US", region: "US" }),
+      });
+      j = await res.json().catch(() => ({}));
+    } catch (e) { return say("warn", "! Couldn't reach Google", "Check your signal and try again."); }
+    if (res.ok && j.session) {
+      return say("ok", "✓ Map Tiles is on for this key", w.own ? "The planner will show Google's map while you have signal." : "Note: this page isn't on your own copy, so the website setting wasn't tested. Open this page on your own Ride Studio to be sure.");
+    }
+    const e = j.error || {};
+    const reason = ((e.details || []).find((d) => d && d.reason) || {}).reason || "";
+    const msg = String(e.message || "");
+    const step = (id, n) => `<a href="#${id}">step ${n} above</a>`;
+    const wait = " If you changed something in the last few minutes, Google may still be catching up: wait about 5 minutes and check again.";
+    const list = (items) => items.map((t) => `<br />• ${t}`).join("") + "<br />";
+    const TITLE = "! Google's map isn't working with this key yet";
+    // Google answers a website it doesn't allow with a plain "Permission denied"
+    // (ACCESS_DENIED), so it doesn't say which setting it is: offer the likely ones.
+    if (reason === "API_KEY_HTTP_REFERRER_BLOCKED" || reason === "ACCESS_DENIED" || /referer|referrer|permission denied on the service/i.test(msg))
+      return say("warn", TITLE, `Google said no without giving a reason. These are the usual causes, most likely first:${list([
+        `<b>Websites</b> (under Application restrictions) may need <code>${site}</code> (${step("pg-site", 3)}).`,
+        `<b>Map Tiles API</b> may need ticking under <b>API restrictions</b> (${step("pg-api", 2)}).`,
+      ])}${wait}`);
+    if (reason === "SERVICE_DISABLED" || /has not been used|is disabled/i.test(msg))
+      return say("warn", TITLE, `Google says Map Tiles API isn't enabled yet for this key's project. Turning it on is step 1 above.${wait}`);
+    if (reason === "API_KEY_SERVICE_BLOCKED" || /not authorized to use this service/i.test(msg))
+      return say("warn", TITLE, `Google says this key isn't allowed to use Map Tiles yet. Ticking <b>Map Tiles API</b> under <b>API restrictions</b> usually sorts it (${step("pg-api", 2)}).${wait}`);
+    if (reason === "API_KEY_INVALID" || /api key not valid|invalid api key/i.test(msg))
+      return say("warn", TITLE, "Google didn't recognise this key. Often it's just a small copy-and-paste slip: copy it again from Google Cloud → <b>APIs &amp; Services</b> → <b>Credentials</b> → <b>Show key</b>, paste it above, and check again.");
+    if (reason === "BILLING_DISABLED" || /billing/i.test(msg))
+      return say("warn", TITLE, 'Google is asking for a billing account on this key\'s project. You can link one in Google Cloud → <b>Billing</b> (see <a href="map.html">step 3</a>); the free monthly allowance still applies.');
+    const p = document.createElement("span"); p.textContent = msg || `Google said ${res.status}`;
+    say("warn", TITLE, `Google's message: "${p.innerHTML}". Steps 1 to 3 above cover the usual settings.${wait}`);
+  }
+
   async function getJson(url, opts) {
     const res = await fetch(url, { cache: "no-store", ...opts });
     let body = null;
@@ -361,11 +415,15 @@
     4: "Cloudflare: creating a Worker, pasting code, making a KV namespace, adding a binding called RIDES, and adding variables and a secret",
     5: "GitHub: editing the file site/settings.js in my repository and committing the change",
     6: "Running the setup checks",
+    9: "One-tap maps and updates (optional): a GitHub fine-grained personal access token for my Ride Studio repository with Actions: Read and write, added to my Cloudflare Worker as the secret GITHUB_TOKEN",
+    10: "A private map (optional): Private in Base Camp with a viewer password; optionally MAPSHARE_PASSWORD as a Cloudflare Worker secret, and TRACKER_VIEW_PASSWORD as a GitHub Actions repository secret for offline map builds",
+    11: "Google's map in the planner (optional): enabling Map Tiles API in Google Cloud, ticking it in my API key's API restrictions, and making sure the key's Websites restriction includes https://MY-GITHUB-NAME.github.io/*",
+    12: "Choosing optional extras for Ride Studio (recorded tracks from Garmin Connect or Ride with GPS, one-tap maps and updates, a private map, Google's map in the planner)",
     8: "Recorded tracks by themselves (optional): either a Garmin Connect Personal API key (connect.garmin.com/app/settings/personalApiToken) added to my Cloudflare Worker as the secret GARMIN_CONNECT_KEY, or Ride with GPS (a Ride with GPS API client with a redirect URI and webhook URL; RWGPS_API_KEY, RWGPS_CLIENT_ID as text and RWGPS_CLIENT_SECRET, RWGPS_API_SECRET as secrets; then Connect on Base Camp)",
   };
 
   function aiPrompt(step) {
-    const checks = [...document.querySelectorAll("#checks li")].map((li) => li.innerText.replace(/\n+/g, " — ")).join("\n");
+    const checks = [...document.querySelectorAll("#checks > li, #tiles-result > li")].map((li) => li.innerText.replace(/\n+/g, " — ")).join("\n");
     return `I'm setting up a personal bike-ride tracking website from a template, and I'm not very technical. Please guide me one click at a time.
 
 The setup uses: a GitHub repository with GitHub Pages turned on (the website), a Cloudflare Worker with a Workers KV namespace (the backend), ${isSpot() ? "a SPOT satellite tracker's XML Feed (my GPS positions)" : "Garmin MapShare (my GPS positions)"}, ${mapsChoice() === "google" ? "a Google Cloud API key for Google Maps and Google Drive" : "a free OpenStreetMap map, and a Google Cloud API key for Google Drive photos"}.
@@ -520,6 +578,7 @@ I'll attach a screenshot of what I see. What exactly should I click or type next
       }
     });
     $("run-check")?.addEventListener("click", () => runChecks());
+    $("check-tiles")?.addEventListener("click", () => checkTiles());
     refresh();
     if ($("change")) enterChange();
     // From Switch a device or service's "Check everything".
