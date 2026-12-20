@@ -71,9 +71,12 @@
   async function save() {
     try {
       const d = await db();
-      const tx = d.transaction("kv", "readwrite").objectStore("kv");
+      const t = d.transaction("kv", "readwrite");
+      const tx = t.objectStore("kv");
       tx.put(packFiles(), "files");
       tx.put(W.pois || [], "pois");
+      // resolves once it's written (the POI card's Save button waits for this)
+      await new Promise((res) => { t.oncomplete = t.onerror = t.onabort = res; });
     } catch (e) { /* private mode: works for this visit only */ }
   }
   async function restore() {
@@ -845,7 +848,12 @@
 
   function renderPois() {
     if ($("send-target")?.options.length) updateSendButtons(); // note count on "Send notes"
-    // map pins
+    renderPins();
+    fillNotes();
+  }
+
+  // Just the map pins (typing in a POI's card redraws these, not the card).
+  function renderPins() {
     W.poiObjs.forEach((m) => m.setMap(null));
     W.poiObjs = [];
     if (W.map) W.pois.filter(poiOn).forEach((q) => {
@@ -864,7 +872,6 @@
       m.addListener("dragend", (e) => { q.lat = e.latLng.lat(); q.lng = e.latLng.lng(); save(); renderPois(); renderProfile(); });
       W.poiObjs.push(m);
     });
-    fillNotes();
   }
 
   // Notes in the files list: a fold-out under each file holding its notes,
@@ -952,12 +959,11 @@
           ti.placeholder = "Title, e.g. Gravel bypass around the closure";
           ti.value = q.title;
           ti.addEventListener("input", () => { q.title = ti.value; b.textContent = q.title || k.label; save(); });
-          ti.addEventListener("change", () => renderPois());
+          ti.addEventListener("change", () => renderPins());
           const no = document.createElement("textarea");
           no.placeholder = "Note to yourself";
           no.value = q.note;
-          no.addEventListener("input", () => { q.note = no.value; save(); });
-          no.addEventListener("change", () => renderPois());
+          no.addEventListener("input", () => { q.note = no.value; b.title = q.note; save(); });
           const fs = document.createElement("select");
           fs.append(new Option("No route (only in All shown files)", ""));
           W.files.forEach((x) => fs.append(new Option(`Belongs to: ${x.name}`, String(x.id))));
@@ -966,7 +972,23 @@
           const h = document.createElement("p");
           h.className = "hint small";
           h.textContent = "Drag the pin on the map to move it. It goes into the download of the route it belongs to.";
-          ed.append(fs, ks, ti, no, h);
+          // Save: everything typed is already kept as you go; this closes the
+          // card and says so. mousedown is held back so a field being typed in
+          // doesn't lose focus (and redraw the card) before the tap lands.
+          const sv = document.createElement("button");
+          sv.type = "button";
+          sv.className = "poi-save";
+          sv.textContent = "Save";
+          sv.addEventListener("mousedown", (e) => e.preventDefault());
+          sv.addEventListener("click", async () => {
+            W.poiOpen = null;
+            renderPois(); renderProfile();
+            await save();
+            toast(`Saved "${q.title || (KINDS[q.kind] || KINDS.note).label}"`);
+            const r = document.querySelector(`.poi[data-id="${q.id}"]`);
+            if (r) { r.scrollIntoView({ block: "nearest", behavior: "smooth" }); r.classList.add("saved"); setTimeout(() => r.classList.remove("saved"), 1200); }
+          });
+          ed.append(fs, ks, ti, no, h, sv);
           card.appendChild(ed);
         }
         box.appendChild(card);
