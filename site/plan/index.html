@@ -9,7 +9,7 @@
   <link rel="icon" href="icon-192.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="plan.css?v=202612200036" />
+  <link rel="stylesheet" href="plan.css?v=202612200548" />
 </head>
 <body>
   <!-- First screen: the map (pinned at the top), the tool buttons, the A–B
@@ -62,6 +62,10 @@
 
     <div class="route-list" id="route-tabs"></div>
 
+    <div class="map-choice" id="map-choice" hidden>
+      <div class="mc-row"><b>Map with signal</b><div class="units" role="group" aria-label="Map with signal"><button type="button" data-basemap="osm">OpenStreetMap</button><button type="button" data-basemap="google">Google</button></div></div>
+      <p class="hint">Google shows its own map while you have signal; with no signal the planner switches to the OpenStreetMap you saved below, and saving for offline is always OpenStreetMap. Google needs the <b>Map Tiles API</b> turned on for your Google key (Google Cloud → APIs &amp; Services → Library), and ticked in the key's API restrictions. Google counts these map views separately, with a free monthly allowance.</p>
+    </div>
     <details class="offline" id="offline" open>
       <summary>Offline map</summary>
       <p id="off-status" class="hint">Checking…</p>
@@ -75,7 +79,7 @@
     </details>
     <p class="credits">Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="https://protomaps.com">Protomaps</a> · towns: <a href="https://www.geonames.org/">GeoNames</a></p>
     <p class="plan-app" data-rs-install="plan" hidden>Use the planner a lot? <a href="#">Download the Ride planner app</a>: its own icon on your home screen, straight to the planner, no signal needed.</p>
-    <p class="credits"><a href="../studio.html">Ride Studio</a> <span id="app-ver"></span></p>
+    <p class="credits"><a href="../studio.html">Ride Studio</a></p>
   </section>
 
   <div id="toast" class="toast" hidden></div>
@@ -88,7 +92,7 @@
   <script src="../js/units.js?v=202612191340"></script>
   <script src="../js/geo.js?v=202612142344"></script>
   <script src="../js/progress.js?v=202612160407"></script>
-  <script src="plan.js?v=202612200036"></script>
+  <script src="plan.js?v=202612200548"></script>
   <script src="../js/ios.js?v=202612181140"></script>
 <script src="../js/app.js?v=202612200342"></script>
 </body>

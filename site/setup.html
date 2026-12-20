@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Set up Ride Studio</title>
-<link rel="stylesheet" href="css/setup.css?v=202612200348" />
+<link rel="stylesheet" href="css/setup.css?v=202612200548" />
 <link rel="manifest" href="app.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
 <link rel="apple-touch-icon" href="icons/rider-apple-180.png" />
@@ -114,17 +114,25 @@
       <li>Menu ☰ → <b>APIs &amp; Services</b> → <b>Library</b>. Search for and <b>Enable</b>:<br />
         <span class="copyline"><code>Google Drive API</code><button class="copy" data-copy="Google Drive API">Copy</button></span>
         <span class="g-only"><br /><span class="copyline"><code>Maps JavaScript API</code><button class="copy" data-copy="Maps JavaScript API">Copy</button></span>
-        <br /><span class="copyline"><code>Places API (New)</code><button class="copy" data-copy="Places API (New)">Copy</button></span> (search on the Go somewhere page; pick the one that says <b>(New)</b>)</span></li>
+        <br /><span class="copyline"><code>Places API (New)</code><button class="copy" data-copy="Places API (New)">Copy</button></span> (search on the Go somewhere page; pick the one that says <b>(New)</b>)
+        <br />Optional: <span class="copyline"><code>Map Tiles API</code><button class="copy" data-copy="Map Tiles API">Copy</button></span> lets the planner show Google's map while you have signal (it switches to OpenStreetMap offline). Skip it to keep the planner on OpenStreetMap.</span></li>
       <li><b>APIs &amp; Services</b> → <b>Credentials</b> → <b>Create credentials</b> → <b>API key</b>. Copy the key it shows and paste it here:<br />
         <input id="gkey" class="wide" placeholder="AIza…" /></li>
       <li>Click the key's name to edit it, so only your website can use it:
         <ul>
           <li><b>Application restrictions</b> → <b>Websites</b> → <b>Add</b>, and paste:<br />
             <span class="copyline"><code id="referrer">https://YOUR-GITHUB-NAME.github.io/*</code><button class="copy" data-copy-from="referrer">Copy</button></span></li>
-          <li><b>API restrictions</b> → <b>Restrict key</b> → tick <b>Google Drive API</b><span class="g-only">, <b>Maps JavaScript API</b> and <b>Places API (New)</b></span>.</li>
+          <li><b>API restrictions</b> → <b>Restrict key</b> → tick <b>Google Drive API</b><span class="g-only">, <b>Maps JavaScript API</b> and <b>Places API (New)</b> (and <b>Map Tiles API</b> if you turned it on)</span>.</li>
           <li><b>Save</b>.</li>
         </ul></li>
-      <li class="g-only">Wise: <b>Billing</b> → <b>Budgets &amp; alerts</b> → <b>Create budget</b> → amount <code>5</code> (dollars), and keep the email alerts on.</li>
+      <li class="g-only">Wise: <b>Billing</b> → <b>Budgets &amp; alerts</b> → <b>Create budget</b>. Google walks you through four parts:
+        <ul>
+          <li><b>Define:</b> choose <b>Alerts only</b> (not <i>Spend cap enforcement</i>: it covers only some services and pauses them when reached). Name it <code>Ride Studio</code> → <b>Next</b>.</li>
+          <li><b>Scope:</b> leave as it is → <b>Next</b>.</li>
+          <li><b>Amount:</b> a specified amount of <code>5</code> (dollars) → <b>Next</b>.</li>
+          <li><b>Actions:</b> keep the email alerts → <b>Finish</b>.</li>
+        </ul>
+        A personal tracker stays inside Google's free monthly allowance; this only emails you if something unexpected happens.</li>
     </ol>
     <button class="ai" data-step="3">Ask an AI</button>
   </section>
@@ -140,9 +148,12 @@
         <button class="copy big" id="copy-worker">Copy the Worker code</button> <span id="worker-size" class="hint"></span><br />
         Then click <b>Deploy</b> (top right).</li>
       <li><b>Make storage:</b> left menu <b>Storage &amp; Databases</b> → <b>Workers KV</b> → <b>Create</b>. Name it <code>rides</code> → <b>Create</b>.</li>
-      <li><b>Connect the storage:</b> open your Worker again → <b>Bindings</b> tab → <b>Add binding</b> → <b>KV namespace</b>. For the variable name type exactly:
-        <span class="copyline"><code>RIDES</code><button class="copy" data-copy="RIDES">Copy</button></span>
-        and choose <b>rides</b> as the namespace → <b>Add binding</b>.</li>
+      <li><b>Connect the storage:</b> Workers &amp; Pages → your Worker → <b>Settings</b> (top row) → <b>Bindings</b> → <b>Add binding</b>. In the pop-up, pick <b>KV namespace</b> → <b>Add Binding</b>. On the next screen:
+          <ul>
+            <li><b>Variable name:</b> <span class="copyline"><code>RIDES</code><button class="copy" data-copy="RIDES">Copy</button></span> (exactly, in capitals)</li>
+            <li><b>KV namespace:</b> choose <b>rides</b> (the storage from the step above)</li>
+          </ul>
+          → <b>Add Binding</b>. If Cloudflare shows <b>Wrangler</b> code (a <code>wrangler.toml</code> or <code>wrangler.jsonc</code> snippet), ignore it: that's for people who deploy from their own computer.</li>
       <li><b>Add your settings:</b> Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>. Use <b>+ Add</b> in that form to put all the lines below in at once, then <b>Add variables and deploy</b>. Leave <b>Secret</b> unticked for the first two; <b>tick Secret</b> for the password.
         <table class="vars">
           <tr><th>Variable name</th><th>Value</th></tr>
@@ -375,7 +386,7 @@
 </main>
 <div id="toast" class="toast" hidden></div>
 <script src="settings.js"></script>
-<script src="js/setup.js?v=202612191016"></script>
+<script src="js/setup.js?v=202612200548"></script>
 <script src="js/feedback.js?v=202612180529"></script>
 <script src="js/app.js?v=202612200342"></script>
 </body>

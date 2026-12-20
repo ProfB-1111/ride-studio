@@ -133,6 +133,9 @@
   .next-ride .stepper output { min-width: 2ch; text-align: center; font-weight: 700; font-size: 1.1rem; }
   .next-ride .nr-foot { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; }
   .rides-h { margin-top: 18px; }
+  .bc-close { display: grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--muted); }
+  .bc-close:hover, .bc-close:focus-visible { color: var(--text); border-color: #3d5660; outline: none; }
+  .bc-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
   .tools { margin-top: 26px; }
   .tools .follow { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
   .tools .qr { width: 112px; height: 112px; padding: 0; min-height: 0; border: 0; border-radius: 8px; overflow: hidden; background: #fff; cursor: zoom-in; }
@@ -188,14 +191,17 @@
 
   <!-- Ride list -->
   <section id="view-list" hidden>
-    <div class="row" style="justify-content:space-between">
+    <div class="row" style="justify-content:space-between;flex-wrap:nowrap">
       <h1>Base Camp</h1>
-      <button id="btn-new" class="primary" type="button">New ride</button>
+      <a class="bc-close" href="studio.html" aria-label="Close Base Camp and go back to Studio" title="Back to Studio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
     </div>
     <div id="update-note" class="banner update-note" hidden></div>
     <div id="token-note" class="banner token-note" hidden></div>
     <section id="next-ride" class="next-ride" hidden></section>
-    <h2 class="rides-h">Rides</h2>
+    <div class="row rides-h" style="justify-content:space-between;align-items:center">
+      <h2 style="margin:0">Rides</h2>
+      <button id="btn-new" class="primary small" type="button">New ride</button>
+    </div>
     <div id="ride-cards"></div>
     <div id="import-box"></div>
 
@@ -336,7 +342,7 @@
 <script src="js/geo.js?v=202612142344"></script>
 <script src="js/progress.js?v=202612160407"></script>
 <script src="js/fit.js?v=202612191016"></script>
-<script src="js/admin.js?v=202612200342"></script>
+<script src="js/admin.js?v=202612200548"></script>
 <script src="js/feedback.js?v=202612180529"></script>
 <script src="js/units.js?v=202612191340"></script>
 <script src="js/vendor/qrcode.js?v=202612190440"></script>

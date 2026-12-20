@@ -180,6 +180,64 @@
 
   // ---------- map ----------
 
+  // Google's map, as an option while there's signal (Map Tiles API: Google's
+  // tiles in this map engine, with Google's logo and credits shown). With no
+  // signal, or if Google refuses, the planner uses the OpenStreetMap maps as
+  // always; offline saving is OpenStreetMap only (Google's map can't be kept).
+  // The rider's Google Maps key, from their Worker's /config (see start()).
+  const GOOGLE_KEY = () => { try { return localStorage.getItem("plan.gkey") || ""; } catch (e) { return ""; } };
+  const G = { session: null, shown: false, failed: false, attribTimer: 0 };
+  const wantGoogle = () => !!GOOGLE_KEY() && prefs().basemap === "google" && navigator.onLine && !S.preview && !G.failed;
+  async function googleSession() {
+    try {
+      const c = JSON.parse(localStorage.getItem("plan.gsession") || "null");
+      if (c && c.key === GOOGLE_KEY() && Number(c.expiry) * 1000 > Date.now() + 3600e3) return c.session;
+    } catch (e) { /* none saved */ }
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    const res = await fetch(`https://tile.googleapis.com/v1/createSession?key=${encodeURIComponent(GOOGLE_KEY())}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
+      body: JSON.stringify({ mapType: "roadmap", language: navigator.language || "en-US", region: "US", scale: "scaleFactor2x", highDpi: true }),
+    });
+    clearTimeout(timer);
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.session) throw new Error(j.error?.message || `Google said ${res.status}`);
+    try { localStorage.setItem("plan.gsession", JSON.stringify({ key: GOOGLE_KEY(), session: j.session, expiry: j.expiry })); } catch (e) { /* fine */ }
+    return j.session;
+  }
+  function googleStyle(session) {
+    return {
+      version: 8,
+      sources: { google: { type: "raster", tiles: [`https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${session}&key=${GOOGLE_KEY()}`], tileSize: 256, maxzoom: 22 } },
+      layers: [{ id: "google", type: "raster", source: "google" }],
+    };
+  }
+  // Google's logo and its data credits (they change with the view).
+  function googleAttribution(on) {
+    let el = $("g-attrib");
+    if (!on) { if (el) el.hidden = true; return; }
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "g-attrib";
+      el.className = "g-attrib";
+      el.innerHTML = '<img alt="Google" src="https://maps.gstatic.com/mapfiles/api-3/images/google4_hdpi.png" height="18"><span></span>';
+      el.querySelector("img").addEventListener("error", (e) => { e.target.replaceWith(Object.assign(document.createElement("b"), { textContent: "Google" })); });
+      $("map").appendChild(el);
+      S.map.on("moveend", () => { if (G.shown) { clearTimeout(G.attribTimer); G.attribTimer = setTimeout(googleCredits, 400); } });
+    }
+    el.hidden = false;
+    googleCredits();
+  }
+  async function googleCredits() {
+    const b = S.map.getBounds();
+    try {
+      const q = new URLSearchParams({ session: G.session, key: GOOGLE_KEY(), zoom: String(Math.round(S.map.getZoom())), north: b.getNorth().toFixed(5), south: b.getSouth().toFixed(5), east: b.getEast().toFixed(5), west: b.getWest().toFixed(5) });
+      const j = await (await fetch(`https://tile.googleapis.com/tile/v1/viewport?${q}`)).json();
+      const t = $("g-attrib")?.querySelector("span");
+      if (t) t.textContent = j.copyright || "Map data © Google";
+    } catch (e) { const t = $("g-attrib")?.querySelector("span"); if (t && !t.textContent) t.textContent = "Map data © Google"; }
+  }
+
   function baseStyle(tilesUrl) {
     const style = { version: 8, sources: {}, layers: [] };
     if (tilesUrl) {
@@ -200,6 +258,12 @@
     S.scale = new maplibregl.ScaleControl({ unit: Units.metric ? "metric" : "imperial" });
     S.map.addControl(S.scale, "bottom-left");
     S.map.on("click", onMapClick);
+    S.map.on("error", (e) => {
+      if (!G.shown || e.sourceId !== "google" || G.failed) return;
+      G.failed = true;
+      toast("Google's map stopped loading. Showing OpenStreetMap.", 7000);
+      setBasemap();
+    });
     // Pointer cursor over route lines (desktop): they can be tapped.
     ["routes-main", "routes-alt"].forEach((id) => {
       S.map.on("mouseenter", id, () => (S.map.getCanvas().style.cursor = "pointer"));
@@ -266,6 +330,21 @@
     if (legacy) archives.push(new pmtiles.PMTiles(new pmtiles.FileSource(new File([await legacy.blob()], `${S.ride.id}.pmtiles`))));
     S.archives = archives;
     S.mapGen = (S.mapGen || 0) + 1;
+    if (wantGoogle()) {
+      try {
+        G.session = await googleSession();
+        S.map.setStyle(googleStyle(G.session), { diff: false });
+        G.shown = true;
+        googleAttribution(true);
+        $("map-note").hidden = true;
+        return;
+      } catch (e) {
+        G.failed = true;
+        toast(`Google's map isn't available (${e.message}). Showing OpenStreetMap. Is the Map Tiles API turned on for your key?`, 9000);
+      }
+    }
+    G.shown = false;
+    googleAttribution(false);
     S.map.setStyle(baseStyle(archives.length ? `ridemap://g${S.mapGen}` : null), { diff: false }); // full reload, so our layers are re-added on style.load
     const note = $("map-note");
     const online = navigator.onLine && !S.preview;
@@ -878,14 +957,6 @@
 
   $("btn-build").addEventListener("click", buildNow);
 
-  // Which saved copy of the planner this phone is running (from the offline
-  // cache's name, e.g. plan-app-v28), shown small at the bottom of the page.
-  try {
-    caches.keys().then((keys) => {
-      const v = keys.map((k) => /^plan-app-v(\d+)$/.exec(k)?.[1]).filter(Boolean).map(Number).sort((a, b) => b - a)[0];
-      if (v) $("app-ver").textContent = `· planner version ${v}`;
-    }).catch(() => {});
-  } catch (e) { /* no cache support */ }
   $("build-pw").addEventListener("submit", (e) => {
     e.preventDefault();
     const pw = $("build-pw-in").value;
@@ -1235,14 +1306,33 @@
   async function start() {
     setNet();
     window.addEventListener("online", () => { setNet(); if (S.ride) loadRide(S.ride.id); });
-    window.addEventListener("offline", () => { setNet(); if (S.ride) renderRouteList(); });
+    window.addEventListener("offline", () => { setNet(); if (S.ride) renderRouteList(); if (G.shown && S.ride) setBasemap(); });
+    // Map with signal: OpenStreetMap or Google (only offered with a Google Maps key).
+    const mc = $("map-choice");
+    const offerGoogle = () => {
+      if (!mc || !GOOGLE_KEY()) return;
+      mc.hidden = false;
+      const show = () => mc.querySelectorAll("[data-basemap]").forEach((b) => b.classList.toggle("on", (prefs().basemap || "osm") === b.dataset.basemap));
+      show();
+      if (mc.dataset.wired) return;
+      mc.dataset.wired = "1";
+      mc.querySelectorAll("[data-basemap]").forEach((b) => b.addEventListener("click", () => { prefs({ basemap: b.dataset.basemap }); G.failed = false; show(); if (S.ride) setBasemap(); }));
+    };
+    offerGoogle();
     try {
       // the Worker address from ../settings.js (loaded by index.html)
       if (window.TRACKER_SETTINGS?.workerUrl) S.api = window.TRACKER_SETTINGS.workerUrl.replace(/\/$/, "");
     } catch (e) { /* use the fallback */ }
     // Private tracker: ask for the viewer password once (skipped offline).
+    // The same answer carries the Google Maps key (kept on the phone), which
+    // offers Google's map in the planner while there's signal.
     try {
-      if (navigator.onLine && S.api) await window.trackerUnlock?.(await (await fetch(`${S.api}/config`, { cache: "no-store" })).json());
+      if (navigator.onLine && S.api) {
+        const cfg = await (await fetch(`${S.api}/config`, { cache: "no-store" })).json();
+        try { localStorage.setItem("plan.gkey", cfg.googleMapsKey || ""); } catch (e) { /* fine */ }
+        offerGoogle();
+        await window.trackerUnlock?.(cfg);
+      }
     } catch (e) { /* offline or no Worker yet */ }
     initMap();
     profileGestures();

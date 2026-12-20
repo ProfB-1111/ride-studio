@@ -7,7 +7,7 @@
  * the Worker are never touched. The planner (plan/) has its own, more
  * specific service worker that keeps it working offline.
  */
-const CACHE = "rs-app-v4";
+const CACHE = "rs-app-v5";
 const OFFLINE = new URL("offline.html", self.registration.scope).href;
 const at = (p) => new URL(p, self.registration.scope).href;
 const KEEP = [OFFLINE, at("js/app.js"), at("icons/rider-192.png")];
@@ -15,6 +15,13 @@ const KEEP = [OFFLINE, at("js/app.js"), at("icons/rider-192.png")];
 const STUDIO = at("studio.html");
 const STUDIO_FILES = [STUDIO, at("settings.js"), at("js/viewkey.js"), at("js/units.js"), at("js/geo.js"), at("js/progress.js"), at("js/studio-home.js")];
 const PAGE_WAIT_MS = 4000;
+// The map libraries Studio's mini maps use (same pinned copies as the planner).
+const MAP_LIBS = [
+  "https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js",
+  "https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css",
+  "https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js",
+  "https://cdn.jsdelivr.net/npm/@protomaps/basemaps@5.7.2/dist/basemaps.js",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then(async (c) => {
@@ -32,6 +39,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
+  if (MAP_LIBS.includes(req.url)) return event.respondWith(caches.match(req.url).then((hit) => hit || fetch(req).then(async (res) => { if (res.ok || res.type === "opaque") (await caches.open(CACHE)).put(req.url, res.clone()); return res; })));
   if (new URL(req.url).origin !== self.location.origin) return;
   // Pages and the app script are always checked with the server ("no-cache":
   // a quick "not modified" when nothing changed), so every tab shows the same,

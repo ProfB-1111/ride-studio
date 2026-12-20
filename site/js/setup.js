@@ -100,7 +100,18 @@
       if (id === "site-url" || id === "admin-url") a.textContent = base ? base + page : "(after step 1)";
     });
     $("referrer").textContent = w.user ? `https://${w.user}.github.io/*` : "https://YOUR-GITHUB-NAME.github.io/*";
-    $("edit-link").href = w.user && w.repo ? `https://github.com/${w.user}/${w.repo}/edit/main/site/settings.js` : "#";
+    // Only a real link once we know whose copy it is; otherwise "#" would just
+    // open this guide again in a new tab.
+    const edit = $("edit-link");
+    if (w.user && w.repo) {
+      edit.href = `https://github.com/${w.user}/${w.repo}/edit/main/site/settings.js`;
+      edit.removeAttribute("aria-disabled");
+      edit.querySelector("b").textContent = "Open settings.js on GitHub";
+    } else {
+      edit.removeAttribute("href");
+      edit.setAttribute("aria-disabled", "true");
+      edit.querySelector("b").textContent = "Open settings.js on GitHub (type your GitHub name and copy name in step 1 first)";
+    }
 
     const google = mapsChoice() === "google";
     document.body.classList.toggle("free-maps", !google);

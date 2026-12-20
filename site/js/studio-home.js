@@ -332,6 +332,103 @@
     return s + "</svg>";
   }
 
+  // ---------- mini maps (real map tiles) ----------
+  // The same map the planner uses: each route's map extract (.pmtiles), from
+  // the copy the planner saved on this phone when there is one (so it works
+  // with no signal), else straight from the Worker. No map library or no
+  // map: the plain drawing stays.
+  const MAPS = { list: [], archives: null, gen: 0 };
+  const mapsOk = () => typeof maplibregl !== "undefined" && typeof pmtiles !== "undefined" && typeof basemaps !== "undefined";
+  async function mapArchives() {
+    if (MAPS.archives) return MAPS.archives;
+    let cache = null;
+    try { cache = await caches.open("plan-data-v1"); } catch (e) { /* no Cache Storage */ }
+    const out = [];
+    for (const r of S.routes) {
+      const url = `${API}/tiles/${S.ride.id}--${r.meta.id}.pmtiles`;
+      try {
+        const hit = cache && (await cache.match(url));
+        const a = hit ? new pmtiles.PMTiles(new pmtiles.FileSource(new File([await hit.blob()], `${S.ride.id}--${r.meta.id}.pmtiles`))) : net.offline ? null : new pmtiles.PMTiles(url);
+        if (a) { await a.getHeader(); out.push(a); }
+      } catch (e) { /* no map built for this route yet */ }
+    }
+    return (MAPS.archives = out);
+  }
+  function studioProtocol(params, abort) {
+    const m = /^studiomap:\/\/g(\d+)(?:\/(\d+)\/(\d+)\/(\d+))?/.exec(params.url);
+    const archives = MAPS.archives || [];
+    if (!m || !archives.length) return Promise.reject(new Error("No map"));
+    if (m[2] === undefined) {
+      return Promise.all(archives.map((a) => a.getHeader())).then(async (headers) => ({
+        data: {
+          ...(await archives[0].getTileJson(`studiomap://g${m[1]}`)),
+          tiles: [`studiomap://g${m[1]}/{z}/{x}/{y}`],
+          minzoom: Math.min(...headers.map((h) => h.minZoom)),
+          maxzoom: Math.max(...headers.map((h) => h.maxZoom)),
+        },
+      }));
+    }
+    const [z, x, y] = [m[2], m[3], m[4]].map(Number);
+    return (async () => {
+      for (const a of archives) {
+        try { const r = await a.getZxy(z, x, y, abort.signal); if (r && r.data) return { data: new Uint8Array(r.data) }; } catch (e) { if (abort.signal.aborted) throw e; }
+      }
+      return { data: new Uint8Array() };
+    })();
+  }
+  const lineOf = (R, m0, m1) => [pointAt(R, m0), ...R.pts.filter((p) => p.m > m0 && p.m < m1), pointAt(R, m1)].map((p) => [p.lon, p.lat]);
+  // Fill every [data-minimap] box on the page with a little, still map.
+  async function drawMiniMaps() {
+    MAPS.list.forEach((m) => { try { m.remove(); } catch (e) { /* gone */ } });
+    MAPS.list = [];
+    const boxes = [...document.querySelectorAll("[data-minimap]")];
+    if (!boxes.length || !mapsOk() || !S.R) return;
+    const archives = await mapArchives();
+    if (!archives.length) return; // no map saved or built: keep the drawings
+    if (!MAPS.proto) { maplibregl.addProtocol("studiomap", studioProtocol); MAPS.proto = true; }
+    const gen = ++MAPS.gen;
+    const R = S.R;
+    for (const box of boxes) {
+      if (!document.body.contains(box)) continue;
+      const spec = JSON.parse(box.dataset.minimap);
+      const lines = [];
+      const add = (m0, m1, kind) => { if (m1 > m0 + 1) lines.push({ type: "Feature", properties: { kind }, geometry: { type: "LineString", coordinates: lineOf(R, m0, m1) } }); };
+      add(0, R.totalM, "route");
+      (spec.parts || []).forEach(([m0, m1, kind]) => add(m0, m1, kind));
+      const dots = (spec.dots || []).map(([m, kind]) => { const q = pointAt(R, m); return { type: "Feature", properties: { kind }, geometry: { type: "Point", coordinates: [q.lon, q.lat] } }; });
+      const fit = lineOf(R, spec.fit[0], spec.fit[1]);
+      let minX = 180, minY = 90, maxX = -180, maxY = -90;
+      fit.forEach(([x, y]) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); });
+      const holder = document.createElement("div");
+      holder.className = "mm";
+      box.appendChild(holder);
+      try {
+        const style = {
+          // No labels or icons on these little maps, so no fonts or sprites to fetch: works offline.
+          version: 8,
+          sources: { protomaps: { type: "vector", url: `studiomap://g${gen}`, attribution: "© OpenStreetMap · Protomaps" }, lines: { type: "geojson", data: { type: "FeatureCollection", features: lines } }, dots: { type: "geojson", data: { type: "FeatureCollection", features: dots } } },
+          layers: [
+            ...basemaps.layers("protomaps", basemaps.namedFlavor("light"), { lang: "en" }).filter((l) => l.type !== "symbol"),
+            { id: "casing", type: "line", source: "lines", filter: ["!=", ["get", "kind"], "route"], layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": 7 } },
+            { id: "route", type: "line", source: "lines", filter: ["==", ["get", "kind"], "route"], layout: { "line-join": "round" }, paint: { "line-color": "#1e4fb4", "line-width": 2.5, "line-opacity": 0.75 } },
+            { id: "ahead", type: "line", source: "lines", filter: ["==", ["get", "kind"], "ahead"], layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#8a949a", "line-width": 4 } },
+            { id: "plan", type: "line", source: "lines", filter: ["==", ["get", "kind"], "plan"], layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffb347", "line-width": 4.5 } },
+            { id: "ridden", type: "line", source: "lines", filter: ["==", ["get", "kind"], "ridden"], layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ff6a2b", "line-width": 4.5 } },
+            ...((spec.days || []).map((d, i) => ({ id: `day${i}`, type: "line", source: "lines", filter: ["==", ["get", "kind"], `day${i}`], layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": d, "line-width": 4.5 } }))),
+            { id: "dots", type: "circle", source: "dots", paint: { "circle-radius": ["match", ["get", "kind"], "now", 7, 5.5], "circle-color": ["match", ["get", "kind"], "start", "#3ccb6a", "now", "#ffb347", "end", "#e0592a", "#ffffff"], "circle-stroke-color": ["match", ["get", "kind"], "now", "#ff6a2b", "#ffffff"], "circle-stroke-width": 2 } },
+          ],
+        };
+        const map = new maplibregl.Map({ container: holder, style, bounds: [[minX, minY], [maxX, maxY]], fitBoundsOptions: { padding: 22 }, interactive: false, attributionControl: { compact: true }, fadeDuration: 0 });
+        map.on("load", () => box.classList.add("has-map"));
+        map.on("error", (e) => { (window.__studioMapErrors = window.__studioMapErrors || []).push(String(e && e.error && e.error.message || e)); });
+        MAPS.list.push(map);
+      } catch (e) { holder.remove(); } // no WebGL: the drawing stays
+    }
+  }
+
+  // A drawing that a real map replaces once its tiles load.
+  const miniBox = (svg, spec) => `<div class="minimap${spec.tall ? " tall" : ""}" data-minimap='${esc(JSON.stringify(spec))}'>${svg}</div>`;
+
   function ring(pct) {
     const r = 30, c = 2 * Math.PI * r, on = Math.max(0, Math.min(1, pct)) * c;
     return `<svg viewBox="0 0 76 76" role="img" aria-label="${Math.round(pct * 100)} percent of the ride's distance done"><circle cx="38" cy="38" r="${r}" fill="none" stroke="#26352f" stroke-width="8"/>${on > 0.5 ? `<circle cx="38" cy="38" r="${r}" fill="none" stroke="#ff6a2b" stroke-width="8" stroke-linecap="${pct >= 0.02 ? "round" : "butt"}" stroke-dasharray="${on.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 38 38)"/>` : ""}<text x="38" y="44" text-anchor="middle" fill="#eef0ea" font-size="17" font-weight="700" font-family="system-ui,sans-serif">${Math.round(pct * 100)}%</text></svg>`;
@@ -492,6 +589,8 @@
     if (ride.status === "live") renderLive();
     else if (ride.status === "planned") renderPlanned();
     else renderFinished();
+    drawMiniMaps().catch(() => {});
+    footer();
   }
 
   const planLink = (m0, m1) => {
@@ -540,7 +639,11 @@
     t += `<div class="stats"><div><div class="k">Ridden</div><div class="v">${fmtD(today.meters, true)}</div></div><div><div class="k">Climbed</div><div class="v">${fmtE(today.up)}</div></div><div><div class="k">Moving</div><div class="v">${today.moving ? hm(today.moving) : "—"}</div></div></div>`;
     t += `<div class="wx" id="wx-today"><div class="wx-row"><span class="wx-ic">🌡️</span><div><b>Weather</b><small>${net.offline ? "Needs signal" : "Loading…"}</small></div></div></div>`;
     if (sun) t += `<div class="sun"><span>Sunset <b>${clock(sun.set, S.tz)}</b></span></div>`;
-    if (end) t += dayProfile(R, m0, end.m, now, { fill: "#203a31", stroke: "#ffb347" });
+    if (end) {
+      const ext = Math.min(R.totalM, end.m + Math.max(200, (end.m - m0) * 0.15));
+      t += miniBox(dayMap(R, m0, end.m), { fit: [m0, ext], parts: [[end.m, ext, "ahead"], [now, end.m, "plan"], [m0, now, "ridden"]], dots: [[now, "now"]] });
+      t += dayProfile(R, m0, end.m, now, { fill: "#203a31", stroke: "#ffb347" });
+    }
     if (end) {
       const left = end.m - now;
       t += `<div class="note">${planText(plan)}${left > 300 ? ` About ${fmtD(left)} left in today's plan.` : ""}</div>`;
@@ -569,7 +672,8 @@
     const a = pointAt(R, m0), b = pointAt(R, end.m);
     const sr = sunTimes(key, a.lat, a.lon), ss = sunTimes(key, b.lat, b.lon);
     let c = `<a class="card" href="${planLink(m0, end.m)}"><div class="card-h"><h2>${title}</h2><span class="when">${when}</span></div>`;
-    c += dayMap(R, m0, end.m);
+    const ext = Math.min(R.totalM, end.m + Math.max(200, (end.m - m0) * 0.15));
+    c += miniBox(dayMap(R, m0, end.m), { fit: [m0, ext], parts: [[end.m, ext, "ahead"], [m0, end.m, "plan"]], dots: [[m0, "start"], [end.m, "end"]] });
     c += `<div class="stats"><div><div class="k">Distance</div><div class="v">${fmtD(end.m - m0)}</div></div><div><div class="k">Climb</div><div class="v">↑ ${fmtE(cl.up)}</div></div><div><div class="k">Descent</div><div class="v">↓ ${fmtE(cl.down)}</div></div></div>`;
     c += dayProfile(R, m0, end.m, null, { fill: "#3a2a14", stroke: "#ffb347" });
     c += `<div class="wx" id="${wxId}"><div class="wx-row"><span class="wx-ic">🌡️</span><div><b>Forecast</b><small>${net.offline ? "Needs signal" : "Loading…"}</small></div></div></div>`;
@@ -594,7 +698,7 @@
     // Totals ridden so far.
     const ridden = S.days.reduce((s, d) => s + (d.meters || 0), 0);
     const cl = Geo.climbStats(S.days.ridden.map((p) => ({ d: p.m, e: p.e })));
-    let c = `<a class="card ride" href="${mapLink()}"><div class="pic">${ridePicture(R, live ? now : null)}</div><div class="body">`;
+    let c = `<a class="card ride" href="${mapLink()}"><div class="pic">${miniBox(ridePicture(R, live ? now : null), { fit: [0, R.totalM], parts: live && now > 0 ? [[0, now, "ridden"]] : [], dots: live ? [[0, "start"], [R.totalM, "end"], [now, "now"]] : [[0, "start"], [R.totalM, "end"]], tall: true })}</div><div class="body">`;
     c += `<div class="card-h"><h2>Ride at a glance</h2><span class="when"></span></div>`;
     if (live) c += `<div class="tally"><b>${U.dist(ridden).toFixed(1)}</b><span> of ${fmtD(R.totalM)} ridden</span></div><div class="pair"><div><div class="k">Climbed</div><div class="v">↑ ${fmtE(cl.up)}</div></div><div><div class="k">Descended</div><div class="v">↓ ${fmtE(cl.down)}</div></div></div>`;
     else {
@@ -624,12 +728,10 @@
       const tiles = [];
       done.forEach((x, i) => tiles.push(x === "ride" ? { cls: "done", label: i + 1, title: `Day ${i + 1}: ridden` } : { cls: "rest past", label: "R", sub: "rest", title: `Day ${i + 1}: rest day` }));
       if (live) tiles.push({ cls: "today", label: dayNum, sub: "today", title: `Day ${dayNum}: today` });
-      const ahead = live ? leftAfterToday : ridingTotal;
-      for (let i = 0; i < ahead; i++) { const n = tiles.length + 1; tiles.push({ cls: "", label: n, title: `Day ${n}` }); }
-      for (let i = 0; i < restLeft; i++) tiles.push({ cls: "rest", label: "R", sub: "rest", title: "Rest day" });
+      // The calendar grows a day at a time: days so far and today, no future tiles.
       const firstKey = live ? startKey : ride.startDate || null;
       if (firstKey) tiles.forEach((t, i) => (t.title = `${t.title}, ${keyLabel(keyAdd(firstKey, i))}`));
-      c += strip(tiles, live ? done.length : -1, firstKey);
+      if (live) c += strip(tiles, done.length, firstKey);
       if (live) c += `<div class="note">From your plan and ${restPerWeek} rest day${restPerWeek === 1 ? "" : "s"} a week. Take a rest day whenever you like; the finish date moves with it.</div>`;
       else {
         const dOnly = plan.dist?.[1] ? Math.ceil(R.totalM / plan.dist[1]) : 0, cOnly = plan.climb?.[1] && R.hasEle ? Math.ceil(R.totUp / plan.climb[1]) : 0;
@@ -682,7 +784,10 @@
     const longest = stats.reduce((a, s) => (s.meters > (a?.meters || 0) ? s : a), null);
     const climby = stats.reduce((a, s) => (s.up > (a?.up || 0) ? s : a), null);
     const first = stats[0]?.d.key, last = stats[stats.length - 1]?.d.key;
-    let c = `<a class="card ride" href="${mapLink()}"><div class="pic">${ridePicture(R, null, S.days)}</div><div class="body">`;
+    const dayCols = S.days.filter((d) => d.ranges?.length).map((d) => d.color);
+    const dayParts = [];
+    S.days.filter((d) => d.ranges?.length).forEach((d, i) => d.ranges.forEach((r) => dayParts.push([r.from, r.to, `day${i}`])));
+    let c = `<a class="card ride" href="${mapLink()}"><div class="pic">${miniBox(ridePicture(R, null, S.days), { fit: [0, R.totalM], parts: dayParts, days: dayCols, dots: [[0, "start"], [R.totalM, "end"]], tall: true })}</div><div class="body">`;
     c += `<div class="card-h"><h2>The whole ride</h2><span class="when">${first ? `${keyLabel(first).replace(/^\w+, /, "")}–${keyLabel(last).replace(/^\w+, /, "")}` : ""}</span></div>`;
     c += `<div class="tally"><b>${numD(ridden)}</b><span> ${U.distUnit()} in ${stats.length} riding day${stats.length === 1 ? "" : "s"}${span > stats.length ? ` (${span - stats.length} rest)` : ""}</span></div>`;
     c += `<div class="pair"><div><div class="k">Climbed</div><div class="v">↑ ${fmtE(cl.up)}</div></div><div><div class="k">Descended</div><div class="v">↓ ${fmtE(cl.down)}</div></div></div>`;
@@ -768,7 +873,20 @@
     }
     box.outerHTML = items.length
       ? `<section class="card needs" id="needs"><h2>Needs you</h2>${items.map(([t, act, href]) => `<a href="${href}"><span>${esc(t)}</span><b>${act}</b></a>`).join("")}</section>`
-      : `<div class="allgood" id="needs">All good · checked just now</div>`;
+      : `<div class="allgood" id="needs"><b>Needs you</b><span>Nothing right now · updates, recorded rides and keys checked just now</span></div>`;
+  }
+
+  // ---------- version, at the very bottom ----------
+  let versionText = null;
+  async function footer() {
+    let f = $("studio-ver");
+    if (!f) { f = document.createElement("p"); f.id = "studio-ver"; f.className = "ver"; $("home").appendChild(f); }
+    if (versionText == null) {
+      versionText = "";
+      try { const v = await (await fetch("version.json", { cache: "no-cache" })).json(); versionText = v.version ? `Ride Studio ${v.version}` : ""; } catch (e) { /* offline the first time, or no version file */ }
+      if (versionText) ls.set("studio.ver", versionText); else versionText = ls.get("studio.ver");
+    }
+    f.textContent = versionText || "Ride Studio";
   }
 
   // ---------- the phone's own GPS (offline) ----------
@@ -810,5 +928,6 @@
   // A live ride: quietly refresh every 5 minutes while the page is open.
   setInterval(() => { if (document.visibilityState === "visible" && S.ride?.status === "live" && !net.offline) load().catch(() => {}); }, 5 * 60 * 1000);
   window.__studio = S; // for debugging
+  window.__studioMaps = MAPS;
   start();
 })();

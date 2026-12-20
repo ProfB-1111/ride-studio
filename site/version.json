@@ -1,13 +1,11 @@
 {
-  "version": "1.0.0",
-  "date": "2026-12-18",
+  "version": "1.0.1",
+  "date": "2026-12-20",
   "worker": 1,
   "notes": [
-    "First release: live map, photo album, admin, route workshop, Go somewhere, offline planner and Ride Studio.",
-    "Trackers: Garmin inReach (MapShare), or SPOT (beta).",
-    "Photos: a Google Drive folder, or an iCloud Shared Album (beta). iPhone and iPad friendly.",
-    "Optional: finished rides added as recorded tracks by themselves, from Garmin Connect or Ride with GPS (beta). Add GPX files also takes Garmin .FIT files.",
-    "Install Ride Studio as an app with tabs (Studio, Map, Plan, Workshop, Go, Base Camp); followers can add the map to their home screen. The admin page is now Base Camp, and Change a service switches your tracker, map, photos or recorded tracks without a new setup.",
-    "New Studio home: today, tomorrow and the whole ride at a glance, from a daily plan set in Base Camp; works with no signal. Base Camp gains the upcoming-ride plan and Tools and settings (follow QR, links); the live map gains Share."
+    "Studio's at-a-glance cards show real mini maps (offline too, from the planner's saved maps); the ride calendar grows a day at a time; the Needs you line has a title; the version shows at the bottom.",
+    "Base Camp: a \u2715 in the corner goes back to Studio; New ride sits by the Rides heading.",
+    "Planner: optional Google map while you have signal (turn on the Map Tiles API for your Google key; see the setup guide, step 3), OpenStreetMap offline.",
+    "Setup guide: clearer Google budget, storage binding and settings.js steps."
   ]
 }

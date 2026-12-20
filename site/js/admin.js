@@ -440,7 +440,7 @@
       });
       const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
       const auto = U && U.weekStartAuto ? U.weekStartAuto() : 1;
-      $("nr-week").innerHTML = `<option value="">Automatic (${DAYS[auto]}, from this device)</option>` + DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join("");
+      $("nr-week").innerHTML = `<option value="">Automatic (${DAYS[auto]})</option>` + DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join("");
       $("nr-week").value = weekStart == null ? "" : String(weekStart);
       $("nr-week").addEventListener("change", () => (weekStart = $("nr-week").value === "" ? null : Number($("nr-week").value)));
       const showRest = () => ($("nr-rest").value = $("nr-rest").textContent = String(rest));
