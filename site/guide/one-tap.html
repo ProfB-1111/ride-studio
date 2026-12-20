@@ -31,17 +31,22 @@
             <li>In Cloudflare: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>, with <b>Secret</b> ticked (<a href="worker.html#secret-pic">picture</a>), named <span class="copyline"><code>GITHUB_TOKEN</code><button class="copy" data-copy="GITHUB_TOKEN">Copy</button></span>, paste the token, then <b>Deploy</b>.</li>
           </ol>
           <p>The planner asks for your admin password once on each phone before it builds.</p>
+          <h2>Check my GitHub token</h2>
+          <p>Asks your Worker whether GitHub accepts the token for this copy of Ride Studio. Nothing is built or changed.</p>
+          <p class="inline">Your admin password (only used for this check; not saved): <input id="token-pw" type="password" autocomplete="off" /></p>
+          <button id="check-token" class="primary" type="button">Check my GitHub token</button>
+          <ul id="checks-token" class="checks"></ul>
         
     <button class="ai" data-step="9">Ask an AI</button>
     </section>
     <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
-    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud), and Check my GitHub token on this page, which asks your Worker. Your admin password is never stored here.</p></footer>
   </main>
 </div>
 <div id="toast" class="toast" hidden></div>
 <script src="../settings.js"></script>
 <script src="../js/guide.js?v=202612201236"></script>
-<script src="../js/setup.js?v=202612201311"></script>
+<script src="../js/setup.js?v=202612201316"></script>
 <script src="../js/feedback.js?v=202612200946"></script>
 <script src="../js/app.js?v=202612200946"></script>
 <script src="../js/feedback-button.js?v=202612200946"></script>

@@ -150,15 +150,16 @@
 
   // ---------- checks ----------
 
+  let LIST = "checks"; // where item() adds its line: step 6, or a step's own "Check this step"
   function item(title) {
     const li = document.createElement("li");
     li.innerHTML = '<div class="t"></div><div class="fix"></div>';
     li.querySelector(".t").textContent = `⏳ ${title}`;
-    $("checks").appendChild(li);
+    $(LIST).appendChild(li);
     return {
-      ok(text) { li.className = "ok"; li.querySelector(".t").textContent = `✓ ${title}`; li.querySelector(".fix").textContent = text || ""; },
+      ok(text, html) { li.className = "ok"; li.querySelector(".t").textContent = `✓ ${title}`; li.querySelector(".fix")[html ? "innerHTML" : "textContent"] = text || ""; },
       bad(text) { li.className = "bad"; li.querySelector(".t").textContent = `✗ ${title}`; li.querySelector(".fix").textContent = text; },
-      warn(text) { li.className = "warn"; li.querySelector(".t").textContent = `! ${title}`; li.querySelector(".fix").textContent = text; },
+      warn(text, html) { li.className = "warn"; li.querySelector(".t").textContent = `! ${title}`; li.querySelector(".fix")[html ? "innerHTML" : "textContent"] = text; },
     };
   }
 
@@ -216,6 +217,57 @@
     say("warn", TITLE, `Google's message: "${p.innerHTML}". Steps 1 to 3 above cover the usual settings.${wait}`);
   }
 
+  // Step 2's "Check this step": before there's a Worker, only the shape of the
+  // MapShare name or SPOT Feed ID can be checked here (Garmin and SPOT don't
+  // answer web pages directly). Step 4's check asks them for real.
+  function checkDevice() {
+    LIST = "checks-s2";
+    $(LIST).textContent = "";
+    const later = " Your Worker asks Garmin for real in step 4's <b>Check this step</b>.";
+    if (isSpot()) {
+      const c = item("SPOT XML Feed ID");
+      const id = spotId(val("spot"));
+      if (!id) return c.warn("Paste your XML Feed ID above first.");
+      if (id.length < 20 || id.length > 40) return c.warn(`That doesn't look quite like a Feed ID yet (it's usually about 33 letters and numbers, and this has ${id.length}). It may be worth copying it again from <b>View Details</b>.`);
+      return c.ok(`Looks like a Feed ID: <code>${id}</code>. Your Worker asks SPOT for real in step 4's <b>Check this step</b>.`, true);
+    }
+    const c = item("Garmin MapShare name");
+    const name = mapshareName(val("mapshare"));
+    if (!name) return c.warn("Type your MapShare name above first (the part after share.garmin.com/).");
+    if (!/^[A-Za-z0-9_.-]{2,60}$/.test(name)) return c.warn(`"${name.replace(/[<>&]/g, "")}" has characters a MapShare name usually doesn't. It may be worth copying it again from explore.garmin.com → Social → MapShare.`);
+    c.ok(`Looks like a MapShare name. Open <a href="https://share.garmin.com/${name}" target="_blank" rel="noopener">share.garmin.com/${name}</a> to see that it shows your map.${later}`, true);
+  }
+
+  // One-tap maps and updates: does GitHub accept the Worker's GITHUB_TOKEN for
+  // this copy? Uses the Worker's own Build maps status (no build is started).
+  async function checkToken() {
+    LIST = "checks-token";
+    $(LIST).textContent = "";
+    const c = item("GitHub token for one-tap maps and updates");
+    let worker = workerUrl() || (window.TRACKER_SETTINGS?.workerUrl || "").replace(/\/+$/, "");
+    let stored = {};
+    try { stored = { api: localStorage.getItem("admin.api") || "", pw: localStorage.getItem("admin.pw") || "" }; } catch (e) { /* fine */ }
+    if (!worker) worker = stored.api.replace(/\/+$/, "");
+    const pw = ($("token-pw") && $("token-pw").value) || stored.pw;
+    if (!worker) return c.warn("Ride Studio doesn't know your Worker's address on this device yet. Fill it in at the end of <a href=\"worker.html\">step 4</a>, then check again.", true);
+    if (!pw) return c.warn("Type your admin password above (it's only used for this check), then check again.");
+    const w = where();
+    const repo = w.own ? `${w.user}/${w.repo}` : "";
+    let r;
+    try { r = await getJson(`${worker}/admin/build-maps${repo ? `?repo=${encodeURIComponent(repo)}` : ""}`, { headers: { Authorization: `Bearer ${pw}` } }); }
+    catch (e) { return c.warn("Couldn't reach your Worker just now. Check your signal and try again."); }
+    const b = r.body || {};
+    const err = String(b.error || "");
+    const wait = " If you changed something in the last minute, check that you clicked <b>Deploy</b> in Cloudflare, then try again.";
+    if (r.status === 401) return c.warn("Your Worker didn't accept that admin password. It may be worth typing it again.");
+    if (r.status === 501) return c.warn(`Your Worker doesn't have a <code>GITHUB_TOKEN</code> yet. Adding it is step 5 above.${wait}`, true);
+    if (b.tokenProblem) return c.warn(`GitHub didn't accept the token. It may have expired or been copied with a small slip: steps 1 to 5 above make a fresh one.${wait}`, true);
+    if (!r.ok && /404|403/.test(err)) return c.warn(`GitHub accepted the token, but it doesn't seem to reach this copy of Ride Studio${repo ? ` (<code>${repo}</code>)` : ""}. In GitHub, the token's <b>Repository access</b> may need your copy (step 2 above), and <b>Actions</b> may need <b>Read and write</b> (step 3).`, true);
+    if (!r.ok) return c.warn(`Your Worker couldn't ask GitHub just now${err ? ` ("${err.replace(/[<>&]/g, "")}")` : ""}. Try again in a minute.`, true);
+    const when = b.tokenExpires ? new Date(b.tokenExpires).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+    c.ok(`GitHub accepts the token for this copy.${when ? ` It expires ${when}; Base Camp reminds you 30 days before.` : ""} Please make sure <b>Actions</b> is set to <b>Read and write</b> (step 3): reading is all this check can test without starting a build.`, true);
+  }
+
   async function getJson(url, opts) {
     const res = await fetch(url, { cache: "no-store", ...opts });
     let body = null;
@@ -247,21 +299,30 @@
     });
   }
 
-  async function runChecks() {
-    $("checks").textContent = "";
-    $("all-done").hidden = true;
+  // Step 6 checks everything; "Check this step" on steps 4 and 5 runs only
+  // their part, as soon as the rider has done it.
+  const STEP_PARTS = { 4: ["worker", "storage", "admin", "device"], 5: ["site", "settings", "worker"] };
+  async function runChecks(step) {
+    const want = (k) => !step || STEP_PARTS[step].includes(k);
+    LIST = step ? `checks-s${step}` : "checks";
+    const done = $(step ? `done-s${step}` : "all-done");
+    $(LIST).textContent = "";
+    if (done) done.hidden = true;
     const w = where();
     let allGood = true;
     const fail = () => (allGood = false);
 
     // 1. Website
-    const c1 = item("Your website is on");
-    if (w.own) c1.ok(`Your map: ${siteBase(w)}`);
-    else { c1.warn("Open this page on your own copy (step 1) for the full check."); fail(); }
+    if (want("site")) {
+      const c1 = item("Your website is on");
+      if (w.own) c1.ok(`Your map: ${siteBase(w)}`);
+      else { c1.warn("Open this page on your own copy (step 1) for the full check."); fail(); }
+    }
 
     // 5. settings.js on this site
-    const c5 = item("Website is connected to your Worker (step 5)");
     let worker = "";
+    if (want("settings")) {
+    const c5 = item("Website is connected to your Worker (step 5)");
     try {
       const txt = await (await fetch(`${SITE}settings.js?t=${Date.now()}`, { cache: "no-store" })).text();
       worker = (/workerUrl:\s*"([^"]*)"/.exec(txt) || [])[1] || "";
@@ -269,6 +330,7 @@
       else if (workerUrl() && worker.replace(/\/+$/, "") !== workerUrl()) { c5.warn(`settings.js has ${worker}, but step 4 says ${workerUrl()}. If you just committed, wait a minute; otherwise redo step 5.`); fail(); }
       else c5.ok(worker);
     } catch (e) { c5.bad("Couldn't read settings.js on your site."); fail(); }
+    }
     worker = (worker || workerUrl()).replace(/\/+$/, "");
 
     // 4. Worker
@@ -285,12 +347,15 @@
     }
 
     if (cfg) {
+      if (want("storage")) {
       const cs = item("Storage is connected (step 4.5)");
       if (cfg.storage) cs.ok(); else { cs.bad("Worker → Bindings → Add binding → KV namespace. Name it exactly RIDES and pick your 'rides' storage. Then Deploy."); fail(); }
 
       const cp = item("Admin password is set (step 4.6)");
       if (cfg.adminPassword) cp.ok(); else { cp.bad("Worker → Settings → Runtime variables and secrets → + Add Variable → type Secret, name ADMIN_PASSWORD, value: your password. Then Deploy."); fail(); }
+      }
 
+      if (want("device")) {
       // Tracking device: SPOT (beta) if SPOT_FEED_ID is set, else Garmin
       if (cfg.device === "spot") {
         const cg = item("SPOT XML Feed answers (step 2, beta)");
@@ -320,6 +385,8 @@
         }
       }
 
+      }
+      if (!step) {
       // Maps
       const cm = item(cfg.googleMapsKey ? "Google Maps works on your site (step 3)" : "Map: free map (OpenStreetMap)");
       if (!cfg.googleMapsKey) cm.ok("No Google Maps key is set, so Ride Studio uses the free map.");
@@ -401,10 +468,13 @@
         if (st?.connected) cr.ok(`Connected${st.name ? ` as ${st.name}` : ""}. Finished rides are added by themselves.`);
         else cr.warn("Settings are in. Last step: Ride Studio → Workshop → pick a ride → Edit this ride → Recorded tracks → Connect Ride with GPS." + (pw ? "" : " (Type your admin password above to see whether it's connected.)"));
       }
+      }
     } else allGood = false;
 
-    $("all-done").hidden = !allGood;
-    if (allGood) $("all-done").scrollIntoView({ behavior: "smooth", block: "center" });
+    if (done) {
+      done.hidden = !allGood;
+      if (allGood && !step) done.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
   }
 
   // ---------- "Ask an AI" ----------
@@ -423,7 +493,7 @@
   };
 
   function aiPrompt(step) {
-    const checks = [...document.querySelectorAll("#checks > li, #tiles-result > li")].map((li) => li.innerText.replace(/\n+/g, " — ")).join("\n");
+    const checks = [...document.querySelectorAll("#checks > li, #tiles-result > li, [id^=checks-] > li")].map((li) => li.innerText.replace(/\n+/g, " — ")).join("\n");
     return `I'm setting up a personal bike-ride tracking website from a template, and I'm not very technical. Please guide me one click at a time.
 
 The setup uses: a GitHub repository with GitHub Pages turned on (the website), a Cloudflare Worker with a Workers KV namespace (the backend), ${isSpot() ? "a SPOT satellite tracker's XML Feed (my GPS positions)" : "Garmin MapShare (my GPS positions)"}, ${mapsChoice() === "google" ? "a Google Cloud API key for Google Maps and Google Drive" : "a free OpenStreetMap map, and a Google Cloud API key for Google Drive photos"}.
@@ -579,6 +649,10 @@ I'll attach a screenshot of what I see. What exactly should I click or type next
     });
     $("run-check")?.addEventListener("click", () => runChecks());
     $("check-tiles")?.addEventListener("click", () => checkTiles());
+    $("check-s2")?.addEventListener("click", () => checkDevice());
+    $("check-s4")?.addEventListener("click", () => runChecks(4));
+    $("check-s5")?.addEventListener("click", () => runChecks(5));
+    $("check-token")?.addEventListener("click", () => checkToken());
     refresh();
     if ($("change")) enterChange();
     // From Switch a device or service's "Check everything".
