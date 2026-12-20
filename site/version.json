@@ -1,6 +1,6 @@
 {
   "version": "1.1.2",
-  "date": "2026-12-21",
+  "date": "2026-12-20",
   "worker": 2,
   "notes": [
     "Workshop: make, pick and edit rides there (each ride keeps its own files); Send to Public Map; POIs instead of notes.",
