@@ -1,14 +1,9 @@
 {
-  "version": "1.1.2",
+  "version": "1.1.3",
   "date": "2026-12-20",
   "worker": 2,
   "notes": [
-    "Workshop: make, pick and edit rides there (each ride keeps its own files); Send to Public Map; POIs instead of notes.",
-    "Base Camp is just settings now, with clearer tools and a Your accounts group.",
-    "A Feedback button at the bottom of every page: write a line, add a screenshot, Send.",
-    "A new setup guide, one page per step, with Optional and Information pages.",
-    "Updates come as a Web Update and, when needed, a Worker Update you can do whenever you like.",
-    "The planner's own app has a link back to Ride Studio; old links between pages are gone (the tabs do it)."
+    "A small coloured strip above the tabs tells you when an update is waiting: blue for a Web Update, amber for a Worker Update, purple for both. Tap it to go straight to the steps in Base Camp."
   ],
   "workerNotes": [
     "Workshop Export and Import, to carry on from another device.",
