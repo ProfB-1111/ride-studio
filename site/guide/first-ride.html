@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Your first ride · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612200759" />
+<link rel="stylesheet" href="../css/guide.css?v=202612200946" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="first-ride.html">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <p class="g-crumb">Setup · step 7</p>
+    <h1><span class="n">7</span> Your first ride</h1>
+    <section class="step">
+    <ol>
+      <li><b>Photos:</b> choose where the ride's photos go. Either works; use the one you prefer.
+        <ul>
+          <li><b>Google Drive folder</b> (preferred and tested; Android or iPhone): in Google Drive, make a folder for the ride → <b>Share</b> → General access: <b>Anyone with the link</b>, <b>Viewer</b> → <b>Copy link</b>. On an iPhone, the free Google Drive app uploads straight from your camera roll. Needs the Google key from step 3.</li>
+          <li><b>iCloud Shared Album</b> (beta; iPhone and iPad): the album's shared link is all it needs, no Apple or Google key and no sign-in.
+            <details><summary>How to share the album</summary>
+              <p class="beta"><b>Google Drive is preferred and tested.</b> iCloud Shared Albums are new in Ride Studio and rely on Apple's album web page, which Apple could change without notice.</p>
+              <p>In the Photos app: <b>Albums</b> → <b>+</b> → <b>New Shared Album</b>, name it and create it. Then make it open to anyone with the link:</p>
+              <ul>
+                <li><b>iOS / iPadOS 27 and later:</b> open the album → <b>⋯</b> → <b>Manage Shared Album</b> → <b>Sharing Options</b> → <b>Anyone with the link</b>, then <b>Copy Album Link</b> (it starts <code>photos.icloud.com/shared/album/</code>).</li>
+                <li><b>Older versions:</b> open the album → <b>People</b> → turn on <b>Public Website</b> → <b>Share Link</b> → <b>Copy</b>.</li>
+              </ul>
+              <p>Add photos from the Share button → <b>Add to Shared Album</b>. Anyone with the link can see the album (and, depending on its settings, add to it).</p>
+            </details></li>
+        </ul>
+        Photos and videos appear on the map at the spot and time they were taken.</li>
+      <li>Open your <a id="studio-url2" href="#">Ride Studio</a> and <b>bookmark it</b>, or on your phone install it as an app (its page shows how). Everything else is a tab or a tap from there, so it's the only link you need to keep.</li>
+      <li>Tap the gear (top right) to open <b>Base Camp</b> and sign in with your admin password.</li>
+      <li>Go to the <b>Workshop</b> tab. In <b>Ride</b> at the top, tap <b>+ New ride</b> and give it a name. Then <b>Edit this ride</b>: a start date, the same <b>GPS interval</b> as your device (step 2), and the photo link (Drive folder or iCloud album). <b>Save</b>.</li>
+      <li>Optional: add your planned route files (GPX) in the Workshop. They stay with that ride; tidy them if you like (split, join, reverse, cut out a stretch, add POIs), then <b>Send to Public Map</b> so they show on your map. To carry on from another device, <b>Export</b> on this one and <b>Import</b> on the other.</li>
+      <li>Do a short test: turn on tracking for a walk or a drive, and watch your <a id="site-url2" href="#">map</a>. When you turn tracking off, it should say "Done riding for today". Delete the test ride afterwards (Workshop → Edit this ride → Delete).</li>
+      <li>Share your map link with family and friends. The photo album is linked at the top of the map.</li>
+      <li>On your phone, open the <a href="../plan/">offline planner</a> and add it to your home screen (on an iPhone or iPad: in Safari, <b>Share</b> → <b>Add to Home Screen</b>; then always open it from that icon, since maps saved in a Safari tab aren't shared with it). Its offline maps are built by GitHub once a day after you add or change routes, or right away with <b>Build maps now</b> in the planner (if your copy's <b>Actions</b> tab asks you to enable workflows, say yes). <a href="one-tap.html">Optional: make it one tap</a>.</li>
+    </ol>
+    <p class="ok">🎉 That's it: you're set up. Enjoy the ride! The <a href="index.html#optional">optional extras</a> can wait until you want them.</p>
+    </section>
+    <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612200946"></script>
+<script src="../js/setup.js?v=202612200946"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612200946"></script>
+<script src="../js/feedback-button.js?v=202612200946"></script>
+</body>
+</html>

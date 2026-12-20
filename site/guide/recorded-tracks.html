@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Recorded tracks by themselves · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612200759" />
+<link rel="stylesheet" href="../css/guide.css?v=202612200946" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="recorded-tracks.html">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <p class="g-crumb">Optional</p>
+    <h1>Recorded tracks by themselves <span class="tag-beta">beta</span></h1>
+    <section class="step">
+    <p>Your map joins your GPS pings with straight lines until you add the ride's recorded track (Workshop → <b>Edit this ride</b> → <b>Add GPX files</b>). This does that for you: when a finished ride reaches Garmin Connect or Ride with GPS, the Worker adds it to the right ride, exactly as if you had uploaded the file. It's free, and you can still add files by hand.</p>
+    <p class="beta"><b>Beta:</b> new in Ride Studio. Adding files by hand is tried and tested. A free Cloudflare Worker can only process a short ride at a time, so it adds short rides itself and leaves full days for Base Camp: the next time you open it, they're added by themselves, with nothing to click. Several days synced at once are all added in that one visit.</p>
+    <p class="field"><label for="autosrc">Where your finished rides go</label>
+      <select id="autosrc">
+        <option value="garmin">Garmin Connect (easiest with a Garmin)</option>
+        <option value="rwgps">Ride with GPS</option>
+      </select>
+    </p>
+
+    <div data-src="garmin">
+      <p>Uses Garmin's own Personal API: no new account, nothing to install. Your activities already reach Garmin Connect when your device syncs.</p>
+      <ol>
+        <li><b>Make a Personal API key:</b> on a computer, sign in at <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">Garmin Connect → Settings → Personal API</a> → <b>Create Key</b>. Pick the longest time it offers (keys expire; a year at most), accept Garmin's terms, and copy the key. Garmin shows it only once.</li>
+        <li><b>Give it to your Worker:</b> Cloudflare → your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>:
+          <table class="vars">
+            <tr><th>Variable name</th><th>Type</th><th>Value</th></tr>
+            <tr><td><span class="copyline"><code>GARMIN_CONNECT_KEY</code><button class="copy" data-copy="GARMIN_CONNECT_KEY">Copy</button></span></td><td>Secret (<a href="worker.html#secret-pic">tick it</a>)</td><td>the key</td></tr>
+          </table>
+          Then <b>Deploy</b>. Type it straight into Cloudflare; never paste it anywhere else.</li>
+      </ol>
+      <p>That's all. Garmin doesn't announce new activities, so the Worker asks: when your <a id="admin-url3" href="#">Base Camp</a> opens, and at most every 15 minutes while someone has your map open. When the key expires, Base Camp says so: make a new one and replace it.</p>
+    </div>
+
+    <div data-src="rwgps" hidden>
+      <ol>
+        <li><b>Get your rides onto Ride with GPS:</b> make a free account at <a href="https://ridewithgps.com" target="_blank" rel="noopener">ridewithgps.com</a>. Garmin: in the <b>Garmin Connect</b> app, find <b>Connected Apps</b> (in Settings; Garmin moves it now and then) → <b>Ride with GPS</b> → connect, so each finished activity is sent there. Other devices and apps (Wahoo, Hammerhead, the Ride with GPS app) have the same kind of link.</li>
+        <li><b>Make an API client</b> (your own, free; no approval needed): signed in to Ride with GPS, open <a href="https://ridewithgps.com/api/api_clients" target="_blank" rel="noopener">your API clients</a> → new API client. Fill in:
+          <ul>
+            <li><b>Global attributes:</b> Application name <code>Ride Studio</code>; leave the category on <b>Other</b>. Application URL and Description are optional (your map's address is handy there).</li>
+            <li><b>Sync and webhooks:</b> tick <b>Sync trips</b> only. Leave <b>Sync routes</b> and everything under <b>Webhooks only</b> unticked.</li>
+            <li><b>Webhook URL:</b> <span class="copyline"><code id="v-rw-hook">(fill in your Worker address in step 4)</code><button class="copy" data-copy-from="v-rw-hook">Copy</button></span></li>
+            <li><b>OAuth → Redirect URIs:</b> <span class="copyline"><code id="v-rw-cb">(fill in your Worker address in step 4)</code><button class="copy" data-copy-from="v-rw-cb">Copy</button></span></li>
+            <li>Skip <b>Basic Authentication</b>.</li>
+          </ul>
+          <b>Save changes.</b> Back on the list (it should say OAuth enabled), tap <b>Ride Studio</b> to open it: <b>Global attributes</b> shows the <b>API key</b> and <b>API secret</b>; <b>OAuth</b> shows the <b>OAuth client ID</b> and <b>OAuth secret</b>.</li>
+        <li><b>Give them to your Worker:</b> Cloudflare → your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>. Use <b>+ Add</b> in that form to put all four in at once:
+          <table class="vars">
+            <tr><th>Variable name</th><th>Type</th><th>Value from Ride with GPS</th></tr>
+            <tr><td><span class="copyline"><code>RWGPS_API_KEY</code><button class="copy" data-copy="RWGPS_API_KEY">Copy</button></span></td><td>Text</td><td>API key</td></tr>
+            <tr><td><span class="copyline"><code>RWGPS_CLIENT_ID</code><button class="copy" data-copy="RWGPS_CLIENT_ID">Copy</button></span></td><td>Text</td><td>OAuth client ID</td></tr>
+            <tr><td><span class="copyline"><code>RWGPS_CLIENT_SECRET</code><button class="copy" data-copy="RWGPS_CLIENT_SECRET">Copy</button></span></td><td>Secret (<a href="worker.html#secret-pic">tick it</a>)</td><td>OAuth secret</td></tr>
+            <tr><td><span class="copyline"><code>RWGPS_API_SECRET</code><button class="copy" data-copy="RWGPS_API_SECRET">Copy</button></span></td><td>Secret (<a href="worker.html#secret-pic">tick it</a>)</td><td>API secret</td></tr>
+          </table>
+          Then <b>Add 4 variables and deploy</b>. Type the secrets straight into Cloudflare; never paste them anywhere else.</li>
+        <li><b>Connect:</b> open your <a id="admin-url4" href="#">Ride Studio</a> → <b>Workshop</b> → pick a ride → <b>Edit this ride</b> → <b>Recorded tracks</b> → <b>Connect Ride with GPS</b>, sign in to Ride with GPS and allow it. You come straight back.</li>
+      </ol>
+      <p>Ride with GPS tells the Worker about each new ride, so short ones appear within a minute. If a notice ever goes missing, the Worker catches up when someone opens your map (at most every 15 minutes), or right away with <b>Check now</b>.</p>
+    </div>
+    <p>Either way, only rides inside one of your rides' dates are added. Walks, drives and indoor rides are left out; Base Camp lists them with <b>Add to this ride</b> in case you want one.</p>
+    <button class="ai" data-step="8">Ask an AI</button>
+    </section>
+    <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612200946"></script>
+<script src="../js/setup.js?v=202612200946"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612200946"></script>
+<script src="../js/feedback-button.js?v=202612200946"></script>
+</body>
+</html>

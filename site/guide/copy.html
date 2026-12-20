@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Your own copy of Ride Studio · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612200759" />
+<link rel="stylesheet" href="../css/guide.css?v=202612200946" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="copy.html">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <p class="g-crumb">Setup · step 1</p>
+    <h1><span class="n">1</span> Your own copy of Ride Studio</h1>
+    <section class="step">
+    <div id="where-ok" hidden>
+      <p class="ok">✓ Done. You're reading this on your own copy.</p>
+      <p>Your map will be at: <a id="site-url" href="#"></a><br />Your Ride Studio (bookmark this one): <a id="studio-url" href="#"></a></p>
+    </div>
+    <div id="where-not">
+      <p>You're reading the original copy, not yours yet. On GitHub:</p>
+      <ol>
+        <li>Make a free account at <a href="https://github.com/signup" target="_blank" rel="noopener">github.com</a> if you don't have one.</li>
+        <li>Signed in, open <a href="https://github.com/ProfB-1111/ride-studio/generate" target="_blank" rel="noopener"><b>Make my copy</b></a> (GitHub's "Create a new repository" page, with Ride Studio already chosen as the template). Give it a short name (for example <code>ride-studio</code>), leave it <b>Public</b>, and click <b>Create repository</b>.</li>
+        <li>In your new copy: <b>Settings</b> → <b>Pages</b> (left menu). Under "Branch" choose <b>main</b> and <b>/ (root)</b>, then <b>Save</b>.</li>
+        <li>Wait 1–2 minutes, then open <code>https://YOUR-GITHUB-NAME.github.io/YOUR-COPY-NAME/site/guide/</code> and carry on from there.</li>
+      </ol>
+      <details><summary>Testing on another address?</summary>
+        <p>Type your GitHub name and copy name: <input id="gh-user" placeholder="github name" /> / <input id="gh-repo" placeholder="copy name" /></p>
+      </details>
+    </div>
+    </section>
+    <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612200946"></script>
+<script src="../js/setup.js?v=202612200946"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612200946"></script>
+<script src="../js/feedback-button.js?v=202612200946"></script>
+</body>
+</html>

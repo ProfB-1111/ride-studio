@@ -42,7 +42,7 @@ window.tracker = { ride: null, trail: [], trackData: null };
 
   async function loadAll() {
     const cfg = await window.trackerReady;
-    if (cfg.problem) throw new Error("This tracker isn't connected yet: open setup.html");
+    if (cfg.problem) throw new Error("Ride Studio is not connected yet: open the setup guide (guide/)");
     A.api = cfg.workerUrl;
     A.rides = await getJson(`${A.api}/rides`);
     const now = Date.now();

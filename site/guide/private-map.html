@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>A private map · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612200759" />
+<link rel="stylesheet" href="../css/guide.css?v=202612200946" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="private-map.html">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <p class="g-crumb">Optional</p>
+    <h1>A private map</h1>
+    <section class="step">
+      <p>By default anyone with your map's link can follow you. You can switch your map, photo album and planner to <b>Private</b> any time, with a <b>viewer password</b> you give to family and friends, and back to public later.</p>
+      <ol>
+        <li>Open your Ride Studio → the gear (Base Camp) → <b>Who can see your map</b> → <b>Private</b>, and choose the viewer password.</li>
+        <li>Followers type it once on each phone or computer. The RideTracker app remembers it.</li>
+        <li><b>Your MapShare page too</b> (Garmin): MapShare is public unless you give it a password. For full privacy, set one at explore.garmin.com (Social → MapShare) and add it in Cloudflare: Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>, with <b>Secret</b> ticked (<a href="worker.html#secret-pic">picture</a>), named <span class="copyline"><code>MAPSHARE_PASSWORD</code><button class="copy" data-copy="MAPSHARE_PASSWORD">Copy</button></span>, then <b>Deploy</b>.</li>
+        <li><b>Offline maps in the planner</b> while private: GitHub builds them, so it needs the viewer password too. Your copy on GitHub → <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → <b>New repository secret</b>, named <span class="copyline"><code>TRACKER_VIEW_PASSWORD</code><button class="copy" data-copy="TRACKER_VIEW_PASSWORD">Copy</button></span>, with the viewer password.</li>
+      </ol>
+      <figure class="cf-shot"><img src="../../get/shots/privacy.jpg" alt="Base Camp's Who can see your map: Public or Private, with a viewer password." loading="lazy"><figcaption>Base Camp → Who can see your map.</figcaption></figure>
+    </section>
+    <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612200946"></script>
+<script src="../js/setup.js?v=202612200946"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612200946"></script>
+<script src="../js/feedback-button.js?v=202612200946"></script>
+</body>
+</html>

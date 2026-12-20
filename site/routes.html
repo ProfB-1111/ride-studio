@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>Route workshop · Ride Studio</title>
-<link rel="stylesheet" href="css/routes.css?v=202612180451" />
+<title>Workshop · Ride Studio</title>
+<link rel="stylesheet" href="css/routes.css?v=202612200946" />
 <link rel="manifest" href="app.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
 <link rel="apple-touch-icon" href="icons/rider-apple-180.png" />
@@ -14,12 +14,10 @@
 </head>
 <body>
   <header class="wbar">
-    <strong>Route workshop</strong>
-    <a class="wlink" href="./">Map</a>
-    <a class="wlink" href="admin.html">Base Camp</a>
-    <button id="btn-add-poi" type="button" class="poi-add">+ Note on map</button>
+    <strong>Workshop</strong>
+    <button id="btn-add-poi" type="button" class="poi-add">+ POI on map</button>
     <label class="add btn">Add GPX / KML files<input id="file-in" type="file" multiple accept=".gpx,.kml,.geojson,.json" /></label>
-    <button id="btn-new-notes" type="button" class="add">+ New notes file</button>
+    <button id="btn-new-notes" type="button" class="add">+ New POI file</button>
     <div class="units" role="group" aria-label="Units">
       <button type="button" data-units="imperial">mi</button>
       <button type="button" data-units="metric">km</button>
@@ -45,7 +43,17 @@
     <aside class="panel">
       <p class="hint" id="intro">Add route or track files (yours or someone else's). They stay on this device only. Ends that nearly meet are joined with a dashed line and the gap; stretches where two files run over the same ground are shaded red.</p>
 
-      <h2>Files</h2>
+      <section class="ride-box" id="ride-box">
+        <h2>Ride</h2>
+        <p class="hint" id="ride-signin" hidden>Sign in on <a href="admin.html">Base Camp</a> on this device to make, pick and edit rides here. Files still work without it.</p>
+        <div id="ride-ui" hidden>
+          <div class="ride-pick"><select id="send-ride" aria-label="Pick a ride"></select><a id="btn-new-ride" class="btn add" href="admin.html?from=workshop#new">+ New ride</a></div>
+          <p class="hint ride-facts" id="ride-facts"></p>
+          <a id="ride-edit" class="btn ride-edit" href="admin.html">Edit this ride ›<small>Name, start date, photos, GPS interval, routes on the map, recorded tracks, status, delete</small></a>
+        </div>
+      </section>
+
+      <h2 class="files-h"><span>Files</span><label class="all-rides" id="all-rides-box" hidden><input type="checkbox" id="all-rides" /> All rides</label></h2>
       <div id="files" class="files"></div>
 
       <section id="edit" class="edit" hidden>
@@ -78,8 +86,8 @@
         </div>
       </section>
 
-      <h2>Notes and points of interest</h2>
-      <p class="hint small" id="poi-hint">Right-click the map where a note goes (long-press on a phone), or tap <b>+ Note on map</b> and then the map. Each note belongs to one route (the one you're editing, or else the nearest) and is listed under it in Files; notes with no route are listed here.</p>
+      <h2>Points of interest (POIs)</h2>
+      <p class="hint small" id="poi-hint">Right-click the map where a POI goes (long-press on a phone), or tap <b>+ POI on map</b> and then the map. Each POI belongs to one route (the one you're editing, or else the nearest) and is listed under it in Files; POIs with no route are listed here.</p>
       <div id="poi-list" class="pois"></div>
 
       <h2>Overlaps</h2>
@@ -89,29 +97,40 @@
       <div class="fmt" role="radiogroup" aria-label="Download as">
         <label><input type="radio" name="fmt" value="track" checked /><span><b>Track</b> for your Garmin: full detail, split into parts over 10,000 points</span></label>
         <label><input type="radio" name="fmt" value="route" /><span><b>Route</b> for MapShare: up to 200 points per route, keeping the shape</span></label>
-        <label><input type="radio" name="fmt" value="notes" /><span><b>Notes only</b>: just the waypoints, no line, so the routes already on your Garmin stay as they are</span></label>
+        <label><input type="radio" name="fmt" value="notes" /><span><b>POIs only</b>: just the waypoints, no line, so the routes already on your Garmin stay as they are</span></label>
       </div>
       <div class="row">
         <button id="btn-export-sel" type="button" disabled>Each checked file (.gpx)</button>
         <button id="btn-export-all" type="button" disabled>Checked files in one .gpx</button>
       </div>
-      <p class="hint small">Downloads and sending use the files with their box checked in the Files list. Each file's notes go with it as waypoints.</p>
+      <p class="hint small">Downloads and sending use the files with their box checked in the Files list. Each file's POIs go with it as waypoints.</p>
       <p class="hint small" data-ios hidden><b>iPhone / iPad:</b> downloads go to the <b>Files</b> app → <b>Downloads</b>. To send one to your GPS: open it there → <b>Share</b> → Garmin Explore (or your GPS's app).</p>
       <p class="hint small" id="fmt-info"></p>
       <p class="hint small" id="folder-info"></p>
 
-      <h2>Send to the tracker</h2>
-      <p class="hint" id="send-signin" hidden>To send routes straight into a ride on your tracker, sign in on the <a href="admin.html">Base Camp</a> on this device, then come back here. (Not set up a tracker? Just download your files.)</p>
+      <h2>Send to Public Map</h2>
+      <p class="hint send-what">Put the routes you've worked on here onto a ride: they show on its live map, and the planner and Go page use them. POI files go to the planner as points of interest.</p>
+      <p class="hint" id="send-signin" hidden>Sign in on the <a href="admin.html">Base Camp</a> on this device first, then come back here.</p>
       <div id="send-form" class="send" hidden>
-        <label>To ride <select id="send-ride"></select></label>
+        <p class="hint send-to">Sends to <b id="send-to-name">the ride picked at the top</b>.</p>
         <label>Send as <select id="send-target"></select></label>
         <div class="row">
           <button id="btn-send" type="button" class="primary" disabled>Send</button>
-          <button id="btn-send-notes" type="button" disabled>Send notes to the planner</button>
+          <button id="btn-send-notes" type="button" disabled>Send POIs to the planner</button>
         </div>
         <p class="hint" id="send-msg"></p>
       </div>
-      <p class="hint pages-link"><a href="studio.html">Ride Studio</a></p>
+      <h2>Your other devices</h2>
+      <p class="hint">The Workshop keeps its files on this device. To carry on somewhere else, export (save) them here, then import (load) them on the other device. Each export replaces the previous one, and an import replaces the files on that device.</p>
+      <p class="hint" id="sync-signin" hidden>Sign in on <a href="admin.html">Base Camp</a> on this device first.</p>
+      <div id="sync-ui" hidden>
+        <p class="hint sync-state" id="sync-state">Checking…</p>
+        <div class="row">
+          <button id="btn-sync-up" type="button">Export</button>
+          <button id="btn-sync-down" type="button">Import</button>
+        </div>
+        <p class="hint" id="sync-msg" aria-live="polite"></p>
+      </div>
     </aside>
   </main>
 
@@ -133,14 +152,15 @@
   <script src="settings.js?v=202612141238"></script>
   <script>window.TRACKER_NO_GATE = true;</script>
   <script src="js/viewkey.js?v=202612141238"></script>
-  <script src="js/boot.js?v=202612141238"></script>
+  <script src="js/boot.js?v=202612200946"></script>
   <script src="js/units.js?v=202612191340"></script>
   <script src="js/geo.js?v=202612142344"></script>
-  <script src="js/routes-page.js?v=202612191016"></script>
+  <script src="js/routes-page.js?v=202612200946"></script>
   <!-- Google Maps if this tracker has a Google Maps key, else the free map.
        Works on its own too, before the tracker is set up. -->
   <script>window.trackerLoadMaps("initWorkshopMap").catch(() => { document.getElementById("map").textContent = "The map couldn't load. Check your internet connection and reload."; });</script>
   <script src="js/ios.js?v=202612181140"></script>
-<script src="js/app.js?v=202612200342"></script>
+<script src="js/app.js?v=202612200946"></script>
+<script src="js/feedback-button.js?v=202612200946"></script>
 </body>
 </html>

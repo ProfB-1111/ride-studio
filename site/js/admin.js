@@ -122,6 +122,10 @@
     if (state.api && state.pw) {
       try {
         await api("GET", "/admin/check");
+        // From the Workshop: straight to the ride editor (or a blank one).
+        const want = /^#ride=([a-z0-9-]+)$/.exec(location.hash);
+        if (fromWorkshop && want) return openRide(want[1]);
+        if (fromWorkshop && location.hash === "#new") return openNewRide();
         return openList();
       } catch (e) { $("login-msg").textContent = e.message; }
     }
@@ -230,8 +234,12 @@
   // ---------- updates ----------
   // Compares this copy's site/version.json with the kit's latest release, and
   // the Worker's version (from /config) with what this copy's pages expect.
-  // Website-only updates are one button; a Worker change also shows the
-  // Cloudflare steps. Nothing is shown when everything is current.
+  // Two separate updates, each when the rider chooses:
+  //   website: one button (version's last digit: 1.0.1 → 1.0.2);
+  //   Worker: paste new code into Cloudflare (middle digit: 1.0.2 → 1.1.2).
+  // The website always works with the previous Worker; only the features in
+  // version.json's workerNotes wait for it. "Later" folds the Worker steps into
+  // a short Worker Update line until the rider opens them. Nothing shows when all is current.
   const KIT_RELEASE = "https://raw.githubusercontent.com/ProfB-1111/ride-studio/release/site/version.json";
   const MY_REPO = /\.github\.io$/i.test(location.hostname) ? `${location.hostname.split(".")[0]}/${location.pathname.split("/").filter(Boolean)[0] || ""}` : "";
   const newer = (a, b) => {
@@ -248,41 +256,70 @@
     updatesChecked = true;
     const get = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const [mine, latest, cfg] = await Promise.all([get("version.json"), get(KIT_RELEASE), get(`${state.api}/config`)]);
-    if (mine) $("kit-version").textContent = `Version ${mine.version} ·`;
     const el = $("update-note");
     el.hidden = true;
-    el.classList.remove("worker");
+    el.classList.remove("worker", "slim");
     if (!mine) return;
     const workerHas = Number(cfg?.workerVersion) || 0;
-    if (latest && newer(latest.version, mine.version)) return showUpdate(el, mine, latest, workerHas);
-    if ((Number(mine.worker) || 0) > workerHas && cfg) return showWorkerStep(el, mine);
+    const workerBehind = !!cfg && (Number(mine.worker) || 0) > workerHas;
+    $("kit-version").textContent = `Version ${mine.version}${workerBehind ? " (Worker Update available)" : ""} ·`;
+    if (latest && newer(latest.version, mine.version)) return showUpdate(el, mine, latest, workerHas, workerBehind);
+    if (workerBehind) return store.get("rs.wantWorker") === String(mine.worker) ? showWorkerStep(el, mine) : showWorkerLater(el, mine);
   }
 
-  function showUpdate(el, mine, latest, workerHas) {
+  const workerList = (v) => (Array.isArray(v.workerNotes) && v.workerNotes.length ? `<ul>${v.workerNotes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : "");
+
+  function showWorkerLater(el, mine) {
+    el.classList.add("worker", "slim");
+    el.innerHTML = `<p class="hint" style="margin:0 0 6px"><b>Worker Update available</b> for version ${esc(mine.version)}: whenever suits you, about 2 minutes.</p>${workerList(mine) ? `<div class="hint">${workerList(mine)}</div>` : ""}<div class="row"><button id="btn-worker-show" type="button">Worker Update</button></div>`;
+    el.hidden = false;
+    $("btn-worker-show").addEventListener("click", () => { store.set("rs.wantWorker", String(mine.worker)); showWorkerStep(el, mine); });
+  }
+
+  // Two kinds, named the same everywhere:
+  //   Web Update     the website, one button (last digit of the version);
+  //   Worker Update  new code pasted into Cloudflare (middle digit); it comes
+  //                  after a Web Update, because that brings the new code.
+  // "Web and Worker Update" runs the Web Update and then opens the Worker
+  // Update's steps; "Web Update" alone leaves the Worker Update for later.
+  function showUpdate(el, mine, latest, workerHas, workerBehind) {
     const needsWorker = (Number(latest.worker) || 0) > workerHas;
-    el.innerHTML = `<h3>Update available: version ${esc(latest.version)}
-        ${needsWorker ? '<span class="tag two">website + Cloudflare Worker</span>' : '<span class="tag easy">website only</span>'}</h3>
-      <p class="hint" style="margin:0">${needsWorker
-        ? "Two steps: the website with one button (about 2 minutes), then pasting new Worker code into Cloudflare. The steps for that appear here once the website part is done."
-        : "Safe and quick: one button, about 2 minutes. Nothing to do in Cloudflare."}
-        Your rides, routes, photos and settings aren't touched. You're on version ${esc(mine.version)}.</p>
-      ${Array.isArray(latest.notes) && latest.notes.length ? `<b>What's new</b><ul>${latest.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
-      <div class="row"><button id="btn-update" class="primary" type="button">Update now</button><span id="update-msg" class="hint"></span></div>
+    const list = (a) => `<ul>${a.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`;
+    const notes = Array.isArray(latest.notes) ? latest.notes : [];
+    const wnotes = Array.isArray(latest.workerNotes) ? latest.workerNotes : [];
+    el.innerHTML = `<h3>Update available: version ${esc(latest.version)}</h3>
+      <p class="hint" style="margin:0 0 8px">You're on ${esc(mine.version)}. Your rides, routes, photos and settings aren't touched.</p>
+      <div class="upd-part">
+        <h4>Web Update <span class="tag easy">one button · about 2 minutes</span></h4>
+        ${notes.length ? `<b>What's new</b>${list(notes)}` : ""}
+        <div class="row"><button id="btn-update" class="primary" type="button" data-kind="web">Web Update</button></div>
+      </div>
+      ${needsWorker ? `<div class="upd-part">
+        <h4>Worker Update <span class="tag two">plus a paste into Cloudflare · about 2 more minutes</span></h4>
+        ${wnotes.length ? `<b>Needs the Worker Update</b>${list(wnotes)}` : ""}
+        <p class="hint" style="margin:4px 0 0">Does the Web Update first, then shows the steps to paste the new Worker code. Skip it for now and everything else still works; it waits here for you.</p>
+        <div class="row"><button id="btn-update-both" type="button" data-kind="both">Web and Worker Update</button></div>
+      </div>` : workerBehind ? `<p class="hint">Your Worker Update from before is still waiting; it shows again after this.</p>` : ""}
+      <p class="hint" id="update-msg" aria-live="polite"></p>
       <p class="hint small" style="margin:6px 0 0">Or on GitHub: ${ghLink("update.yml", "Actions → Get Ride Studio updates → Run workflow")}. Changed your mind afterwards? ${ghLink("undo-update.yml", "Undo last update")} puts the previous version back.</p>`;
     el.hidden = false;
-    $("btn-update").addEventListener("click", startUpdate);
+    $("btn-update").addEventListener("click", () => startUpdate(false, latest));
+    $("btn-update-both")?.addEventListener("click", () => startUpdate(true, latest));
   }
 
-  async function startUpdate() {
-    const btn = $("btn-update"), msg = $("update-msg");
+  async function startUpdate(withWorker, latest) {
+    const btns = [$("btn-update"), $("btn-update-both")].filter(Boolean), msg = $("update-msg");
+    const btn = { set disabled(v) { btns.forEach((b) => (b.disabled = v)); } };
     btn.disabled = true;
+    // After the reload: open the Worker Update's steps straight away, or not.
+    if (withWorker) store.set("rs.wantWorker", String(latest.worker)); else store.del("rs.wantWorker");
     msg.textContent = "Starting…";
     try {
       await api("POST", "/admin/update", { repo: MY_REPO });
     } catch (e) {
       btn.disabled = false;
       if (/set up|GITHUB_TOKEN/i.test(e.message)) {
-        msg.innerHTML = `One-tap updates need the optional GitHub token (see the setup guide, "Make Build maps now one tap"). For now: ${ghLink("update.yml", "open it on GitHub")} and tap <b>Run workflow</b>.`;
+        msg.innerHTML = `One-tap updates need the optional GitHub token (setup guide: <a href="guide/one-tap.html">One-tap maps and updates</a>). For now: ${ghLink("update.yml", "open it on GitHub")} and tap <b>Run workflow</b>.`;
       } else msg.innerHTML = `${esc(e.message)}. You can also ${ghLink("update.yml", "run it on GitHub")}.`;
       return;
     }
@@ -311,15 +348,18 @@
     const name = (() => { try { return new URL(state.api).hostname.split(".")[0]; } catch (e) { return ""; } })();
     const cf = name ? `https://dash.cloudflare.com/?to=/:account/workers/services/view/${encodeURIComponent(name)}/production` : "https://dash.cloudflare.com/";
     el.classList.add("worker");
-    el.innerHTML = `<h3>One more step: update your Cloudflare Worker</h3>
-      <p class="hint" style="margin:0">Version ${esc(mine.version)} needs new Worker code. Everything keeps working as before until you do this (about 2 minutes).</p>
+    el.innerHTML = `<h3>Worker Update</h3>
+      <p class="hint" style="margin:0">Version ${esc(mine.version)} has new Worker code. Everything keeps working as before until you paste it in (about 2 minutes).</p>
+      ${workerList(mine) ? `<b>What it adds</b>${workerList(mine)}` : ""}
       <ol>
         <li><button id="btn-copy-worker" type="button">Copy the new Worker code</button> <span id="copy-msg" class="hint"></span><br>
           <span class="hint small">If copying doesn't work: ${MY_REPO ? `<a href="https://github.com/${MY_REPO}/blob/main/worker/worker.js" target="_blank" rel="noopener">open it on GitHub</a>, then the copy button above the code.` : "open worker/worker.js in your GitHub copy."}</span></li>
         <li><a href="${cf}" target="_blank" rel="noopener">Open your Worker in Cloudflare</a> → <b>Edit code</b>. Select all the old code (Ctrl+A, or long-press → Select all), paste, then <b>Deploy</b>.</li>
         <li><button id="btn-check-worker" type="button">Check</button> <span id="check-msg" class="hint"></span></li>
-      </ol>`;
+      </ol>
+      <div class="row"><button id="btn-worker-later" type="button" class="small">Later</button></div>`;
     el.hidden = false;
+    $("btn-worker-later").addEventListener("click", () => { store.del("rs.wantWorker"); showWorkerLater(el, mine); });
     let code = null;
     fetch("../worker/worker.js", { cache: "no-store" }).then((r) => (r.ok ? r.text() : null)).then((t) => (code = t)).catch(() => {});
     $("btn-copy-worker").addEventListener("click", async () => {
@@ -333,7 +373,9 @@
       $("check-msg").textContent = "Checking…";
       const cfg = await fetch(`${state.api}/config`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
       if ((Number(cfg?.workerVersion) || 0) >= (Number(mine.worker) || 0)) {
-        $("check-msg").textContent = "✓ Worker updated. All done.";
+        $("check-msg").textContent = "✓ Worker Update done. All set.";
+        store.del("rs.wantWorker");
+        $("kit-version").textContent = `Version ${mine.version} ·`;
         setTimeout(() => (el.hidden = true), 2500);
       } else $("check-msg").textContent = "Not yet: the Worker still has the old code. Did Deploy finish? Cloudflare can take a few seconds.";
     });
@@ -526,7 +568,30 @@
   }
 
   // ---------- ride editor ----------
+  // Rides are made, picked and edited from the Route workshop; it opens this
+  // editor with ?from=workshop, and leaving the editor goes back there.
+  const fromWorkshop = new URLSearchParams(location.search).get("from") === "workshop";
+  const backLabel = fromWorkshop ? "‹ Workshop" : "‹ Base Camp";
+  function leaveRide(id) {
+    if (fromWorkshop) { location.href = `routes.html${id ? `?ride=${encodeURIComponent(id)}` : ""}`; return; }
+    openList();
+  }
+  $("btn-back").textContent = backLabel;
+  // A blank editor: nothing is made until Save. Routes, recorded tracks and
+  // status show after the first save, once the ride exists.
+  function openNewRide() {
+    state.isNew = true;
+    state.ride = { id: null, name: "", routes: [], intervalMin: 10 };
+    show("ride");
+    $("view-ride").classList.add("is-new");
+    fillForm();
+    renderRide();
+    checkPhotos();
+    $("f-name").focus();
+  }
   async function openRide(id) {
+    state.isNew = false;
+    $("view-ride").classList.remove("is-new");
     show("ride");
     location.hash = `ride=${id}`;
     $("ride-title").textContent = "Loading…";
@@ -534,11 +599,10 @@
       state.ride = await api("GET", `/rides/${encodeURIComponent(id)}`);
     } catch (e) {
       toast(e.message, true);
-      return openList();
+      return leaveRide(null);
     }
     // Keep the start time in step with the start route's time zone.
     try { await resyncStart(); } catch (e) { /* not critical */ }
-    $("workshop-link").href = `routes.html?ride=${encodeURIComponent(id)}`;
     fillForm();
     if (!$("preview-wrap").hidden) closePreview();
     renderRide();
@@ -556,6 +620,11 @@
   }
 
   function renderRide() {
+    if (state.isNew) {
+      $("ride-title").textContent = "New ride";
+      $("ride-banner").textContent = "Give it a name (the rest can wait), then Save. Routes, recorded tracks and its status come after that.";
+      return renderStartHint();
+    }
     const r = state.ride;
     r.status = statusOf(r);
     $("ride-title").textContent = r.name;
@@ -612,7 +681,7 @@
   function setDirty(d) {
     state.dirty = d;
     $("btn-save").disabled = !d;
-    $("save-msg").textContent = d ? "Unsaved changes" : "All changes saved";
+    $("save-msg").textContent = state.isNew ? "Not made yet: Save makes the ride" : d ? "Unsaved changes" : "All changes saved";
   }
 
   ["f-name", "f-start", "f-interval", "f-photos", "f-note"].forEach((id) =>
@@ -630,6 +699,14 @@
       const startDate = $("f-start").value || null;
       const intervalMin = Number($("f-interval").value);
       if (!(intervalMin >= 1 && intervalMin <= 240)) throw new Error("Update interval must be 1–240 minutes");
+      if (state.isNew) {
+        const name = $("f-name").value.trim();
+        if (!name) { $("f-name").focus(); throw new Error("Give the ride a name first"); }
+        state.ride = await api("POST", "/admin/rides", { name });
+        state.isNew = false;
+        $("view-ride").classList.remove("is-new");
+        history.replaceState(null, "", `${location.pathname}${location.search}#ride=${state.ride.id}`);
+      }
       state.ride = await api("PUT", `/admin/rides/${state.ride.id}`, {
         name: $("f-name").value,
         startDate,
@@ -1386,7 +1463,7 @@
   // with trailFromGpx: the same steps as "Add GPX files".
 
   const at = { status: null, working: new Set(), checking: null };
-  const AT_SETUP = "setup.html#autotrack";
+  const AT_SETUP = "guide/recorded-tracks.html";
   const atSources = () => Object.entries(at.status || {}).filter(([, s]) => s && s.configured);
   const atConnected = () => atSources().filter(([, s]) => s.connected);
   // Connected and switched on (the switches show when two services are connected).
@@ -1587,7 +1664,7 @@
         await api("DELETE", `/admin/rides/${state.ride.id}`);
         toast("Ride deleted");
         state.ride = null;
-        openList();
+        leaveRide(null);
       }),
     ),
   );
@@ -1596,12 +1673,12 @@
     if (state.dirty && !$("btn-back").dataset.armed) {
       $("btn-back").dataset.armed = "1";
       $("btn-back").textContent = "‹ Leave without saving?";
-      return setTimeout(() => { delete $("btn-back").dataset.armed; $("btn-back").textContent = "‹ All rides"; }, 4000);
+      return setTimeout(() => { delete $("btn-back").dataset.armed; $("btn-back").textContent = backLabel; }, 4000);
     }
     delete $("btn-back").dataset.armed;
-    $("btn-back").textContent = "‹ All rides";
+    $("btn-back").textContent = backLabel;
     setDirty(false);
-    openList();
+    leaveRide(state.ride?.id);
   });
 
   // Two-tap confirm for anything destructive (dialogs don't work everywhere).

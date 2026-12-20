@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>One-tap maps and updates · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612200759" />
+<link rel="stylesheet" href="../css/guide.css?v=202612200946" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="one-tap.html">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <p class="g-crumb">Optional</p>
+    <h1>One-tap maps and updates</h1>
+    <section class="step">
+
+          <p>Without this, the planner's <b>Build maps now</b> and Base Camp's <b>Web Update</b> send you to GitHub's own <b>Run workflow</b> page. With it, they start the job themselves and tell you when it's done.</p>
+          <ol>
+            <li>On GitHub: your profile photo → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
+            <li>Name it <code>Ride Studio</code>. Expiration: up to a year (Base Camp reminds you 30 days before it runs out, with the steps to renew it). Repository access: <b>Only select repositories</b> → your Ride Studio copy.</li>
+            <li><b>Permissions</b> → <b>Repository permissions</b> → <b>Actions</b>: <b>Read and write</b>. Nothing else.</li>
+            <li><b>Generate token</b>, then copy it (GitHub shows it only once).</li>
+            <li>In Cloudflare: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>, with <b>Secret</b> ticked (<a href="worker.html#secret-pic">picture</a>), named <span class="copyline"><code>GITHUB_TOKEN</code><button class="copy" data-copy="GITHUB_TOKEN">Copy</button></span>, paste the token, then <b>Deploy</b>.</li>
+          </ol>
+          <p>The planner asks for your admin password once on each phone before it builds.</p>
+        
+    </section>
+    <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612200946"></script>
+<script src="../js/setup.js?v=202612200946"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612200946"></script>
+<script src="../js/feedback-button.js?v=202612200946"></script>
+</body>
+</html>

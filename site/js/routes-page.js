@@ -16,6 +16,15 @@
   const OVERLAP_MIN_M = 150;    // shorter shared stretches are ignored
   const TAP_PX = 30;            // a tap this close to the selected line picks a point
   const W = { files: [], sel: null, a: null, b: null, map: null, objs: [], overlays: [], seq: 1, exports: {} };
+  // Files per ride: the Ride picker at the top shows that ride's files plus
+  // any not on a ride yet ("All rides" shows every file). Files added while a
+  // ride is picked belong to it.
+  const curRide = () => (document.getElementById("send-ride")?.value || "");
+  const allRides = () => !!document.getElementById("all-rides")?.checked;
+  const inRide = (f) => allRides() || !curRide() || !f.ride || f.ride === curRide();
+  const on = (f) => f.visible && inRide(f);
+  const rideName = (id) => (T.rides.find((r) => r.id === id)?.name) || "";
+  const poiOn = (q) => { const f = W.files.find((x) => x.id === q.fileId); return !f || inRide(f); };
   const $ = (id) => document.getElementById(id);
 
   // ---------- geometry ----------
@@ -57,11 +66,13 @@
       req.onerror = () => reject(req.error);
     });
   }
+  // Each file belongs to a ride (f.ride, the ride's id) or to none yet.
+  const packFiles = () => W.files.map(({ id, name, color, partColors, visible, parts, notesOnly, ride }) => ({ id, name, color, partColors, visible, parts, ...(notesOnly ? { notesOnly } : {}), ...(ride ? { ride } : {}) }));
   async function save() {
     try {
       const d = await db();
       const tx = d.transaction("kv", "readwrite").objectStore("kv");
-      tx.put(W.files.map(({ id, name, color, partColors, visible, parts, notesOnly }) => ({ id, name, color, partColors, visible, parts, ...(notesOnly ? { notesOnly } : {}) })), "files");
+      tx.put(packFiles(), "files");
       tx.put(W.pois || [], "pois");
     } catch (e) { /* private mode: works for this visit only */ }
   }
@@ -105,7 +116,7 @@
         const notesOnly = !usable.length && /<wpt\b/i.test(text);
         if (!usable.length && !notesOnly) throw new Error("no route or track lines (or waypoints) in it");
         const id = W.seq++;
-        const nf = { id, name: file.name, color: COLORS[(id - 1) % COLORS.length], visible: true, parts: usable, history: [], ...(notesOnly ? { notesOnly: true } : {}) };
+        const nf = { id, name: file.name, color: COLORS[(id - 1) % COLORS.length], visible: true, parts: usable, history: [], ...(notesOnly ? { notesOnly: true } : {}), ...(curRide() ? { ride: curRide() } : {}) };
         importWaypoints(text, id);
         ensurePartColors(nf);
         W.files.push(nf);
@@ -123,11 +134,11 @@
     const id = W.seq++;
     const used = new Set(W.files.map((f) => baseName(f)));
     let n = 1;
-    while (used.has(`Notes_${n}`)) n++;
-    W.files.push({ id, name: `Notes_${n}.gpx`, color: COLORS[(id - 1) % COLORS.length], visible: true, parts: [], history: [], notesOnly: true });
+    while (used.has(`POIs_${n}`)) n++;
+    W.files.push({ id, name: `POIs_${n}.gpx`, color: COLORS[(id - 1) % COLORS.length], visible: true, parts: [], history: [], notesOnly: true, ...(curRide() ? { ride: curRide() } : {}) });
     save();
     select(id);
-    toast(`Notes_${n} is ready: right-click the map (long-press on a phone) to add notes to it`, 6000);
+    toast(`POIs_${n} is ready: right-click the map (long-press on a phone) to add POIs to it`, 6000);
   }
 
   // ---------- drawing ----------
@@ -142,7 +153,7 @@
     if (!W.map) return;
     clearMap();
     const ll = (c) => ({ lat: c[1], lng: c[0] });
-    const shown = W.files.filter((f) => f.visible);
+    const shown = W.files.filter((f) => on(f));
     const overlaps = findOverlaps(shown);
 
     // Overlapping stretches under everything, red.
@@ -320,7 +331,7 @@
       p.textContent = "No files yet.";
       box.appendChild(p);
     }
-    W.files.forEach((f) => {
+    W.files.filter(inRide).forEach((f) => {
       const row = document.createElement("div");
       row.className = "file" + (W.sel === f.id ? " sel" : "");
       row.dataset.id = f.id;
@@ -340,10 +351,20 @@
       const sub = document.createElement("span");
       sub.className = "sub";
       const pts = f.parts.reduce((s, p) => s + p.length, 0);
-      if (f.notesOnly) { const n = W.pois.filter((q) => q.fileId === f.id).length; sub.textContent = `Notes file · ${n} note${n === 1 ? "" : "s"}${W.sel === f.id ? " · adding notes" : " · tap to add notes"}`; }
+      if (f.notesOnly) { const n = W.pois.filter((q) => q.fileId === f.id).length; sub.textContent = `POI file · ${n} POI${n === 1 ? "" : "s"}${W.sel === f.id ? " · adding POIs" : " · tap to add POIs"}`; }
       else sub.textContent = `${fmt(fileLength(f))} · ${pts.toLocaleString("en-US")} points${f.parts.length > 1 ? ` · ${f.parts.length} parts` : ""}${W.sel === f.id ? " · editing" : " · tap to edit"}`;
       pick.append(nm, sub);
+      if (allRides() || (f.ride && !rideName(f.ride))) { const tg = document.createElement("span"); tg.className = "sub tag-ride"; tg.textContent = f.ride ? `Ride: ${rideName(f.ride) || "deleted ride"}` : "Not on a ride yet"; pick.append(tg); }
       pick.addEventListener("click", () => select(W.sel === f.id ? null : f.id));
+      let toRide = null;
+      if (curRide() && f.ride !== curRide() && (!f.ride || allRides())) {
+        toRide = document.createElement("button");
+        toRide.type = "button";
+        toRide.className = "to-ride";
+        toRide.textContent = "+ Ride";
+        toRide.title = `Put ${f.name} on ${rideName(curRide()) || "this ride"}`;
+        toRide.addEventListener("click", () => { f.ride = curRide(); save(); renderAll(false); toast(`${f.name} is on ${rideName(f.ride) || "this ride"} now`); });
+      }
       const vis = document.createElement("input");
       vis.type = "checkbox";
       vis.checked = f.visible;
@@ -368,18 +389,18 @@
         if (W.sel === f.id) select(null);
         save();
         renderAll(false);
-        if (notes.length) toast(`Removed ${f.name} and its ${notes.length} note${notes.length > 1 ? "s" : ""}`, 6000, () => { W.files.splice(at, 0, f); W.pois.push(...notes); save(); renderAll(false); });
+        if (notes.length) toast(`Removed ${f.name} and its ${notes.length} POI${notes.length > 1 ? "s" : ""}`, 6000, () => { W.files.splice(at, 0, f); W.pois.push(...notes); save(); renderAll(false); });
       });
-      row.append(sw, pick, vis, x);
+      row.append(...[sw, pick, toRide, vis, x].filter(Boolean));
       box.appendChild(row);
       if (W.palette === f.id) box.appendChild(palette(f.color, (c) => setColor(f, c, true)));
     });
-    const checked = W.files.filter((f) => f.visible);
+    const checked = W.files.filter((f) => on(f));
     $("btn-export-sel").disabled = !checked.length;
     const kind = { route: "route", notes: "notes" }[fmtNow()] || "track";
     if (kind === "notes") {
-      $("btn-export-sel").textContent = checked.length === 1 ? `${baseName(checked[0])}'s notes` : "Each checked file's notes";
-      $("btn-export-all").textContent = "Checked files' notes in one .gpx";
+      $("btn-export-sel").textContent = checked.length === 1 ? `${baseName(checked[0])}'s POIs` : "Each checked file's POIs";
+      $("btn-export-all").textContent = "Checked files' POIs in one .gpx";
     } else {
       $("btn-export-sel").textContent = checked.length === 1 ? `${baseName(checked[0])} as a ${kind}` : `Each checked file as a ${kind}`;
       $("btn-export-all").textContent = `Checked files in one ${kind} .gpx`;
@@ -388,6 +409,7 @@
     fillNotes();
     $("btn-export-all").disabled = checked.length < 2;
     if (typeof updateSendButtons === "function" && $("send-target").options.length) updateSendButtons();
+    if (typeof T !== "undefined" && T.ride) rideFacts(); // file count under the ride picker
   }
 
   // Colour choices for a file: a few strong colours that read on every map
@@ -663,7 +685,7 @@
     // A notes file has no line: only its name and the hint apply.
     $("edit").classList.toggle("notes-file", !!f.notesOnly);
     if (f.notesOnly) {
-      $("edit-hint").textContent = "A notes file: right-click the map (long-press on a phone) to add notes to it. Download it with Notes only: just waypoints, so the routes on your Garmin stay as they are.";
+      $("edit-hint").textContent = "A POI file: right-click the map (long-press on a phone) to add points of interest to it. Download it with POIs only: just waypoints, so the routes on your Garmin stay as they are.";
       return;
     }
     renderParts(f);
@@ -764,7 +786,7 @@
   const fileOf = (q) => W.files.find((f) => f.id === q.fileId) || null;
   function nearestFileId(q) {
     let best = null;
-    W.files.filter((f) => f.visible).forEach((f) => { const n = nearOnFile(f, q.lat, q.lng); if (n && (!best || n.d < best.d)) best = { d: n.d, id: f.id }; });
+    W.files.filter((f) => on(f)).forEach((f) => { const n = nearOnFile(f, q.lat, q.lng); if (n && (!best || n.d < best.d)) best = { d: n.d, id: f.id }; });
     return best && best.d <= NEAR_M ? best.id : null;
   }
   const poisFor = (files) => W.pois.filter((q) => files.some((f) => f.id === q.fileId));
@@ -774,7 +796,7 @@
     W.adding = on;
     document.body.classList.toggle("adding-poi", on);
     $("btn-add-poi").classList.toggle("on", on);
-    $("btn-add-poi").textContent = on ? "Cancel note" : "+ Note on map";
+    $("btn-add-poi").textContent = on ? "Cancel POI" : "+ POI on map";
     let ban = document.querySelector(".adding-banner");
     if (on && !ban) { ban = document.createElement("div"); ban.className = "adding-banner"; ban.textContent = "Tap the map where the note goes"; document.querySelector(".map-wrap").appendChild(ban); }
     if (!on && ban) ban.remove();
@@ -799,7 +821,7 @@
     e.domEvent?.preventDefault?.();
     placePoi(e.latLng);
     const q = W.pois[W.pois.length - 1];
-    toast("Note added where you clicked: type its name below", 5000, () => {
+    toast("POI added where you clicked: type its name below", 5000, () => {
       W.pois = W.pois.filter((x) => x.id !== q.id);
       save(); renderPois(); renderProfile();
     });
@@ -818,7 +840,7 @@
       W.pois.push({ id: `p${Date.now().toString(36)}${n}`, lat, lng, kind: SYM_KIND[get("sym").toLowerCase()] || "note", title, note, fileId });
       n++;
     });
-    if (n) toast(`${n} waypoint${n > 1 ? "s" : ""} added as notes`);
+    if (n) toast(`${n} waypoint${n > 1 ? "s" : ""} added as POIs`);
   }
 
   function renderPois() {
@@ -826,7 +848,7 @@
     // map pins
     W.poiObjs.forEach((m) => m.setMap(null));
     W.poiObjs = [];
-    if (W.map) W.pois.forEach((q) => {
+    if (W.map) W.pois.filter(poiOn).forEach((q) => {
       const k = KINDS[q.kind] || KINDS.note;
       const m = new google.maps.Marker({
         map: W.map, position: { lat: q.lat, lng: q.lng }, zIndex: W.sel == null || q.fileId === W.sel ? 9 : 7, draggable: true, title: q.title || k.label,
@@ -858,7 +880,7 @@
     loose.textContent = "";
     document.querySelectorAll(".fnotes").forEach((d) => d.remove());
     const groups = new Map();
-    W.pois.forEach((q) => {
+    W.pois.filter(poiOn).forEach((q) => {
       const o = fileOf(q);
       const key = o ? o.id : null;
       if (!groups.has(key)) groups.set(key, []);
@@ -875,7 +897,7 @@
         d.open = notesOpen.has(key);
         const sum = document.createElement("summary");
         const dots = list.slice(0, 8).map(({ q }) => { const k = KINDS[q.kind] || KINDS.note; return `<i style="background:${k.color}">${k.letter}</i>`; }).join("");
-        sum.innerHTML = `<span>Notes · ${list.length}</span><span class="mini">${dots}</span>`;
+        sum.innerHTML = `<span>POIs · ${list.length}</span><span class="mini">${dots}</span>`;
         d.addEventListener("toggle", () => { if (d.open) notesOpen.add(key); else notesOpen.delete(key); keepOpen(); });
         d.appendChild(sum);
         row.after(d);
@@ -1175,13 +1197,13 @@
     const fmt = fmtNow();
     const dir = await pickFolder(fmt); // first, while the click still counts
     if (dir === "cancel") return;
-    const files = W.files.filter((f) => f.visible);
+    const files = W.files.filter((f) => on(f));
     const out = []; // { name, text }
     const routeNotes = [];
     // Notes only: waypoints, no line, so the routes already on the GPS stay put.
     if (fmt === "notes") {
       files.forEach((f) => { const p = poisFor([f]); if (p.length) out.push({ text: gpxDoc({ pois: p }), name: `${baseName(f)}_wpt.gpx` }); });
-      if (!out.length) return toast("The checked files have no notes yet");
+      if (!out.length) return toast("The checked files have no POIs yet");
       return saveFiles(dir, out);
     }
     for (const f of files) {
@@ -1211,11 +1233,11 @@
     const fmt = fmtNow();
     const dir = await pickFolder(fmt);
     if (dir === "cancel") return;
-    const files = W.files.filter((f) => f.visible);
+    const files = W.files.filter((f) => on(f));
     if (fmt === "notes") {
       const p = poisForAll(files);
-      if (!p.length) return toast("The checked files have no notes yet");
-      return saveFiles(dir, [{ text: gpxDoc({ pois: p }), name: "Notes_wpt.gpx" }]);
+      if (!p.length) return toast("The checked files have no POIs yet");
+      return saveFiles(dir, [{ text: gpxDoc({ pois: p }), name: "POIs_wpt.gpx" }]);
     }
     if (fmt === "route") {
       const rtes = files.filter((f) => !f.notesOnly).flatMap((f) => routePieces(f).rtes);
@@ -1231,7 +1253,7 @@
   }
 
   function renderFmtInfo() {
-    const files = W.files.filter((f) => f.visible);
+    const files = W.files.filter((f) => on(f));
     const el = $("fmt-info");
     if (!el) return;
     if (!files.length) { el.textContent = ""; return; }
@@ -1516,7 +1538,7 @@
     });
   }
 
-  // ---------- send to the tracker ----------
+  // ---------- send to Public Map ----------
   // Uses Base Camp's sign-in on this device (same site), so routes go
   // straight into a ride without downloading and re-uploading.
 
@@ -1535,10 +1557,79 @@
     return data;
   }
 
+  // ---------- your other devices ----------
+  // One copy of the Workshop (files, POIs, colours, which ride each file is
+  // on) kept by your Worker. Save sends this device's copy; Get replaces this
+  // device's with it. Both ask first when they would replace something.
+  const deviceName = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android phone" : /Mac/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows computer" : "computer"; };
+  const ago = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
+  T.meta = undefined;
+  async function syncState() {
+    const el = $("sync-state");
+    try {
+      T.meta = await tapi("GET", "/admin/workshop", undefined, { meta: "1" });
+      el.textContent = T.meta ? `Last export: ${ago(T.meta.savedAt)}, from a ${T.meta.device || "device"}: ${T.meta.files} file${T.meta.files === 1 ? "" : "s"}, ${T.meta.pois} POI${T.meta.pois === 1 ? "" : "s"}.` : "Nothing exported yet.";
+      $("btn-sync-down").disabled = !T.meta;
+    } catch (e) {
+      T.meta = undefined;
+      el.textContent = /not found/i.test(e.message) ? "Your Worker needs the latest update for this: paste the new worker.js in Cloudflare." : `Couldn't check: ${e.message}`;
+      $("btn-sync-up").disabled = $("btn-sync-down").disabled = /not found/i.test(e.message);
+    }
+  }
+  function armSync(btn, text) {
+    if (btn.dataset.armed === "1") { btn.dataset.armed = ""; btn.textContent = btn.dataset.label; return true; }
+    btn.dataset.label = btn.dataset.label || btn.textContent;
+    btn.dataset.armed = "1";
+    btn.textContent = text;
+    setTimeout(() => { if (btn.dataset.armed === "1") { btn.dataset.armed = ""; btn.textContent = btn.dataset.label; } }, 5000);
+    return false;
+  }
+  async function syncUp() {
+    const btn = $("btn-sync-up"), msg = $("sync-msg");
+    if (T.meta && !armSync(btn, `Replace the export from ${ago(T.meta.savedAt)}? Tap again`)) return;
+    btn.disabled = true;
+    msg.className = "hint";
+    msg.textContent = "Exporting…";
+    try {
+      const body = JSON.stringify({ v: 1, files: packFiles(), pois: W.pois || [] });
+      const res = await fetch(`${T.api}/admin/workshop?${new URLSearchParams({ device: deviceName(), files: W.files.length, pois: (W.pois || []).length })}`, { method: "PUT", headers: { Authorization: `Bearer ${T.pw}`, "Content-Type": "application/json" }, body });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+      msg.textContent = `✓ Exported ${W.files.length} file${W.files.length === 1 ? "" : "s"}. On your other device, open the Workshop and tap Import.`;
+      await syncState();
+    } catch (e) { msg.className = "hint bad"; msg.textContent = `Not exported: ${e.message}`; }
+    btn.disabled = false;
+  }
+  async function syncDown() {
+    const btn = $("btn-sync-down"), msg = $("sync-msg");
+    if (W.files.length && !armSync(btn, `Replace the ${W.files.length} file${W.files.length === 1 ? "" : "s"} on this device? Tap again`)) return;
+    btn.disabled = true;
+    msg.className = "hint";
+    msg.textContent = "Importing…";
+    try {
+      const res = await fetch(`${T.api}/admin/workshop`, { headers: { Authorization: `Bearer ${T.pw}` }, cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+      if (!Array.isArray(data.files)) throw new Error("the saved copy isn't Workshop data");
+      const before = { files: W.files, pois: W.pois, seq: W.seq };
+      select(null);
+      W.files = data.files.map((f) => ({ ...f, history: [] }));
+      W.files.forEach(ensurePartColors);
+      W.seq = Math.max(1, ...W.files.map((f) => f.id + 1));
+      W.pois = Array.isArray(data.pois) ? data.pois : [];
+      save();
+      renderAll(true);
+      rideFacts();
+      msg.textContent = `✓ Imported ${W.files.length} file${W.files.length === 1 ? "" : "s"} (exported ${T.meta ? ago(T.meta.savedAt) : "earlier"}).`;
+      toast("Imported: this device's files replaced", 6000, () => { W.files = before.files; W.pois = before.pois; W.seq = before.seq; save(); renderAll(true); rideFacts(); msg.textContent = "Put back what this device had."; });
+    } catch (e) { msg.className = "hint bad"; msg.textContent = `Not imported: ${e.message}`; }
+    btn.disabled = false;
+  }
+
   async function initSend() {
     T.api = read("admin.api").replace(/\/$/, "");
     T.pw = read("admin.pw");
-    const signedOut = () => { $("send-signin").hidden = false; $("send-form").hidden = true; };
+    const signedOut = () => { $("send-signin").hidden = false; $("send-form").hidden = true; $("ride-signin").hidden = false; $("ride-ui").hidden = true; $("sync-signin").hidden = false; $("sync-ui").hidden = true; $("all-rides-box").hidden = true; renderAll(false); };
     if (!T.api || !T.pw) return signedOut();
     try {
       await tapi("GET", "/admin/check");
@@ -1548,21 +1639,55 @@
     }
     $("send-signin").hidden = true;
     $("send-form").hidden = false;
+    $("ride-signin").hidden = true;
+    $("ride-ui").hidden = false;
+    $("sync-signin").hidden = true;
+    $("sync-ui").hidden = false;
+    fillRidePicker(new URLSearchParams(location.search).get("ride") || read("workshop.ride"));
+    await loadSendRide();
+    syncState();
+  }
+
+  // Newest first: live, then planned by start date, then finished.
+  function fillRidePicker(want) {
     const sel = $("send-ride");
     sel.textContent = "";
-    if (!T.rides.length) sel.append(new Option("No rides yet: make one on Base Camp", ""));
-    T.rides.forEach((r) => sel.append(new Option(r.name || r.id, r.id)));
-    const want = new URLSearchParams(location.search).get("ride");
+    const st = (r) => (r.archived ? 2 : r.startUtc && Date.parse(r.startUtc) <= Date.now() ? 0 : 1);
+    const order = [...T.rides].sort((a, b) => st(a) - st(b) || (st(a) === 2 ? String(b.startDate || "").localeCompare(String(a.startDate || "")) : String(a.startDate || "9").localeCompare(String(b.startDate || "9"))));
+    if (!order.length) sel.append(new Option("No rides yet: tap + New ride", ""));
+    order.forEach((r) => sel.append(new Option(`${r.name || r.id}${st(r) === 0 ? " (live)" : st(r) === 2 ? " (finished)" : ""}`, r.id)));
     if (want && T.rides.some((r) => r.id === want)) sel.value = want;
-    await loadSendRide();
+    $("all-rides-box").hidden = !order.length;
+  }
+
+  function rideFacts() {
+    const r = T.ride, box = $("ride-facts"), edit = $("ride-edit");
+    edit.setAttribute("aria-disabled", r ? "false" : "true");
+    if (!r) { box.textContent = T.rides.length ? "" : "Make your first ride: give it a name, then put routes on it from the files below."; return; }
+    edit.href = `admin.html?from=workshop#ride=${encodeURIComponent(r.id)}`;
+    const live = !r.archived && r.startUtc && Date.parse(r.startUtc) <= Date.now();
+    const day = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+    const mains = (r.routes || []).filter((x) => x.role === "main").length, alts = (r.routes || []).length - mains;
+    const mine = W.files.filter((f) => f.ride === r.id).length;
+    box.textContent = [
+      r.archived ? "Finished" : live ? "Live now" : "Planned",
+      r.startDate ? `${live || r.archived ? "Started" : "Starts"} ${day(r.startDate)}` : "No start date yet",
+      (r.routes || []).length ? `On the map: ${mains} main${alts ? `, ${alts} alternate` : ""} route${mains + alts === 1 ? "" : "s"}` : "No routes on the map yet",
+      `${mine} file${mine === 1 ? "" : "s"} here`,
+    ].join(" · ");
   }
 
   async function loadSendRide() {
     const id = $("send-ride").value;
+    try { if (id) localStorage.setItem("workshop.ride", id); } catch (e) { /* private mode */ }
     T.ride = null;
     if (id) {
       try { T.ride = await tapi("GET", `/rides/${encodeURIComponent(id)}`); } catch (e) { $("send-msg").className = "hint bad"; $("send-msg").textContent = e.message; }
     }
+    $("send-to-name").textContent = T.ride ? T.ride.name : "the ride picked at the top";
+    rideFacts();
+    if (W.sel != null && !inRide(W.files.find((f) => f.id === W.sel) || {})) select(null);
+    renderAll(false);
     const tgt = $("send-target");
     const keep = tgt.value;
     tgt.textContent = "";
@@ -1573,7 +1698,7 @@
   }
 
   // The Send button sends the files checked in the Files list.
-  const sendFiles = () => W.files.filter((f) => f.visible && !f.notesOnly); // notes files never go to the tracker
+  const sendFiles = () => W.files.filter((f) => on(f) && !f.notesOnly); // notes files never go to the tracker
   function updateSendButtons() {
     if (!$("send-form") || $("send-form").hidden) return;
     const files = sendFiles();
@@ -1587,13 +1712,13 @@
     btn.title = rep && files.length > 1 ? "Replace works with one file at a time: leave only one file checked" : "";
     const notes = notesToSend();
     $("btn-send-notes").disabled = !T.ride || !notes.length;
-    $("btn-send-notes").textContent = notes.length ? `Send ${notes.length} note${notes.length === 1 ? "" : "s"} to the planner` : "Send notes to the planner (check a file with notes)";
+    $("btn-send-notes").textContent = notes.length ? `Send ${notes.length} POI${notes.length === 1 ? "" : "s"} to the planner` : "Send POIs to the planner (check a file with POIs)";
   }
 
   // Notes of the checked files (route files and notes files), for the planner.
   // They stay private: only the planner on a device signed in as admin shows them.
   function notesToSend() {
-    const files = W.files.filter((f) => f.visible);
+    const files = W.files.filter((f) => on(f));
     return poisFor(files).map((q) => {
       const k = KINDS[q.kind] || KINDS.note;
       return { id: q.id, lat: q.lat, lng: q.lng, title: q.title || k.label, note: q.note || "", kind: q.kind, letter: k.letter, color: k.color, src: baseName(fileOf(q)) };
@@ -1603,7 +1728,7 @@
     const msg = $("send-msg"), ride = T.ride;
     const notes = notesToSend();
     if (!ride || !notes.length) return;
-    const sources = [...new Set(W.files.filter((f) => f.visible).map(baseName))];
+    const sources = [...new Set(W.files.filter((f) => on(f)).map(baseName))];
     msg.className = "hint";
     msg.textContent = "Sending notes…";
     try {
@@ -1646,14 +1771,14 @@
       }
       await loadSendRide();
       msg.className = "hint ok";
-      const adminLink = `admin.html#ride=${encodeURIComponent(ride.id)}`;
+      const adminLink = `admin.html?from=workshop#ride=${encodeURIComponent(ride.id)}`;
       msg.innerHTML = "";
       msg.append(`${target.startsWith("rep:") ? "Replaced" : "Sent"} ${done.map((n) => `"${n}"`).join(", ")} in ${ride.name}. `);
-      if (noEle.length) msg.append(`No elevation in ${noEle.map((n) => `"${n}"`).join(", ")}: tap Add elevation on the `);
+      if (noEle.length) msg.append(`No elevation in ${noEle.map((n) => `"${n}"`).join(", ")}: open `);
       const a = document.createElement("a");
       a.href = adminLink;
-      a.textContent = noEle.length ? "Base Camp" : "Open the ride on Base Camp";
-      msg.append(a, noEle.length ? "." : "");
+      a.textContent = "Edit this ride";
+      msg.append(a, noEle.length ? " and tap Add elevation." : "");
       toast(`${done.length} route${done.length > 1 ? "s" : ""} sent to ${ride.name}`);
     } catch (err) {
       msg.className = "hint bad";
@@ -1788,6 +1913,9 @@
     });
     $("send-ride").addEventListener("change", loadSendRide);
     $("send-target").addEventListener("change", updateSendButtons);
+    $("all-rides").addEventListener("change", () => { if (W.sel != null && !inRide(W.files.find((f) => f.id === W.sel) || {})) select(null); renderAll(false); });
+    $("btn-sync-up").addEventListener("click", syncUp);
+    $("btn-sync-down").addEventListener("click", syncDown);
     $("btn-send").addEventListener("click", () => { const files = sendFiles(); if (files.length) send(files); });
     initSend();
     document.addEventListener("tracker:units-changed", () => renderAll(false));

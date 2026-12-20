@@ -135,3 +135,24 @@ button.primary { background: #1e4fb4; border-color: #1e4fb4; color: #fff; }
 .fnotes .mini { display: flex; gap: 2px; overflow: hidden; }
 .fnotes .mini i { width: 14px; height: 14px; border-radius: 50%; font: 700 9px/14px var(--font); font-style: normal; text-align: center; color: #14181a; }
 .fnotes .poi { margin-bottom: 4px; }
+
+.ride-pick { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.ride-pick select { flex: 1 1 12em; min-width: 0; width: auto; max-width: 100%; min-height: 44px; font: 600 15px var(--font); color: var(--text); background: var(--bg, #14181a); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; text-overflow: ellipsis; }
+.ride-pick .add { flex: 0 0 auto; white-space: nowrap; min-height: 44px; }
+.new-ride { margin: 6px 0 10px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+.new-ride input { flex: 1; font: 14px var(--font); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 40px; }
+.new-ride[hidden] { display: none; }
+
+.ride-box { margin: 0 0 14px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.ride-box h2 { margin-top: 0; }
+.ride-facts { margin: 6px 0 8px; }
+.ride-edit { display: flex; flex-direction: column; gap: 2px; text-decoration: none; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); font-weight: 600; }
+.ride-edit small { font-weight: 400; color: var(--muted); font-size: 0.8rem; }
+.ride-edit[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+.files-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.all-rides { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 500; color: var(--muted); }
+.all-rides[hidden] { display: none; }
+.file .tag-ride { font-size: 0.75rem; color: var(--muted); }
+.file .to-ride { font: 600 12px var(--font); border: 1px dashed var(--line); background: none; color: var(--text); border-radius: 8px; padding: 2px 8px; min-height: 28px; cursor: pointer; }
+.sync-state { margin: 4px 0 8px; }
+.ride-pick a.add { text-decoration: none; justify-content: center; color: #fff; }

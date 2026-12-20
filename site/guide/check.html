@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Check everything · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612200759" />
+<link rel="stylesheet" href="../css/guide.css?v=202612200946" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="check.html">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <p class="g-crumb">Setup · step 6</p>
+    <h1><span class="n">6</span> Check everything</h1>
+    <section class="step">
+    <p>This tests every piece and says exactly what to fix.</p>
+    <p class="inline">Optional extras for the check:<br />
+      Your admin password (only used for this check; not saved): <input id="pw" type="password" autocomplete="off" /><br />
+      A photo folder link, Google Drive or iCloud Shared Album (see <a href="first-ride.html">step 7</a>): <input id="folder" class="wide" placeholder="https://drive.google.com/drive/folders/… or https://photos.icloud.com/shared/album/…" /></p>
+    <button id="run-check" class="primary">Check my setup</button>
+    <ul id="checks" class="checks"></ul>
+    <p class="ok g-done" id="all-done" hidden>✓ All good. Next: <a href="first-ride.html">your first ride</a>.</p>
+    <button class="ai" data-step="6">Ask an AI</button>
+    </section>
+    <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612200946"></script>
+<script src="../js/setup.js?v=202612200946"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612200946"></script>
+<script src="../js/feedback-button.js?v=202612200946"></script>
+</body>
+</html>

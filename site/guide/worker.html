@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Cloudflare Worker · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612200759" />
+<link rel="stylesheet" href="../css/guide.css?v=202612200946" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="worker.html">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <p class="g-crumb">Setup · step 4</p>
+    <h1><span class="n">4</span> Cloudflare Worker (Ride Studio's engine)</h1>
+    <section class="step">
+    <p>A small free program at Cloudflare stores your rides and fetches your position from Garmin (or SPOT). You paste it in; you don't need to change anything in it. Cloudflare sometimes renames buttons slightly; look for the closest match.</p>
+    <ol>
+      <li>Make a free account at <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">dash.cloudflare.com</a>.</li>
+      <li><b>Create the Worker:</b> left menu <b>Workers &amp; Pages</b> (under Compute) → <b>Create</b> → <b>Start with Hello World</b>. Name it <code>ride-studio</code> → <b>Deploy</b>.</li>
+      <li><b>Paste the code:</b> click <b>Edit code</b>. Click inside the code, select everything (Ctrl+A or ⌘A), delete it, and paste this instead:<br />
+        <button class="copy big" id="copy-worker">Copy the Worker code</button> <span id="worker-size" class="hint"></span><br />
+        Then click <b>Deploy</b> (top right).</li>
+      <li><b>Make storage:</b> left menu <b>Storage &amp; Databases</b> → <b>Workers KV</b> → <b>Create</b>. Name it <code>rides</code> → <b>Create</b>.</li>
+      <li><b>Connect the storage:</b> Workers &amp; Pages → your Worker → <b>Settings</b> (top row) → <b>Bindings</b> → <b>Add binding</b>. In the pop-up, pick <b>KV namespace</b> → <b>Add Binding</b>. On the next screen:
+          <ul>
+            <li><b>Variable name:</b> <span class="copyline"><code>RIDES</code><button class="copy" data-copy="RIDES">Copy</button></span> (exactly, in capitals)</li>
+            <li><b>KV namespace:</b> choose <b>rides</b> (the storage from the step above)</li>
+          </ul>
+          → <b>Add Binding</b>. If Cloudflare shows <b>Wrangler</b> code (a <code>wrangler.toml</code> or <code>wrangler.jsonc</code> snippet), ignore it: that's for people who deploy from their own computer.</li>
+      <li><b>Add your settings:</b> Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>. Use <b>+ Add</b> in that form to put all the lines below in at once, then <b>Add variables and deploy</b>. Leave <b>Secret</b> unticked for the first two; <b>tick Secret</b> for the password.
+        <table class="vars">
+          <tr><th>Variable name</th><th>Value</th></tr>
+          <tr data-dev="garmin"><td><span class="copyline"><code>MAPSHARE_ID</code><button class="copy" data-copy="MAPSHARE_ID">Copy</button></span></td><td><span class="copyline"><code id="v-mapshare">(fill in step 2)</code><button class="copy" data-copy-from="v-mapshare">Copy</button></span></td></tr>
+          <tr data-dev="spot" hidden><td><span class="copyline"><code>SPOT_FEED_ID</code><button class="copy" data-copy="SPOT_FEED_ID">Copy</button></span></td><td><span class="copyline"><code id="v-spot">(fill in step 2)</code><button class="copy" data-copy-from="v-spot">Copy</button></span></td></tr>
+          <tr><td><span class="copyline"><code id="v-gname">GOOGLE_DRIVE_KEY</code><button class="copy" data-copy-from="v-gname">Copy</button></span></td><td><span class="copyline"><code id="v-gkey">(fill in step 3)</code><button class="copy" data-copy-from="v-gkey">Copy</button></span><div class="hint" id="v-gnote"></div></td></tr>
+          <tr><td><span class="copyline"><code>ADMIN_PASSWORD</code><button class="copy" data-copy="ADMIN_PASSWORD">Copy</button></span></td><td>A password you make up for Base Camp. Type it straight into Cloudflare (it isn't shown here), and keep it somewhere safe.</td></tr>
+        </table>
+        <figure class="cf-shot" id="secret-pic"><img src="../img/cloudflare-secret.png?v=2" width="900" height="511" alt="Cloudflare's Add environment variable form: Key and Value fields, with the Secret checkbox at the right end of the Value field circled in orange." loading="lazy"><figcaption>For anything private (a password, a key, a token), tick <b>Secret</b> at the end of the Value box before <b>Add variable and deploy</b>. A Secret is hidden once saved, even from you; setup can't check this box for you.</figcaption></figure>
+        Then click <b>Deploy</b> (or <b>Save and deploy</b>).
+        <details data-dev="garmin"><summary>Only if your MapShare page has a password</summary>
+          <p>Add one more, with <b>Secret</b> ticked (<a href="#secret-pic">picture</a>): <span class="copyline"><code>MAPSHARE_PASSWORD</code><button class="copy" data-copy="MAPSHARE_PASSWORD">Copy</button></span> with the same password as your MapShare page, then <b>Deploy</b>. Ride Studio can then read your positions while MapShare stays private.</p>
+        </details>
+        <details data-dev="spot" hidden><summary>Only if your SPOT XML Feed is private</summary>
+          <p>Add one more, with <b>Secret</b> ticked (<a href="#secret-pic">picture</a>): <span class="copyline"><code>SPOT_FEED_PASSWORD</code><button class="copy" data-copy="SPOT_FEED_PASSWORD">Copy</button></span> with the feed's password, then <b>Deploy</b>.</p>
+        </details></li>
+      <li data-dev="spot" hidden><b>Check SPOT every hour (SPOT only):</b> SPOT only keeps your last 7 days, so the Worker saves your positions as they come in. To keep it saving while nobody is looking at your map: Worker → <b>Settings</b> → <b>Trigger events</b> → <b>+ Add</b> → <b>Cron Triggers</b> → choose <b>Hourly</b> (or type <code>13 * * * *</code>) → <b>Add</b>.</li>
+      <li><b>Your Worker's address:</b> on the Worker's page, find its address (it ends in <code>.workers.dev</code>), copy it and paste it here:<br />
+        <input id="worker" class="wide" placeholder="https://ride-studio.yourname.workers.dev" /></li>
+    </ol>
+    <button class="ai" data-step="4">Ask an AI</button>
+    </section>
+    <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612200946"></script>
+<script src="../js/setup.js?v=202612200946"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612200946"></script>
+<script src="../js/feedback-button.js?v=202612200946"></script>
+</body>
+</html>

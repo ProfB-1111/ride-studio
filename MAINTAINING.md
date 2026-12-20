@@ -5,14 +5,25 @@ Copies of the kit get updates from the **`release`** branch of
 never reaches anyone.
 
 1. Finish and test the change on `main`.
-2. In `site/version.json`: raise `version` (1.0.0 → 1.0.1 for fixes, 1.1.0 for
-   features), set `date`, and write `notes` in plain words for riders.
+2. Version numbers are `1.W.S`:
+   - **S** (last digit) goes up by one for every release that changes the
+     website: 1.0.1 → 1.0.2.
+   - **W** (middle digit) goes up by one for every release that changes the
+     Worker: 1.0.2 → 1.1.2. Neither digit is reset by the other, so a release
+     that changes both raises both: 1.1.2 → 1.2.3.
+   In `site/version.json` set `version`, `date`, and `notes` in plain words for
+   riders (what the website part brings).
 3. If `worker/worker.js` changed: raise `WORKER_VERSION` at its top **and**
-   `worker` in `site/version.json` to the same number. Keep new pages working
-   with the previous Worker until it's updated (riders paste it in by hand).
+   `worker` in `site/version.json` to the same number, and list what only the
+   new Worker makes work in `workerNotes`. The website must keep working with
+   the previous Worker: features that need the new one say so where they are
+   ("needs the latest Worker") instead of failing. Riders choose when to paste
+   it in, or tap Later.
 4. Push `main`, then publish: `git push origin main:release`.
 
-Riders' Base Camps then show "Update available", labelled "website only" or
-"website + Cloudflare Worker". Changes under `.github/` can't be copied by the
+Riders' Base Camps then show "Update available" with a **Web Update** button
+(the notes) and, when the Worker changed, a **Web and Worker Update** button
+(the workerNotes). Choosing Web Update alone leaves a short "Worker Update
+available" note in Base Camp until they do it; the version line says so too. Changes under `.github/` can't be copied by the
 update (GitHub doesn't let workflows change workflows); avoid them, or say in
 the notes what to copy by hand.

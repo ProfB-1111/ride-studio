@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Start here · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612200759" />
+<link rel="stylesheet" href="../css/guide.css?v=202612200946" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="index.html">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <p class="g-crumb">Ride Studio guide</p>
+    <h1>Start here</h1>
+    <p>Ride Studio is your own live ride map that family and friends can open to see where you are, a photo album, and a set of tools for you: a Studio home with your ride at a glance, a Workshop for rides and routes, an offline planner, and Base Camp for settings.</p>
+    <p><b>Time:</b> about an hour, mostly making free accounts. <b>Cost:</b> free. (If you choose Google Maps in step 3, Google asks for a card.) You can stop at any point and come back: what you type in this guide is remembered in this browser.</p>
+    <p class="aside">Stuck anywhere? Each step has an <b>Ask an AI</b> button. It copies a short note describing where you are; paste it into Claude or ChatGPT (free versions are fine) with a screenshot of what you see. For the best help, first attach <a href="../../AI_HELPER.txt" download>AI_HELPER.txt</a> (background on how Ride Studio works) at the start of that chat.</p>
+
+    <h2>Setup: seven steps, in order</h2>
+    <ol class="g-list">
+      <li><a href="copy.html"><b>1. Your own copy of Ride Studio</b><small>Copied to your GitHub account, as your own website</small></a></li>
+      <li><a href="device.html"><b>2. Your tracking device</b><small>Garmin inReach (MapShare) or SPOT</small></a></li>
+      <li><a href="map.html"><b>3. Map and Google key</b><small>The free map or Google Maps, and a key for Drive photos</small></a></li>
+      <li><a href="worker.html"><b>4. Cloudflare Worker</b><small>Ride Studio's engine: stores rides, reads your position</small></a></li>
+      <li><a href="connect.html"><b>5. Connect the website</b><small>One small settings file on GitHub</small></a></li>
+      <li><a href="check.html"><b>6. Check everything</b><small>Tests every piece and says what to fix</small></a></li>
+      <li><a href="first-ride.html"><b>7. Your first ride</b><small>Bookmark Ride Studio, make a ride, test it</small></a></li>
+    </ol>
+
+    <h2 id="optional">Optional, any time later</h2>
+    <ul class="g-list">
+      <li><a href="recorded-tracks.html"><b>Recorded tracks by themselves</b><small>Finished rides added from Garmin Connect or Ride with GPS</small></a></li>
+      <li><a href="one-tap.html"><b>One-tap maps and updates</b><small>Build maps now and Web Update start by themselves</small></a></li>
+      <li><a href="private-map.html"><b>A private map</b><small>Only people with your password can follow</small></a></li>
+    </ul>
+
+    <h2>Information</h2>
+    <ul class="g-list">
+      <li><a href="everything.html"><b>Everything in Ride Studio</b><small>What each page does, with screenshots</small></a></li>
+      <li><a href="updating.html"><b>Updating Ride Studio</b><small>New versions: the website, and the Worker when you like</small></a></li>
+      <li><a href="change.html"><b>Switch a device or service</b><small>New GPS device, a different map or photo source, or finished rides from another service</small></a></li>
+      <li><a href="help.html"><b>Help and feedback</b><small>Ask an AI, report a problem, suggest an idea</small></a></li>
+    </ul>
+    <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612200946"></script>
+<script src="../js/setup.js?v=202612200946"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612200946"></script>
+<script src="../js/feedback-button.js?v=202612200946"></script>
+</body>
+</html>

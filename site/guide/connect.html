@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Connect the website · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612200759" />
+<link rel="stylesheet" href="../css/guide.css?v=202612200946" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="connect.html">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <p class="g-crumb">Setup · step 5</p>
+    <h1><span class="n">5</span> Connect your website to the Worker</h1>
+    <section class="step">
+    <p>One small file on your website holds the Worker's address, plus (Garmin only) your MapShare name for the backup link on your map, so friends can still find you if your map ever has trouble.</p>
+    <ol>
+      <li>Copy the finished file:<br />
+        <pre id="settings-out"></pre>
+        <button class="copy big" data-copy-from="settings-out">Copy the settings file</button></li>
+      <li><a id="edit-link" href="#" target="_blank" rel="noopener"><b>Open settings.js on GitHub</b></a> (opens the editor; sign in if asked). Select everything in it, delete it, and paste.</li>
+      <li>Click <b>Commit changes…</b> and then <b>Commit changes</b> again.</li>
+      <li>Wait about a minute for the website to update.</li>
+    </ol>
+    <button class="ai" data-step="5">Ask an AI</button>
+    </section>
+    <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612200946"></script>
+<script src="../js/setup.js?v=202612200946"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612200946"></script>
+<script src="../js/feedback-button.js?v=202612200946"></script>
+</body>
+</html>

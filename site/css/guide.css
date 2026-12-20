@@ -1,0 +1,69 @@
+/* Setup guide pages (site/guide/): a menu on the left, one topic per page.
+   Builds on setup.css (colours, steps, buttons, tables). */
+.g-shell { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 28px; max-width: 1120px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+.g-main.guide { max-width: 780px; margin: 0; padding: 24px 0 60px; }
+.g-side { position: sticky; top: 0; align-self: start; max-height: 100dvh; overflow-y: auto; padding: 20px 0 24px; }
+.g-menu > summary { display: none; }
+.g-menu nav { display: flex; flex-direction: column; gap: 14px; }
+.g-group h2 { font-size: 0.78rem; font-weight: 700; color: var(--muted); margin: 0 0 4px; padding-left: 10px; display: block; }
+.g-group:first-child h2 { font-size: 1.05rem; color: var(--ink); padding-left: 10px; margin-bottom: 6px; }
+.g-group a { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 0.95rem; line-height: 1.3; }
+.g-group a:hover { background: color-mix(in srgb, var(--blue) 10%, transparent); }
+.g-group a[aria-current="page"] { background: var(--blue); color: #fff; font-weight: 600; }
+.gn { display: inline-flex; width: 22px; height: 22px; flex: 0 0 auto; border-radius: 50%; align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 700; border: 1.5px solid currentColor; }
+.g-home { font-size: 0.9rem; padding: 6px 10px; color: var(--muted); text-decoration: none; }
+.g-crumb { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; font-weight: 600; }
+.g-main h1 { display: flex; align-items: center; gap: 12px; }
+.g-main h1 .n { width: 40px; height: 40px; font-size: 20px; }
+.g-next { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 28px 0 10px; }
+.g-next a { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-decoration: none; color: var(--ink); }
+.g-next a small { color: var(--muted); font-size: 0.82rem; }
+.g-next a span { font-weight: 600; color: var(--blue); }
+.g-next .next { text-align: right; grid-column: 2; }
+.g-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15em), 1fr)); gap: 10px; margin: 10px 0; padding: 0; list-style: none; }
+.g-list li { margin: 0; }
+.g-list a { display: flex; flex-direction: column; height: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-decoration: none; color: var(--ink); }
+.g-list a b { color: var(--blue); }
+.g-list a small { color: var(--muted); font-size: 0.86rem; line-height: 1.4; margin-top: 2px; }
+.g-done { margin-top: 12px; }
+
+/* Phone: the menu folds into a bar at the top. */
+@media (max-width: 899px) {
+  .g-shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .g-side { position: sticky; top: 0; z-index: 5; max-height: none; overflow: visible; padding: env(safe-area-inset-top, 0px) 0 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .g-menu > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; font-weight: 700; list-style: none; cursor: pointer; color: var(--ink); }
+  .g-menu > summary::-webkit-details-marker { display: none; }
+  .g-menu > summary::before { content: "☰"; font-weight: 400; margin-right: 2px; }
+  .g-menu > summary > span:first-child { margin-right: auto; }
+  .g-where { color: var(--muted); font-weight: 500; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .g-menu[open] nav { max-height: calc(100dvh - 60px); overflow-y: auto; padding-bottom: 14px; }
+  .g-main.guide { padding-top: 12px; }
+}
+
+/* Everything in Ride Studio: screenshots with the features beside them. */
+.view-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 4px; }
+.view-pick { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.view-pick button { border: 0; border-radius: 0; min-height: 40px; padding: 0 16px; background: transparent; color: var(--muted); }
+.view-pick button[aria-pressed="true"] { background: var(--blue); color: #fff; }
+[data-view="computer"] [data-in="phone"], [data-view="phone"] [data-in="computer"] { display: none; }
+.f-nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
+.f-nav a { font-size: 0.88rem; padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; color: var(--muted); }
+.tsec { scroll-margin-top: 70px; }
+.tsec h2 { font-size: 1.35rem; display: block; }
+.tsec .lead { color: var(--muted); margin: 0 0 12px; }
+.tgrid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.tgrid ul { margin: 0; padding-left: 1.2em; }
+.tgrid li { margin: 6px 0; }
+.shots { display: flex; align-items: flex-start; gap: 12px; scrollbar-width: none; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+.shots::-webkit-scrollbar { display: none; }
+.shots figure { flex: 0 0 100%; margin: 0; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; }
+.shots button { display: block; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #000; cursor: zoom-in; max-width: 100%; min-height: 0; }
+.shots img { display: block; width: auto; height: auto; max-width: 100%; max-height: 420px; }
+.shots figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 6px; text-align: center; }
+.pager { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--muted); font-size: 0.9rem; }
+.pager button { width: 44px; height: 40px; font-size: 20px; padding: 0; }
+.pager button:disabled { opacity: .35; cursor: default; }
+.tnote { color: var(--muted); font-size: 0.86rem; }
+dialog.zoom { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; background: rgba(5, 10, 8, .96); }
+dialog.zoom img { width: 100%; height: 100%; object-fit: contain; display: block; cursor: zoom-out; }
+@media (max-width: 760px) { .tgrid { grid-template-columns: minmax(0, 1fr); } .shots img { max-height: 60vh; } }

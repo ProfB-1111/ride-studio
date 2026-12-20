@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Your tracking device · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612200759" />
+<link rel="stylesheet" href="../css/guide.css?v=202612200946" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="device.html">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <p class="g-crumb">Setup · step 2</p>
+    <h1><span class="n">2</span> Your tracking device</h1>
+    <section class="step">
+    <p><label for="device"><b>I track with:</b></label>
+      <select id="device">
+        <option value="garmin">Garmin inReach (MapShare)</option>
+        <option value="spot">SPOT (beta)</option>
+      </select></p>
+    <div data-dev="garmin">
+    <p>Your Garmin inReach device sends your position to Garmin. MapShare is Garmin's page for it; Ride Studio reads from it.</p>
+    <ol>
+      <li>Sign in at <a href="https://explore.garmin.com" target="_blank" rel="noopener">explore.garmin.com</a> with your Garmin account.</li>
+      <li>Open <b>Social</b> (or <b>MapShare</b>). Turn MapShare <b>On</b>.</li>
+      <li>Make it public: <b>no password</b>. Ride Studio can't read a MapShare that has a password.</li>
+      <li>Copy your MapShare address, which looks like <code>share.garmin.com/YourName</code>, and paste it here:<br />
+        <input id="mapshare" class="wide" placeholder="share.garmin.com/YourName" /></li>
+      <li>On the device, note your <b>tracking interval</b> (how often it sends your position, for example every 10 minutes). You'll enter the same number when you create a ride.</li>
+    </ol>
+    </div>
+    <div data-dev="spot" hidden>
+    <p class="beta"><b>Beta.</b> SPOT support is new and hasn't been tried with a real SPOT yet. If you use it, please tell us how it went with <span class="feedback-links"></span>.</p>
+    <p>Your SPOT sends your position to SPOT's servers. An <b>XML Feed</b> is SPOT's way of sharing it; Ride Studio reads from it.</p>
+    <ol>
+      <li>Sign in to your SPOT account at <a href="https://www.findmespot.com" target="_blank" rel="noopener">findmespot.com</a> (<b>Sign in</b>, top right).</li>
+      <li>Open <b>Settings &amp; Billing</b>, scroll down to <b>XML Feed</b> and click <b>View/Edit</b> → <b>Create XML Feed</b>.</li>
+      <li>Give it any name, choose your SPOT, and tick every kind of message (tracking, OK, custom and so on). Leave it <b>public</b>: SPOT doesn't let you take a password off a feed later.</li>
+      <li>Click <b>Create</b>, then <b>View Details</b> next to the new feed. Copy the <b>XML Feed ID</b> (about 33 letters and numbers) and paste it here:<br />
+        <input id="spot" class="wide" placeholder="0onlLopfoM4bG5jXvWRE8H0Obd0oMxMBq" /></li>
+      <li>On the SPOT, note your <b>tracking interval</b> (for example every 10 minutes). You'll enter the same number when you create a ride.</li>
+    </ol>
+    </div>
+    <button class="ai" data-step="2">Ask an AI</button>
+    </section>
+    <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612200946"></script>
+<script src="../js/setup.js?v=202612200946"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612200946"></script>
+<script src="../js/feedback-button.js?v=202612200946"></script>
+</body>
+</html>

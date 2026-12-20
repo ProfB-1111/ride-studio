@@ -42,7 +42,7 @@
       box.append(" · ", d);
     });
   }
-  const url = new URL(/\/plan\//.test(location.pathname) ? "../version.json" : "version.json", location.href);
+  const url = new URL(/\/(plan|guide)\//.test(location.pathname) ? "../version.json" : "version.json", location.href);
   fill("");
   fetch(url, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((v) => v && fill(v.version)).catch(() => {});
 })();

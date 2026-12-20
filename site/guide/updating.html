@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Updating Ride Studio · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612200759" />
+<link rel="stylesheet" href="../css/guide.css?v=202612200946" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="updating.html">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <p class="g-crumb">Information</p>
+    <h1>Updating Ride Studio</h1>
+    <section class="step">
+    <p>Now and then there may be fixes or new features. When there are, <b>Base Camp</b> (the gear on Studio) shows a note at the top with what's new. There are two kinds of update, and you choose:</p>
+    <ul>
+      <li><b>Web Update</b>: tap <b>Web Update</b>, wait about 2 minutes, reload. That's all.</li>
+      <li><b>Worker Update</b> (some versions): tap <b>Web and Worker Update</b> instead. It does the Web Update, then shows three short steps: copy the new Worker code, paste it into your Worker in Cloudflare and Deploy, then tap <b>Check</b>. If you'd rather do the Worker Update later, tap <b>Web Update</b> (or <b>Later</b> on the steps): everything else works, and a short <b>Worker Update</b> note waits in Base Camp, listing what needs it.</li>
+    </ul>
+    <p><b>Version numbers</b> say which kind: the last digit counts Web Updates (1.0.1 → 1.0.2) and the middle digit counts Worker Updates (1.0.2 → 1.1.2).</p>
+    <p>Updates never touch your rides, photos or Cloudflare settings, or your <code>site/settings.js</code>. Before each update your current version is saved on GitHub, and if something seems wrong afterwards, on GitHub <b>Actions</b> → <b>Undo last update</b> → <b>Run workflow</b> puts it back.</p>
+    <p>Found a problem, or have an idea? Tap <b>Feedback</b> at the bottom of any Ride Studio page. More in <a href="help.html">Help and feedback</a>.</p>
+    <p class="hint">Without the optional <a href="one-tap.html">one-tap token</a>, <b>Web Update</b> opens GitHub's page for it: tap <b>Run workflow</b> there. If your copy's <b>Actions</b> tab asks you to enable workflows, say yes.</p>
+    </section>
+    <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612200946"></script>
+<script src="../js/setup.js?v=202612200946"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612200946"></script>
+<script src="../js/feedback-button.js?v=202612200946"></script>
+</body>
+</html>

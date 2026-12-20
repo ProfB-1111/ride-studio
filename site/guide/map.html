@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Map and Google key · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612200759" />
+<link rel="stylesheet" href="../css/guide.css?v=202612200946" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="map.html">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <p class="g-crumb">Setup · step 3</p>
+    <h1><span class="n">3</span> Choose your map, and get a Google key</h1>
+    <section class="step">
+    <p>Pick the kind of map Ride Studio shows. You can switch later by changing one setting in step 4.</p>
+    <div class="choice">
+      <label class="opt"><input type="radio" name="maps" value="free" checked />
+        <span><b>Free map</b> (simplest). Terrain and street maps from OpenStreetMap. No card, no billing account. <a href="../free-map-demo.html" target="_blank" rel="noopener">See the free map ↗</a></span></label>
+      <label class="opt"><input type="radio" name="maps" value="google" />
+        <span><b>Google Maps</b>. Familiar look; zoom in to see hotels, shops and restaurants. A little more setup, and Google needs a card on file, though a personal tracker stays inside Google's free monthly allowance. <a href="https://www.google.com/maps/@44.2905,-121.5487,15z" target="_blank" rel="noopener">See Google Maps ↗</a></span></label>
+    </div>
+    <p>Photos come from either a <b>Google Drive folder</b> (preferred and tested; works from Android or iPhone) or an <b>iCloud Shared Album</b> (beta, for iPhone and iPad users). Google Drive needs a free Google "key" (no card needed for that part), made below. With the free map, if you'll use iCloud for photos, or want no photos, you can skip this step.</p>
+    <ol>
+      <li>Open <a href="https://console.cloud.google.com" target="_blank" rel="noopener">console.cloud.google.com</a> and sign in with your Google account.</li>
+      <li>At the top, click the project menu → <b>New project</b>. Name it <code>Ride Studio</code> → <b>Create</b>, then make sure it's selected at the top.</li>
+      <li class="g-only">Menu ☰ → <b>Billing</b> → link a billing account (this is where the card goes).</li>
+      <li>Menu ☰ → <b>APIs &amp; Services</b> → <b>Library</b>. Search for and <b>Enable</b>:<br />
+        <span class="copyline"><code>Google Drive API</code><button class="copy" data-copy="Google Drive API">Copy</button></span>
+        <span class="g-only"><br /><span class="copyline"><code>Maps JavaScript API</code><button class="copy" data-copy="Maps JavaScript API">Copy</button></span>
+        <br /><span class="copyline"><code>Places API (New)</code><button class="copy" data-copy="Places API (New)">Copy</button></span> (search on the Go somewhere page; pick the one that says <b>(New)</b>)
+        <br />Optional: <span class="copyline"><code>Map Tiles API</code><button class="copy" data-copy="Map Tiles API">Copy</button></span> lets the planner show Google's map while you have signal (it switches to OpenStreetMap offline). Skip it to keep the planner on OpenStreetMap.</span></li>
+      <li><b>APIs &amp; Services</b> → <b>Credentials</b> → <b>Create credentials</b> → <b>API key</b>. Copy the key it shows and paste it here:<br />
+        <input id="gkey" class="wide" placeholder="AIza…" /></li>
+      <li>Click the key's name to edit it, so only your website can use it:
+        <ul>
+          <li><b>Application restrictions</b> → <b>Websites</b> → <b>Add</b>, and paste:<br />
+            <span class="copyline"><code id="referrer">https://YOUR-GITHUB-NAME.github.io/*</code><button class="copy" data-copy-from="referrer">Copy</button></span></li>
+          <li><b>API restrictions</b> → <b>Restrict key</b> → tick <b>Google Drive API</b><span class="g-only">, <b>Maps JavaScript API</b> and <b>Places API (New)</b> (and <b>Map Tiles API</b> if you turned it on)</span>.</li>
+          <li><b>Save</b>.</li>
+        </ul></li>
+      <li class="g-only">Wise: <b>Billing</b> → <b>Budgets &amp; alerts</b> → <b>Create budget</b>. Google walks you through four parts:
+        <ul>
+          <li><b>Define:</b> choose <b>Alerts only</b> (not <i>Spend cap enforcement</i>: it covers only some services and pauses them when reached). Name it <code>Ride Studio</code> → <b>Next</b>.</li>
+          <li><b>Scope:</b> leave as it is → <b>Next</b>.</li>
+          <li><b>Amount:</b> a specified amount of <code>5</code> (dollars) → <b>Next</b>.</li>
+          <li><b>Actions:</b> keep the email alerts → <b>Finish</b>.</li>
+        </ul>
+        A personal tracker stays inside Google's free monthly allowance; this only emails you if something unexpected happens.</li>
+    </ol>
+    <button class="ai" data-step="3">Ask an AI</button>
+    </section>
+    <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612200946"></script>
+<script src="../js/setup.js?v=202612200946"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612200946"></script>
+<script src="../js/feedback-button.js?v=202612200946"></script>
+</body>
+</html>

@@ -11,14 +11,14 @@ Pages you get:
 - **Ride Studio**: one page linking every page and service; bookmark it (`site/studio.html`)
 - **Route workshop**: load GPX files, then split, join, reverse, trim, recolour and add notes, and download them as tracks (for your Garmin) or routes (for MapShare); works on its own, and can send routes straight into a ride once you're signed in on Base Camp (`site/routes.html`)
 - **Go somewhere**: search for a place (or tap the map) and get bike routes from BRouter, with distance and climbing, as a GPX for your GPS; uses Google search with a Google Maps key, OpenStreetMap search otherwise (`site/go.html`)
-- **Setup guide**: step-by-step instructions with copy buttons and a "Check my setup" button (`site/setup.html`)
+- **Setup guide**: step-by-step instructions with copy buttons and a "Check my setup" button (`site/guide/`)
 
 ## Getting started
 
 1. Click the green **Use this template** button at the top of this page → **Create a new repository**. Name it (for example `ride-studio`), keep it **Public**, and click **Create repository**.
 2. In your new repository: **Settings** → **Pages** → under *Branch* choose **main** and **/ (root)** → **Save**.
 3. Wait about a minute, then open the setup guide in your browser:
-   `https://YOUR-GITHUB-NAME.github.io/YOUR-REPOSITORY-NAME/site/setup.html`
+   `https://YOUR-GITHUB-NAME.github.io/YOUR-REPOSITORY-NAME/site/guide/`
 
 The setup guide takes it from there. If you use an AI helper (Claude, ChatGPT), attach `AI_HELPER.txt` from this repository at the start of the chat so it knows how the tracker works.
 
@@ -57,7 +57,7 @@ On a phone, open Base Camp → Tools and settings and tap **Install the Ride Stu
 
 ## Changing a service later
 
-Switching from Garmin to SPOT, from the free map to Google Maps, between photo sources, or between Garmin Connect and Ride with GPS doesn't mean setting up again: Base Camp → **Change a service** (or `setup.html#change`) shows what your tracker uses now and only the steps to switch, including which old settings to delete.
+Switching from Garmin to SPOT, from the free map to Google Maps, between photo sources, or between Garmin Connect and Ride with GPS doesn't mean setting up again: Base Camp → **Switch a device or service** (or `site/guide/change.html`) shows what your Ride Studio uses now and only the steps to switch, including which old settings to delete.
 
 ## Feedback
 

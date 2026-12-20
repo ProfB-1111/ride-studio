@@ -80,6 +80,11 @@
   .update-note .tag.easy { color: #57c27a; }
   .update-note .tag.two { color: #e0a43a; }
   .update-note .row { margin-top: 8px; }
+  .update-note.slim { padding-block: 8px; }
+  .upd-part { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+  .upd-part h4 { margin: 0 0 4px; font-size: 0.98rem; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .upd-part .tag { margin-left: 0; }
+  .update-note .linkish { font: inherit; background: none; border: 0; padding: 0; min-height: 0; color: #e0a43a; text-decoration: underline; cursor: pointer; }
   .token-note ol { margin: 6px 0 0; padding-left: 20px; }
   .banner { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 0.95rem; }
   .sketch { width: 100%; height: 190px; background: #0f1314; border: 1px solid var(--line); border-radius: 10px; display: block; }
@@ -152,7 +157,11 @@
   .tool-list a:first-child, .tool-list a[hidden] + a { border-top: 0; }
   .tool-list a span { font-weight: 600; }
   .tool-list a small { color: var(--muted); font-size: 0.82rem; }
+  #view-ride.is-new > :not(.back):not(h1):not(#ride-banner):not(#ride-form) { display: none; }
+  #view-ride.is-new #ride-banner { color: var(--muted); font-size: 0.9rem; }
   .tool-list a:hover { background: #232b2e; }
+  .tools-sub { margin: 20px 0 2px; font-size: 1rem; }
+  .tools-hint { margin: 0; }
   @media (max-width: 420px) { .tools .follow { grid-template-columns: 1fr; justify-items: start; } .next-ride .nr-grid { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); } }
   .at-switch { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 6px 0 8px; }
   .at-sw { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
@@ -198,11 +207,7 @@
     <div id="update-note" class="banner update-note" hidden></div>
     <div id="token-note" class="banner token-note" hidden></div>
     <section id="next-ride" class="next-ride" hidden></section>
-    <div class="row rides-h" style="justify-content:space-between;align-items:center">
-      <h2 style="margin:0">Rides</h2>
-      <button id="btn-new" class="primary small" type="button">New ride</button>
-    </div>
-    <div id="ride-cards"></div>
+    <div id="ride-cards" hidden></div><button id="btn-new" type="button" hidden></button>
     <div id="import-box"></div>
 
     <div class="privacy" id="privacy">
@@ -239,11 +244,15 @@
       <nav class="tool-list" aria-label="Tools">
         <a href="#" data-rs-install="rider" hidden><span>Install the Ride Studio app</span><small>Tabs for Studio, Map, Album, Plan, Workshop and Go (Base Camp is the gear on Studio)</small></a>
         <a data-mapshare-link href="https://share.garmin.com/" target="_blank" rel="noopener"><span>Garmin MapShare ↗</span><small>Garmin's own page, the backup</small></a>
-        <a href="setup.html#change"><span>Change a service</span><small>Switch your tracker, map, photos or recorded tracks</small></a>
-        <a href="setup.html"><span>Setup guide</span><small>Step-by-step setup, and everything your tracker can do</small></a>
-        <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener"><span>Cloudflare ↗</span><small>Your Worker: settings, passwords, storage</small></a>
-        <a id="github-link" href="https://github.com/" target="_blank" rel="noopener"><span>Your GitHub copy ↗</span><small>Your tracker's files, settings.js and updates</small></a>
-        <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener"><span>Google keys ↗</span><small>Only if you added Google maps or photos</small></a>
+        <a href="guide/change.html"><span>Switch a device or service</span><small>New GPS device (Garmin inReach or SPOT), a different map (free or Google), photos from Google Drive or iCloud, or finished rides from Garmin Connect or Ride with GPS. Shows only the steps to switch; your rides stay.</small></a>
+        <a href="guide/"><span>Help and setup guide</span><small>Every setup step, optional extras, updating, and what each page does, with Check my setup to test everything again</small></a>
+      </nav>
+      <h3 class="tools-sub">Your accounts</h3>
+      <p class="hint tools-hint">Where Ride Studio's parts live. Each opens on its own site.</p>
+      <nav class="tool-list" aria-label="Your accounts">
+        <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener"><span>Cloudflare ↗</span><small>Your Worker: its settings, secret keys and ride storage</small></a>
+        <a id="github-link" href="https://github.com/" target="_blank" rel="noopener"><span>GitHub ↗</span><small>Your Ride Studio's website files, settings.js and offline map builds</small></a>
+        <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener"><span>Google Cloud ↗</span><small>Your Google key, only if you use Google maps or Drive photos</small></a>
       </nav>
       <p class="hint">Send feedback: <span class="feedback-links"></span></p>
       <p class="hint"><span id="kit-version"></span> <button id="btn-logout" class="back" type="button" style="font:inherit;color:var(--alt);text-decoration:underline">Sign out</button></p>
@@ -252,7 +261,7 @@
 
   <!-- Ride editor -->
   <section id="view-ride" hidden>
-    <button class="back" type="button" id="btn-back">‹ All rides</button>
+    <button class="back" type="button" id="btn-back">‹ Base Camp</button>
     <h1 id="ride-title">Ride</h1>
     <div id="ride-banner" class="banner"></div>
 
@@ -290,7 +299,6 @@
     <div id="route-list" style="margin-top:10px"></div>
     <div class="row">
       <span class="btn file-btn small">Add route files (GPX, KML)<input id="route-file" type="file" multiple accept=".gpx,.kml,.geojson,.json,application/gpx+xml,application/vnd.google-earth.kml+xml" /></span>
-      <a id="workshop-link" class="btn small" href="routes.html" style="text-decoration:none;display:inline-flex;align-items:center">Edit, split or join in the Route workshop</a>
     </div>
     <p id="route-msg" class="hint"></p>
     <p class="hint">Routes without elevation in the file get it looked up automatically (Copernicus DEM GLO-90 via <a href="https://open-meteo.com/">Open-Meteo</a>).</p>
@@ -342,12 +350,13 @@
 <script src="js/geo.js?v=202612142344"></script>
 <script src="js/progress.js?v=202612160407"></script>
 <script src="js/fit.js?v=202612191016"></script>
-<script src="js/admin.js?v=202612200548"></script>
-<script src="js/feedback.js?v=202612180529"></script>
+<script src="js/admin.js?v=202612200946"></script>
+<script src="js/feedback.js?v=202612200946"></script>
 <script src="js/units.js?v=202612191340"></script>
 <script src="js/vendor/qrcode.js?v=202612190440"></script>
 <script src="js/follow-qr.js?v=202612191315"></script>
   <script src="js/ios.js?v=202612181140"></script>
-<script src="js/app.js?v=202612200342"></script>
+<script src="js/app.js?v=202612200946"></script>
+<script src="js/feedback-button.js?v=202612200946"></script>
 </body>
 </html>

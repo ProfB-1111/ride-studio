@@ -339,18 +339,37 @@
   // map: the plain drawing stays.
   const MAPS = { list: [], archives: null, gen: 0 };
   const mapsOk = () => typeof maplibregl !== "undefined" && typeof pmtiles !== "undefined" && typeof basemaps !== "undefined";
+  // Why the last try showed no map (shown as the drawing's tooltip on a
+  // computer, to help find the cause).
+  MAPS.why = [];
+  async function openArchive(url, name, cache) {
+    const fromBlob = (blob) => new pmtiles.PMTiles(new pmtiles.FileSource(new File([blob], name)));
+    const hit = cache && (await cache.match(url));
+    if (hit) return fromBlob(await hit.blob());
+    if (net.offline) return null;
+    // Online: read just the parts needed (HTTP ranges).
+    try { const a = new pmtiles.PMTiles(url); await a.getHeader(); return a; } catch (e) { MAPS.why.push(`ranges: ${e.message}`); }
+    // Some connections and browsers refuse ranges through the Worker: fetch
+    // the whole extract once instead, and keep it where the planner keeps its
+    // maps (so the planner and the next visit use it too).
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(res.status === 404 ? "no map built for this route yet" : `map file: error ${res.status}`);
+    const blob = await res.blob();
+    if (cache) cache.put(url, new Response(blob, { headers: { "Content-Type": "application/octet-stream" } })).catch(() => {});
+    return fromBlob(blob);
+  }
   async function mapArchives() {
     if (MAPS.archives) return MAPS.archives;
     let cache = null;
     try { cache = await caches.open("plan-data-v1"); } catch (e) { /* no Cache Storage */ }
     const out = [];
+    MAPS.why = [];
     for (const r of S.routes) {
       const url = `${API}/tiles/${S.ride.id}--${r.meta.id}.pmtiles`;
       try {
-        const hit = cache && (await cache.match(url));
-        const a = hit ? new pmtiles.PMTiles(new pmtiles.FileSource(new File([await hit.blob()], `${S.ride.id}--${r.meta.id}.pmtiles`))) : net.offline ? null : new pmtiles.PMTiles(url);
+        const a = await openArchive(url, `${S.ride.id}--${r.meta.id}.pmtiles`, cache);
         if (a) { await a.getHeader(); out.push(a); }
-      } catch (e) { /* no map built for this route yet */ }
+      } catch (e) { MAPS.why.push(`${r.meta.name || r.meta.id}: ${e.message}`); }
     }
     return (MAPS.archives = out);
   }
@@ -382,9 +401,11 @@
     MAPS.list.forEach((m) => { try { m.remove(); } catch (e) { /* gone */ } });
     MAPS.list = [];
     const boxes = [...document.querySelectorAll("[data-minimap]")];
-    if (!boxes.length || !mapsOk() || !S.R) return;
+    const noMap = (why) => boxes.forEach((b) => (b.title = `Map not shown: ${why}`));
+    if (!boxes.length || !S.R) return;
+    if (!mapsOk()) return noMap("the map library didn't load (blocked or no signal)");
     const archives = await mapArchives();
-    if (!archives.length) return; // no map saved or built: keep the drawings
+    if (!archives.length) return noMap(MAPS.why.join("; ") || (net.offline ? "offline, and the planner hasn't saved this route's map" : "no map for this ride's routes")); // keep the drawings
     if (!MAPS.proto) { maplibregl.addProtocol("studiomap", studioProtocol); MAPS.proto = true; }
     const gen = ++MAPS.gen;
     const R = S.R;
@@ -419,7 +440,7 @@
           ],
         };
         const map = new maplibregl.Map({ container: holder, style, bounds: [[minX, minY], [maxX, maxY]], fitBoundsOptions: { padding: 22 }, interactive: false, attributionControl: { compact: true }, fadeDuration: 0 });
-        map.on("load", () => box.classList.add("has-map"));
+        map.on("load", () => { box.classList.add("has-map"); box.removeAttribute("title"); });
         map.on("error", (e) => { (window.__studioMapErrors = window.__studioMapErrors || []).push(String(e && e.error && e.error.message || e)); });
         MAPS.list.push(map);
       } catch (e) { holder.remove(); } // no WebGL: the drawing stays
@@ -468,7 +489,7 @@
   const S = {};
 
   async function load() {
-    if (!API) return empty('This tracker isn\'t connected yet. Open the <a href="setup.html">setup guide</a>.');
+    if (!API) return empty('Ride Studio isn\'t connected yet. Open the <a href="guide/">setup guide</a>.');
     let cfg = null;
     try { cfg = await getJson(`${API}/config`); } catch (e) { /* offline with nothing saved yet */ }
     if (cfg?.private && !net.offline && window.trackerUnlock) await window.trackerUnlock(cfg);
@@ -476,7 +497,7 @@
     try { rides = await getJson(`${API}/rides`); } catch (e) {
       return empty(net.offline ? "No signal, and nothing saved on this phone yet. Open Ride Studio once with signal and it keeps the ride for offline use." : `Couldn't load your rides (${esc(e.message)}).`);
     }
-    if (!rides.length) return empty('No rides yet. Plan one in <a href="admin.html">Base Camp</a>.');
+    if (!rides.length) return empty('No rides yet. Make one in the <a href="routes.html">Workshop</a>: + New ride.');
     const st = (r) => (r.archived ? "archived" : r.startUtc && Date.parse(r.startUtc) <= Date.now() ? "live" : "planned");
     const want = new URLSearchParams(location.search).get("ride");
     const pick = rides.find((r) => r.id === want)
@@ -583,7 +604,7 @@
     setNet();
     if (!S.R) {
       $("ride-pill").hidden = true;
-      $("cards").innerHTML = `<div class="empty">This ride has no route yet. Add one in <a href="admin.html">Base Camp</a> or the <a href="routes.html">Route workshop</a>.</div>`;
+      $("cards").innerHTML = `<div class="empty">This ride has no route yet. Add one in the <a href="routes.html">Workshop</a> and Send to Public Map.</div>`;
       return;
     }
     if (ride.status === "live") renderLive();
@@ -863,7 +884,7 @@
     if (at) Object.values(at).forEach((s) => {
       const n = (s.pending || []).length;
       if (n) items.push([`${n} recorded ${n === 1 ? "ride" : "rides"} from ${s.label} waiting to be added`, "Open Base Camp ›", "admin.html"]);
-      if (s.error && s.connected !== false) items.push([`${s.label}: ${s.error}`, "How to fix ›", "setup.html#autotrack"]);
+      if (s.error && s.connected !== false) items.push([`${s.label}: ${s.error}`, "How to fix ›", "guide/recorded-tracks.html"]);
     });
     const newer = (x, y) => { const a = String(x).split(".").map(Number), b = String(y).split(".").map(Number); for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); return false; };
     if (mine && latest && newer(latest.version, mine.version)) items.push([`Update available: version ${latest.version}`, "Open Base Camp ›", "admin.html"]);

@@ -1,0 +1,278 @@
+/**
+ * feedback-button.js — a small "Feedback" button at the bottom of every Ride
+ * Studio page (rider pages; on the shared map and album only for the rider).
+ *
+ * Opens a short form: what kind (not working / idea / setup help), what
+ * happened, and an optional screenshot (taken of this page, or a picture you
+ * choose). Send posts it to Evan's feedback Worker (ride-studio-feedback),
+ * which files it as an issue on github.com/ProfB-1111/ride-studio with the
+ * details that help: Ride Studio version, page, phone or computer, browser,
+ * app or browser tab, screen size, online or not. The rider needs no GitHub
+ * account. If that can't be reached, the GitHub form is the fallback, filled
+ * in the same way. Nothing private is sent: no passwords, keys or Worker
+ * address.
+ */
+(function () {
+  "use strict";
+  const KIT = "ProfB-1111/ride-studio";
+  const RELAY = "https://ride-studio-feedback.benej435.workers.dev/feedback";
+  const H2C = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
+  const script = document.currentScript;
+  const base = new URL("../", script ? script.src : location.href).href; // the site/ folder
+  const rel = location.href.startsWith(base) ? location.href.slice(base.length).split(/[?#]/)[0] : location.pathname;
+  const ss = (k) => { try { return sessionStorage.getItem(k) || ""; } catch (e) { return ""; } };
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+  // Followers on the shared map and album don't get it; the rider does.
+  const followerPage = /^(index\.html)?(\?|$)|^album\.html/.test(rel);
+  if (followerPage && ss("rs.app") !== "rider") return;
+  if (window.top !== window) return; // inside a friend's Ride Studio: theirs to show
+
+  const PAGES = [
+    [/^studio\.html/, "Ride Studio page", "Studio"],
+    [/^admin\.html/, "Base Camp (admin page)", "Base Camp"],
+    [/^routes\.html/, "Route workshop", "Workshop"],
+    [/^plan\//, "Offline planner", "Planner"],
+    [/^go\.html/, "Not sure", "Go somewhere"],
+    [/^album\.html/, "Photo album", "Photo album"],
+    [/^(setup\.html|guide\/)/, "Setup guide", "Setup guide"],
+    [/^(index\.html)?(\?|$)/, "Live map", "Live map"],
+  ];
+  const page = PAGES.find(([re]) => re.test(rel)) || [null, "Not sure", document.title || rel];
+
+  function browser() {
+    const ua = navigator.userAgent;
+    const os = /iPhone|iPad/.test(ua) ? (/iPad/.test(ua) ? "iPad" : "iPhone") : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "";
+    const m = ua.match(/(Edg|OPR|SamsungBrowser|Firefox|CriOS|FxiOS|Chrome|Version)\/(\d+)/);
+    const names = { Edg: "Edge", OPR: "Opera", SamsungBrowser: "Samsung Internet", CriOS: "Chrome", FxiOS: "Firefox", Version: "Safari" };
+    const name = m ? `${names[m[1]] || m[1]} ${m[2]}` : "Browser";
+    return os ? `${name} on ${os}` : name;
+  }
+  const phoneOrComputer = () => (/iPhone|Android.*Mobile/.test(navigator.userAgent) ? "Phone" : /iPad|Android/.test(navigator.userAgent) ? "Tablet" : "Computer");
+
+  let version = "";
+  fetch(new URL("version.json", base).href, { cache: "no-cache" }).then((r) => r.json()).then((v) => (version = v.version || "")).catch(() => {});
+
+  // ---------- the button, at the end of the page ----------
+  const css = document.createElement("style");
+  css.textContent = `
+    .rs-fb-foot { display: flex; justify-content: center; padding: 14px 16px 18px; }
+    .rs-fb-btn { display: inline-flex; align-items: center; gap: 6px; font: 600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; color: #9fb0a8; background: transparent; border: 1px solid #3a4448; border-radius: 999px; padding: 8px 14px; min-height: 36px; cursor: pointer; }
+    .rs-fb-btn:hover, .rs-fb-btn:focus-visible { color: #eef0ea; border-color: #6b7a74; outline: none; }
+    dialog.rs-fb { width: min(460px, calc(100vw - 20px)); max-height: calc(100dvh - 20px); border: 0; border-radius: 16px; padding: 18px; background: #161d20; color: #eef0ea; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+    dialog.rs-fb::backdrop { background: rgba(0,0,0,.55); }
+    .rs-fb h2 { margin: 0 0 4px; font-size: 1.15rem; }
+    .rs-fb .sub { margin: 0 0 12px; color: #9fb0a8; font-size: .88rem; }
+    .rs-fb .kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+    .rs-fb .kinds button { font: 600 13px system-ui, sans-serif; min-height: 40px; border-radius: 10px; border: 1px solid #3a4448; background: #1d262a; color: #cfd8d3; cursor: pointer; padding: 4px 6px; }
+    .rs-fb .kinds button[aria-pressed="true"] { background: #ff6a2b; border-color: #ff6a2b; color: #1a0f08; }
+    .rs-fb textarea { width: 100%; box-sizing: border-box; min-height: 110px; font: 15px/1.4 system-ui, sans-serif; color: #eef0ea; background: #0f1517; border: 1px solid #3a4448; border-radius: 10px; padding: 10px; resize: vertical; }
+    .rs-fb .shot { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
+    .rs-fb .shot button, .rs-fb .shot label, .rs-fb .row button { font: 600 13px system-ui, sans-serif; min-height: 38px; border-radius: 9px; border: 1px solid #3a4448; background: #1d262a; color: #eef0ea; cursor: pointer; padding: 0 12px; display: inline-flex; align-items: center; }
+    .rs-fb .shot input { display: none; }
+    .rs-fb .preview { display: none; margin: 6px 0; }
+    .rs-fb .preview.on { display: block; }
+    .rs-fb .preview img { max-width: 100%; max-height: 180px; border-radius: 8px; border: 1px solid #3a4448; display: block; }
+    .rs-fb details { margin: 8px 0; font-size: .85rem; color: #9fb0a8; }
+    .rs-fb details dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin: 6px 0 0; }
+    .rs-fb details dd { margin: 0; color: #cfd8d3; overflow-wrap: anywhere; }
+    .rs-fb .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+    .rs-fb .row .go { background: #ff6a2b; border-color: #ff6a2b; color: #1a0f08; }
+    .rs-fb .msg { font-size: .85rem; color: #ffcf7a; min-height: 1.2em; margin-top: 6px; }
+    .rs-fb .note { font-size: .8rem; color: #9fb0a8; margin: 6px 0 0; }
+    .rs-fb .msg.ok { color: #8fe0a8; }
+    .rs-fb.sent [data-cancel], .rs-fb.sent .note { display: none; }
+    .rs-fb .msg a, .rs-fb .note a { color: #ffb68f; }
+    .rs-fb .row button[disabled] { opacity: .55; cursor: default; }
+  `;
+  document.head.appendChild(css);
+
+  function addButton() {
+    if (document.querySelector(".rs-fb-foot")) return;
+    const foot = document.createElement("div");
+    foot.className = "rs-fb-foot";
+    foot.innerHTML = '<button type="button" class="rs-fb-btn" aria-haspopup="dialog"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Feedback</button>';
+    foot.querySelector("button").addEventListener("click", openForm);
+    // Inside the page's own scrolling area where there is one (the planner's
+    // sheet, Studio's main column), else at the end of the page.
+    const host = document.querySelector("main#home") || document.querySelector(".sheet") || document.querySelector("aside.panel") || document.body;
+    host.appendChild(foot);
+  }
+
+  // ---------- the form ----------
+  const KINDS = [
+    ["bug", "Not working", "1-bug.yml"],
+    ["idea", "Idea", "2-idea.yml"],
+    ["help", "Setup help", "3-setup-help.yml"],
+  ];
+  let shot = null; // { blob, url }
+
+  function details() {
+    return [
+      ["Ride Studio", version || "unknown"],
+      ["Page", page[2]],
+      ["Device", phoneOrComputer()],
+      ["Browser", browser()],
+      ["Opened as", standalone ? "installed app" : "browser tab"],
+      ["Screen", `${screen.width}×${screen.height}, window ${innerWidth}×${innerHeight}`],
+      ["Connection", navigator.onLine ? "online" : "offline"],
+    ];
+  }
+
+  function openForm() {
+    let d = document.querySelector("dialog.rs-fb");
+    if (!d) d = build();
+    const dl = d.querySelector("dl");
+    dl.innerHTML = "";
+    details().forEach(([k, v]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; dl.append(dt, dd); });
+    d.querySelector(".msg").textContent = "";
+    d.showModal ? d.showModal() : d.setAttribute("open", "");
+  }
+
+  function build() {
+    const d = document.createElement("dialog");
+    d.className = "rs-fb";
+    d.setAttribute("aria-label", "Send feedback");
+    d.innerHTML = `<h2>Feedback</h2><p class="sub">Goes straight to Evan, who makes Ride Studio. It's posted publicly on GitHub, so never include passwords, keys or your Worker address, and check the screenshot doesn't show them.</p>
+      <div class="kinds" role="group" aria-label="What kind">${KINDS.map(([k, l], i) => `<button type="button" data-kind="${k}" aria-pressed="${i === 0}">${l}</button>`).join("")}</div>
+      <textarea placeholder="What happened, or what would you like? Steps to see it help a lot." aria-label="Your comments"></textarea>
+      <div class="shot"><button type="button" data-shot>Screenshot this page</button><label>Choose a picture<input type="file" accept="image/*"></label><button type="button" data-clear hidden>Remove picture</button></div>
+      <div class="preview"><img alt="Screenshot to attach"></div>
+      <details><summary>Details added for you</summary><dl></dl></details>
+      <div class="msg" aria-live="polite"></div>
+      <div class="row"><button type="button" data-cancel>Cancel</button><button type="button" class="go" data-send>Send</button></div>
+      <p class="note">Have a GitHub account? You can also <a href="#" data-go>use the form on GitHub</a> instead.</p>`;
+    document.body.appendChild(d);
+    let kind = "bug";
+    d.querySelectorAll("[data-kind]").forEach((b) => b.addEventListener("click", () => {
+      kind = b.dataset.kind;
+      d.querySelectorAll("[data-kind]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    }));
+    const say = (t) => (d.querySelector(".msg").textContent = t);
+    const setShot = (blob) => {
+      if (shot) URL.revokeObjectURL(shot.url);
+      shot = blob ? { blob, url: URL.createObjectURL(blob) } : null;
+      d.querySelector(".preview img").src = shot ? shot.url : "";
+      d.querySelector(".preview").classList.toggle("on", !!shot);
+      d.querySelector("[data-clear]").hidden = !shot;
+    };
+    d.querySelector("input[type=file]").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) setShot(f); e.target.value = ""; });
+    d.querySelector("[data-clear]").addEventListener("click", () => setShot(null));
+    d.querySelector("[data-shot]").addEventListener("click", async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      say("Taking the screenshot…");
+      try {
+        if (typeof html2canvas !== "function") await new Promise((ok, no) => { const s = document.createElement("script"); s.src = H2C; s.onload = ok; s.onerror = () => no(new Error("needs signal the first time")); document.head.appendChild(s); });
+        d.close();
+        await new Promise((r) => setTimeout(r, 150));
+        const canvas = await html2canvas(document.body, { backgroundColor: getComputedStyle(document.body).backgroundColor || "#111", useCORS: true, logging: false, x: scrollX, y: scrollY, width: innerWidth, height: innerHeight, scale: Math.min(2, devicePixelRatio || 1), ignoreElements: (el) => el.classList?.contains("rs-fb") });
+        const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+        setShot(blob);
+        d.showModal();
+        say("Maps can come out blank in this kind of screenshot; if so, use your phone's own screenshot and Choose a picture.");
+      } catch (err) {
+        if (!d.open) d.showModal();
+        say(`Couldn't take it (${err.message}). Use your phone's own screenshot and Choose a picture.`);
+      }
+      b.disabled = false;
+    });
+    d.querySelector("[data-cancel]").addEventListener("click", () => d.close());
+    d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+    const sayHtml = (h, ok) => { const m = d.querySelector(".msg"); m.innerHTML = h; m.classList.toggle("ok", !!ok); };
+    d.addEventListener("close", () => { d.classList.remove("sent"); d.querySelector("[data-send]").textContent = "Send"; });
+    d.querySelector("[data-send]").addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      if (d.classList.contains("sent")) { d.close(); return; }
+      const text = d.querySelector("textarea").value.trim();
+      if (!text) { say("Write a line or two first."); d.querySelector("textarea").focus(); return; }
+      btn.disabled = true;
+      sayHtml("Sending…");
+      try {
+        const image = shot ? await smallJpeg(shot.blob) : undefined;
+        const res = await fetch(RELAY, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: kind === "help" ? "setup" : kind, text, page: page[2], version, details: Object.fromEntries(details().slice(2)), image }),
+        });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(out.error || `error ${res.status}`);
+        sayHtml(`✓ Sent, thank you. <a href="${String(out.url).replace(/"/g, "")}" target="_blank" rel="noopener">See it on GitHub</a> (replies show there).`, true);
+        d.querySelector("textarea").value = "";
+        setShot(null);
+        // Done: Send becomes Close, Cancel goes away (reset when reopened).
+        d.classList.add("sent");
+        btn.disabled = false;
+        btn.textContent = "Close";
+      } catch (err) {
+        btn.disabled = false;
+        const why = navigator.onLine ? (/fetch|network|load failed/i.test(err.message) ? "couldn't reach the feedback service" : err.message) : "no signal";
+        sayHtml(`Not sent (${why.replace(/[<>&]/g, "")}). Your words are still here: try again in a bit, or <a href="#" data-go2>use the form on GitHub</a>.`);
+        d.querySelector("[data-go2]")?.addEventListener("click", (ev) => { ev.preventDefault(); openGitHub(); });
+      }
+    });
+    d.querySelector("[data-go]").addEventListener("click", (ev) => { ev.preventDefault(); openGitHub(); });
+    async function openGitHub() {
+      const text = d.querySelector("textarea").value.trim();
+      if (!text) { say("Write a line or two first."); d.querySelector("textarea").focus(); return; }
+      const info = details().map(([k, v]) => `- ${k}: ${v}`).join("\n");
+      const body = `${text}\n\n${shot ? "(Screenshot: pasted below.)\n\n" : ""}---\n${info}`;
+      const file = KINDS.find(([k]) => k === kind)[2];
+      const q = new URLSearchParams({ template: file, version: version || "", browser: `${browser()} (${standalone ? "app" : "browser tab"})` });
+      if (kind === "bug") { q.set("what", body); q.set("page", page[1]); q.set("device", phoneOrComputer() === "Computer" ? "Computer" : "Phone"); }
+      else if (kind === "idea") q.set("idea", body);
+      else q.set("stuck", body);
+      // The picture can't travel in the address: copy it (or save it) to paste on GitHub.
+      if (shot) {
+        let copied = false;
+        try {
+          if (navigator.clipboard && window.ClipboardItem) {
+            const png = shot.blob.type === "image/png" ? shot.blob : await toPng(shot.blob);
+            await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+            copied = true;
+          }
+        } catch (e) { /* not allowed here */ }
+        if (!copied) {
+          const a = document.createElement("a");
+          a.href = shot.url;
+          a.download = `Ride_Studio_feedback_${new Date().toISOString().slice(0, 10)}.png`;
+          document.body.appendChild(a); a.click(); a.remove();
+        }
+        say(copied ? "Picture copied: paste it into the form on GitHub." : "Picture saved: attach it to the form on GitHub.");
+      }
+      window.open(`https://github.com/${KIT}/issues/new?${q}`, "_blank", "noopener");
+    }
+    return d;
+  }
+
+  // A screenshot as a JPEG data URL, at most 1600 px wide (a few hundred KB).
+  function smallJpeg(blob) {
+    return new Promise((ok, no) => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 1600 / img.naturalWidth);
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(img.src);
+        ok(c.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = () => no(new Error("couldn't read the picture"));
+      img.src = URL.createObjectURL(blob);
+    });
+  }
+
+  function toPng(blob) {
+    return new Promise((ok, no) => {
+      const img = new Image();
+      img.onload = () => { const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d").drawImage(img, 0, 0); c.toBlob(ok, "image/png"); };
+      img.onerror = no;
+      img.src = URL.createObjectURL(blob);
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addButton);
+  else addButton();
+  // Pages that build their content later (Studio): keep the button last.
+  window.addEventListener("load", () => setTimeout(() => { const f = document.querySelector(".rs-fb-foot"); const host = f && f.parentElement; if (host && host.lastElementChild !== f) host.appendChild(f); }, 1500));
+})();

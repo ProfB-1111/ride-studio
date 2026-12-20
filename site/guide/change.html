@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Switch a device or service · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612200759" />
+<link rel="stylesheet" href="../css/guide.css?v=202612200946" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="change.html">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <p class="g-crumb">Information</p>
+    <h1>Switch a device or service</h1>
+    <section class="step" id="change">
+    <p>Switch one part of your setup. Your rides, routes, photos and passwords all stay; only the settings below change. Most changes are a couple of variables in Cloudflare.</p>
+    <p class="field" id="ch-ask" hidden><label for="ch-worker">Your Worker address</label> <input id="ch-worker" placeholder="your-tracker.your-name.workers.dev" /> <button id="ch-load" type="button">Show my setup</button></p>
+    <p id="ch-msg" class="hint"></p>
+    <table class="vars now" id="ch-now" hidden>
+      <tr><th>Part</th><th>Now</th><th>Change to</th></tr>
+      <tr><td>Tracking device</td><td id="ch-dev"></td><td><select id="ch-dev-to"><option value="">Keep as is</option><option value="garmin">Garmin inReach (MapShare)</option><option value="spot">SPOT (beta)</option></select></td></tr>
+      <tr><td>Map</td><td id="ch-map"></td><td><select id="ch-map-to"><option value="">Keep as is</option><option value="free">Free map (no card)</option><option value="google">Google Maps</option></select></td></tr>
+      <tr><td>Photos</td><td id="ch-ph"></td><td><select id="ch-ph-to"><option value="">Keep as is</option><option value="drive">Google Drive folder</option><option value="icloud">iCloud Shared Album (beta)</option></select></td></tr>
+      <tr><td>Recorded tracks by themselves</td><td id="ch-at"></td><td><select id="ch-at-to"><option value="">Keep as is</option><option value="garmin">Garmin Connect</option><option value="rwgps">Ride with GPS</option><option value="off">Off (add files by hand)</option></select></td></tr>
+    </table>
+    <div id="ch-recipe" class="recipe"></div>
+    <p class="aside"><a href="#" id="ch-exit">Show the full setup guide instead</a></p>
+    </section>
+    <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612200946"></script>
+<script src="../js/setup.js?v=202612200946"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612200946"></script>
+<script src="../js/feedback-button.js?v=202612200946"></script>
+</body>
+</html>

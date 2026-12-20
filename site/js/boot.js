@@ -89,8 +89,8 @@
   // Pages with a map.
   window.trackerBoot = async function (callback) {
     const b = await window.trackerReady;
-    if (b.problem === "no-worker") return notice('This tracker isn\'t connected yet. Open the <a href="setup.html">setup guide</a>.');
-    if (b.problem) return notice('Can\'t reach this tracker\'s Worker right now. Try again in a minute, or open the <a href="setup.html">setup guide</a> and press Check.');
+    if (b.problem === "no-worker") return notice('Ride Studio isn\'t connected yet. Open the <a href="guide/">setup guide</a>.');
+    if (b.problem) return notice('Can\'t reach your Worker right now. Try again in a minute, or open the <a href="guide/check.html">setup guide</a> and press Check.');
     try {
       await window.trackerLoadMaps(callback);
     } catch (e) {

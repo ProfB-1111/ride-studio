@@ -52,6 +52,9 @@
  *
  * Admin (Authorization: Bearer <ADMIN_PASSWORD>):
  *   GET    /admin/check
+ *   GET    /admin/friends     friends' map links for the Map tab;  PUT /admin/friends  [{ name, url }]
+ *   GET    /admin/workshop[?meta=1]   the Route workshop's saved files and POIs (or when/where they were saved)
+ *   PUT    /admin/workshop?device=&files=&pois=   save them (replaces the saved copy)
  *   POST   /admin/build-maps                  start the "Offline map" GitHub workflow now (needs the optional
  *                                             secret GITHUB_TOKEN: a fine-grained token for this repo with
  *                                             Actions read & write) {repo?}
@@ -254,6 +257,46 @@ async function handleAdmin(request, env, url, p) {
   if (p[0] === "rwgps" && p.length === 2 && m === "POST") {
     if (p[1] === "connect") return json(await rwgpsConnect(env, url, await readJson(request)));
     if (p[1] === "disconnect") { await rwgpsDisconnect(env); return json(await atStatusAll(env)); }
+  }
+  // The Route workshop's files and POIs, to move them between your devices:
+  // one saved copy, replaced each time. Stored as sent (not parsed), so big
+  // files don't use up the Worker's time.
+  if (p[0] === "workshop" && p.length === 1) {
+    if (m === "GET") {
+      const meta = JSON.parse((await env.RIDES.get("workshop:meta")) || "null");
+      if (url.searchParams.get("meta") === "1") return json(meta || null, 200, { "Cache-Control": "no-store" });
+      const body = await env.RIDES.get("workshop");
+      if (!body) throw httpError(404, "Nothing saved yet");
+      return new Response(body, { headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders() } });
+    }
+    if (m === "PUT") {
+      const body = await request.text();
+      if (body.length > 20 * 1024 * 1024) throw httpError(413, "Too big to save (over 20 MB)");
+      if (!/^\s*\{/.test(body)) throw httpError(400, "Not workshop data");
+      const meta = { savedAt: new Date().toISOString(), device: String(url.searchParams.get("device") || "").slice(0, 60), files: Number(url.searchParams.get("files")) || 0, pois: Number(url.searchParams.get("pois")) || 0, bytes: body.length };
+      await env.RIDES.put("workshop", body);
+      await env.RIDES.put("workshop:meta", JSON.stringify(meta));
+      return json(meta);
+    }
+  }
+  // Friends' maps: other riders' map links, shown in this Ride Studio's Map
+  // tab for the rider (never on the public map). [{ name, url }], at most 30.
+  if (p[0] === "friends" && p.length === 1) {
+    if (m === "GET") return json(JSON.parse((await env.RIDES.get("friends")) || "[]"), 200, { "Cache-Control": "no-store" });
+    if (m === "PUT") {
+      const list = await readJson(request);
+      if (!Array.isArray(list) || list.length > 30) throw httpError(400, "Send a list of up to 30 friends");
+      const clean = list.map((f) => {
+        const name = String(f?.name || "").trim().slice(0, 40);
+        let url;
+        try { url = new URL(String(f?.url || "")); } catch (e) { throw httpError(400, `"${name || "?"}": that isn't a web address`); }
+        if (url.protocol !== "https:") throw httpError(400, `"${name || url.host}": the map link must start with https://`);
+        if (!name) throw httpError(400, "Every friend needs a name");
+        return { name, url: url.href };
+      });
+      await env.RIDES.put("friends", JSON.stringify(clean));
+      return json(clean);
+    }
   }
   if (p[0] !== "rides") throw httpError(404, "Not found");
 
@@ -2055,7 +2098,7 @@ const DEFAULT_GITHUB_REPO = "";
 // This Worker's version. A kit release that changes the Worker raises it (and
 // "worker" in site/version.json), so Base Camp knows to ask for the new
 // code to be pasted into Cloudflare.
-const WORKER_VERSION = 1;
+const WORKER_VERSION = 2;
 async function buildMaps(request, env, url, method, workflow = "offline-map.yml") {
   const asked = method === "POST" ? (await readJson(request).catch(() => ({}))).repo : url.searchParams.get("repo");
   const repo = String(env.GITHUB_REPO || DEFAULT_GITHUB_REPO || asked || "");
