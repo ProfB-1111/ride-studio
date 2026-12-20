@@ -1735,7 +1735,22 @@
     const notes = notesToSend();
     $("btn-send-notes").disabled = !T.ride || !notes.length;
     $("btn-send-notes").textContent = notes.length ? `Send ${notes.length} POI${notes.length === 1 ? "" : "s"} to the planner` : "Send POIs to the planner (check a file with POIs)";
+    // What each button does, for its "?" (hover on a computer, tap on a phone)
+    $("tip-send").textContent = rep
+      ? "Replaces the chosen route with the one checked file."
+      : target === "new:alt"
+        ? "Adds each checked file to this ride as an alternate: a side option, like a bypass."
+        : "Adds each checked file to this ride as part of its main route.";
+    $("tip-send-notes").textContent = "Sends the checked files' POIs to this ride's planner. Only you see them. Open the planner once with signal to keep them for offline.";
   }
+  // "?" help: tap opens it (phones can't hover), tapping anywhere else closes it.
+  document.querySelectorAll(".qtip").forEach((b) => b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const w = b.closest(".qwrap"), was = w.classList.contains("open");
+    document.querySelectorAll(".qwrap.open").forEach((x) => x.classList.remove("open"));
+    w.classList.toggle("open", !was);
+  }));
+  document.addEventListener("click", () => document.querySelectorAll(".qwrap.open").forEach((x) => x.classList.remove("open")));
 
   // Notes of the checked files (route files and notes files), for the planner.
   // They stay private: only the planner on a device signed in as admin shows them.
