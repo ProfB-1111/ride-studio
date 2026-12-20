@@ -171,6 +171,9 @@
   .at-sw input:checked::after { transform: translateX(18px); }
   .at-sw span { display: flex; flex-direction: column; line-height: 1.25; }
   .at-sw small { color: var(--muted); font-size: 0.8rem; }
+  .plan-map { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  .plan-map small { display: block; margin: 2px 0 0; }
+  .plan-map .plan-map-note { flex: 1 1 100%; margin: 0; color: var(--warn, #f0b429); }
   [hidden] { display: none !important; }
 /* boot.js: shown when the tracker isn't connected yet */
 .setup-notice { position: relative; z-index: 50; background: #fff3cd; color: #3b2f00; padding: 12px 16px; font: 15px/1.4 system-ui, sans-serif; border-bottom: 1px solid #e0c97a; }
@@ -241,6 +244,11 @@
         </div>
       </div>
       <div id="qr-big" hidden role="dialog" aria-label="QR code to follow my ride"><div class="qr-big-code"></div><p>Scan to follow my ride</p><p class="qr-big-hint">Tap anywhere to close</p></div>
+      <div class="plan-map" id="plan-map" hidden>
+        <div><b>Planner map with signal</b><small class="hint">With no signal, and for saving offline, the planner always uses OpenStreetMap.</small></div>
+        <div class="nr-units" role="group" aria-label="Planner map with signal"><button type="button" data-basemap="google">Google</button><button type="button" data-basemap="osm">OpenStreetMap</button></div>
+        <p class="plan-map-note hint" id="plan-map-note" hidden>*Google maps is now available for online planner use. <a href="guide/planner-google.html">Click here to get it set up.</a></p>
+      </div>
       <nav class="tool-list" aria-label="Tools">
         <a href="#" data-rs-install="rider" hidden><span>Install the Ride Studio app</span><small>Tabs for Studio, Map, Album, Plan, Workshop and Go (Base Camp is the gear on Studio)</small></a>
         <a data-mapshare-link href="https://share.garmin.com/" target="_blank" rel="noopener"><span>Garmin MapShare ↗</span><small>Garmin's own page, the backup</small></a>
@@ -350,7 +358,7 @@
 <script src="js/geo.js?v=202612142344"></script>
 <script src="js/progress.js?v=202612160407"></script>
 <script src="js/fit.js?v=202612191016"></script>
-<script src="js/admin.js?v=202612200946"></script>
+<script src="js/admin.js?v=202612201204"></script>
 <script src="js/feedback.js?v=202612200946"></script>
 <script src="js/units.js?v=202612191340"></script>
 <script src="js/vendor/qrcode.js?v=202612190440"></script>

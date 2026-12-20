@@ -23,6 +23,7 @@
       ["recorded-tracks.html", "Recorded tracks by themselves"],
       ["one-tap.html", "One-tap maps and updates"],
       ["private-map.html", "A private map"],
+      ["planner-google.html", "Google's map in the planner"],
     ]],
     ["Information", [
       ["everything.html", "Everything in Ride Studio"],

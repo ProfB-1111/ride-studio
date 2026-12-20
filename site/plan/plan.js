@@ -187,7 +187,9 @@
   // The rider's Google Maps key, from their Worker's /config (see start()).
   const GOOGLE_KEY = () => { try { return localStorage.getItem("plan.gkey") || ""; } catch (e) { return ""; } };
   const G = { session: null, shown: false, failed: false, attribTimer: 0 };
-  const wantGoogle = () => !!GOOGLE_KEY() && prefs().basemap === "google" && navigator.onLine && !S.preview && !G.failed;
+  // Google or OpenStreetMap while there's signal, chosen in Base Camp (same prefs).
+  const basemapPref = () => prefs().basemap || "osm";
+  const wantGoogle = () => !!GOOGLE_KEY() && basemapPref() === "google" && navigator.onLine && !S.preview && !G.failed;
   async function googleSession() {
     try {
       const c = JSON.parse(localStorage.getItem("plan.gsession") || "null");
@@ -1307,17 +1309,10 @@
     setNet();
     window.addEventListener("online", () => { setNet(); if (S.ride) loadRide(S.ride.id); });
     window.addEventListener("offline", () => { setNet(); if (S.ride) renderRouteList(); if (G.shown && S.ride) setBasemap(); });
-    // Map with signal: OpenStreetMap or Google (only offered with a Google Maps key).
+    // Map with signal: the note shows when the planner uses Google's map
+    // (picked in Base Camp → Tools and settings; needs a Google Maps key).
     const mc = $("map-choice");
-    const offerGoogle = () => {
-      if (!mc || !GOOGLE_KEY()) return;
-      mc.hidden = false;
-      const show = () => mc.querySelectorAll("[data-basemap]").forEach((b) => b.classList.toggle("on", (prefs().basemap || "osm") === b.dataset.basemap));
-      show();
-      if (mc.dataset.wired) return;
-      mc.dataset.wired = "1";
-      mc.querySelectorAll("[data-basemap]").forEach((b) => b.addEventListener("click", () => { prefs({ basemap: b.dataset.basemap }); G.failed = false; show(); if (S.ride) setBasemap(); }));
-    };
+    const offerGoogle = () => { if (mc) mc.hidden = !(GOOGLE_KEY() && basemapPref() === "google"); };
     offerGoogle();
     try {
       // the Worker address from ../settings.js (loaded by index.html)
