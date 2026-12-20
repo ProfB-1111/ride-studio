@@ -160,6 +160,8 @@ button:disabled { opacity: 0.5; }
 
 .map-choice { margin: 12px 0 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .map-choice .hint { margin: 8px 0 0; }
+.map-choice .map-setup { color: #f0b429; }
+.map-choice .map-setup a { color: inherit; }
 .g-attrib { position: absolute; left: 8px; bottom: 40px; z-index: 2; display: flex; align-items: center; gap: 8px; pointer-events: none; font: 10px/1.2 system-ui, sans-serif; color: #333; }
 .g-attrib span { background: rgba(255, 255, 255, 0.8); padding: 1px 4px; border-radius: 3px; }
 .g-attrib b { font: 700 14px/1 system-ui, sans-serif; color: #5f6368; background: rgba(255,255,255,.8); padding: 1px 4px; border-radius: 3px; }
