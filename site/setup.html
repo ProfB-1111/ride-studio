@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Set up Ride Studio</title>
-<link rel="stylesheet" href="css/setup.css?v=202612191016" />
+<link rel="stylesheet" href="css/setup.css?v=202612200348" />
 <link rel="manifest" href="app.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
 <link rel="apple-touch-icon" href="icons/rider-apple-180.png" />
@@ -143,7 +143,7 @@
       <li><b>Connect the storage:</b> open your Worker again → <b>Bindings</b> tab → <b>Add binding</b> → <b>KV namespace</b>. For the variable name type exactly:
         <span class="copyline"><code>RIDES</code><button class="copy" data-copy="RIDES">Copy</button></span>
         and choose <b>rides</b> as the namespace → <b>Add binding</b>.</li>
-      <li><b>Add your settings:</b> Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>, once for each line below. Type: <b>Text</b> for the first two, <b>Secret</b> for the password.
+      <li><b>Add your settings:</b> Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>, once for each line below. Leave <b>Secret</b> unticked for the first two; <b>tick Secret</b> for the password.
         <table class="vars">
           <tr><th>Variable name</th><th>Value</th></tr>
           <tr data-dev="garmin"><td><span class="copyline"><code>MAPSHARE_ID</code><button class="copy" data-copy="MAPSHARE_ID">Copy</button></span></td><td><span class="copyline"><code id="v-mapshare">(fill in step 2)</code><button class="copy" data-copy-from="v-mapshare">Copy</button></span></td></tr>
@@ -151,12 +151,13 @@
           <tr><td><span class="copyline"><code id="v-gname">GOOGLE_DRIVE_KEY</code><button class="copy" data-copy-from="v-gname">Copy</button></span></td><td><span class="copyline"><code id="v-gkey">(fill in step 3)</code><button class="copy" data-copy-from="v-gkey">Copy</button></span><div class="hint" id="v-gnote"></div></td></tr>
           <tr><td><span class="copyline"><code>ADMIN_PASSWORD</code><button class="copy" data-copy="ADMIN_PASSWORD">Copy</button></span></td><td>A password you make up for Base Camp. Type it straight into Cloudflare (it isn't shown here), and keep it somewhere safe.</td></tr>
         </table>
+        <figure class="cf-shot" id="secret-pic"><img src="img/cloudflare-secret.png" width="900" height="522" alt="Cloudflare's Add environment variable form: Key filled in, and the Secret checkbox at the right end of the Value field, circled in orange." loading="lazy"><figcaption>For anything private (a password, a key, a token), tick <b>Secret</b> at the end of the Value box before <b>Add variable and deploy</b>. A Secret is hidden once saved, even from you; setup can't check this box for you.</figcaption></figure>
         Then click <b>Deploy</b> (or <b>Save and deploy</b>).
         <details data-dev="garmin"><summary>Only if your MapShare page has a password</summary>
-          <p>Add one more, type <b>Secret</b>: <span class="copyline"><code>MAPSHARE_PASSWORD</code><button class="copy" data-copy="MAPSHARE_PASSWORD">Copy</button></span> with the same password as your MapShare page, then <b>Deploy</b>. Your tracker can then read your positions while MapShare stays private.</p>
+          <p>Add one more, with <b>Secret</b> ticked (<a href="#secret-pic">picture</a>): <span class="copyline"><code>MAPSHARE_PASSWORD</code><button class="copy" data-copy="MAPSHARE_PASSWORD">Copy</button></span> with the same password as your MapShare page, then <b>Deploy</b>. Your tracker can then read your positions while MapShare stays private.</p>
         </details>
         <details data-dev="spot" hidden><summary>Only if your SPOT XML Feed is private</summary>
-          <p>Add one more, type <b>Secret</b>: <span class="copyline"><code>SPOT_FEED_PASSWORD</code><button class="copy" data-copy="SPOT_FEED_PASSWORD">Copy</button></span> with the feed's password, then <b>Deploy</b>.</p>
+          <p>Add one more, with <b>Secret</b> ticked (<a href="#secret-pic">picture</a>): <span class="copyline"><code>SPOT_FEED_PASSWORD</code><button class="copy" data-copy="SPOT_FEED_PASSWORD">Copy</button></span> with the feed's password, then <b>Deploy</b>.</p>
         </details></li>
       <li data-dev="spot" hidden><b>Check SPOT every hour (SPOT only):</b> SPOT only keeps your last 7 days, so the Worker saves your positions as they come in. To keep it saving while nobody is looking at your map: Worker → <b>Settings</b> → <b>Trigger events</b> → <b>+ Add</b> → <b>Cron Triggers</b> → choose <b>Hourly</b> (or type <code>13 * * * *</code>) → <b>Add</b>.</li>
       <li><b>Your Worker's address:</b> on the Worker's page, find its address (it ends in <code>.workers.dev</code>), copy it and paste it here:<br />
@@ -224,7 +225,7 @@
             <li>Name it <code>Ride Studio</code>. Expiration: up to a year (Base Camp reminds you 30 days before it runs out, with the steps to renew it). Repository access: <b>Only select repositories</b> → your tracker copy.</li>
             <li><b>Permissions</b> → <b>Repository permissions</b> → <b>Actions</b>: <b>Read and write</b>. Nothing else.</li>
             <li><b>Generate token</b>, then copy it (GitHub shows it only once).</li>
-            <li>In Cloudflare: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>, type <b>Secret</b>, named <span class="copyline"><code>GITHUB_TOKEN</code><button class="copy" data-copy="GITHUB_TOKEN">Copy</button></span>, paste the token, then <b>Deploy</b>.</li>
+            <li>In Cloudflare: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>, with <b>Secret</b> ticked (<a href="#secret-pic">picture</a>), named <span class="copyline"><code>GITHUB_TOKEN</code><button class="copy" data-copy="GITHUB_TOKEN">Copy</button></span>, paste the token, then <b>Deploy</b>.</li>
           </ol>
           <p>The planner asks for your admin password once on each phone before it builds.</p>
         </details></li>
@@ -251,7 +252,7 @@
         <li><b>Give it to your Worker:</b> Cloudflare → your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>:
           <table class="vars">
             <tr><th>Variable name</th><th>Type</th><th>Value</th></tr>
-            <tr><td><span class="copyline"><code>GARMIN_CONNECT_KEY</code><button class="copy" data-copy="GARMIN_CONNECT_KEY">Copy</button></span></td><td>Secret</td><td>the key</td></tr>
+            <tr><td><span class="copyline"><code>GARMIN_CONNECT_KEY</code><button class="copy" data-copy="GARMIN_CONNECT_KEY">Copy</button></span></td><td>Secret (<a href="#secret-pic">tick it</a>)</td><td>the key</td></tr>
           </table>
           Then <b>Deploy</b>. Type it straight into Cloudflare; never paste it anywhere else.</li>
       </ol>
@@ -273,8 +274,8 @@
             <tr><th>Variable name</th><th>Type</th><th>Value from Ride with GPS</th></tr>
             <tr><td><span class="copyline"><code>RWGPS_API_KEY</code><button class="copy" data-copy="RWGPS_API_KEY">Copy</button></span></td><td>Text</td><td>API key</td></tr>
             <tr><td><span class="copyline"><code>RWGPS_CLIENT_ID</code><button class="copy" data-copy="RWGPS_CLIENT_ID">Copy</button></span></td><td>Text</td><td>OAuth client ID</td></tr>
-            <tr><td><span class="copyline"><code>RWGPS_CLIENT_SECRET</code><button class="copy" data-copy="RWGPS_CLIENT_SECRET">Copy</button></span></td><td>Secret</td><td>OAuth secret</td></tr>
-            <tr><td><span class="copyline"><code>RWGPS_API_SECRET</code><button class="copy" data-copy="RWGPS_API_SECRET">Copy</button></span></td><td>Secret</td><td>API secret</td></tr>
+            <tr><td><span class="copyline"><code>RWGPS_CLIENT_SECRET</code><button class="copy" data-copy="RWGPS_CLIENT_SECRET">Copy</button></span></td><td>Secret (<a href="#secret-pic">tick it</a>)</td><td>OAuth secret</td></tr>
+            <tr><td><span class="copyline"><code>RWGPS_API_SECRET</code><button class="copy" data-copy="RWGPS_API_SECRET">Copy</button></span></td><td>Secret (<a href="#secret-pic">tick it</a>)</td><td>API secret</td></tr>
           </table>
           Then <b>Deploy</b>. Type the secrets straight into Cloudflare; never paste them anywhere else.</li>
         <li><b>Connect:</b> open your <a id="admin-url4" href="#">Base Camp</a> → a ride → <b>Recorded tracks</b> → <b>Connect Ride with GPS</b>, sign in to Ride with GPS and allow it. You come straight back.</li>

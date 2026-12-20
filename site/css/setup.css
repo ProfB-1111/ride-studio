@@ -92,3 +92,7 @@ body.change-mode #change > h2 { display: none; }
   .tag-beta { color: #e0c062; }
   .toast { background: #e6e9e7; color: #121619; }
 }
+
+.cf-shot { margin: 12px 0 4px; max-width: 560px; }
+.cf-shot img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line, #2f383c); }
+.cf-shot figcaption { font-size: 0.88rem; color: var(--muted, #9aa5a0); margin-top: 6px; }
