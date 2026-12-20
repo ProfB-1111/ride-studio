@@ -115,8 +115,8 @@
         <p class="hint send-to">Sends to <b id="send-to-name">the ride picked at the top</b>.</p>
         <label>Send as <select id="send-target"></select></label>
         <div class="row">
-          <button id="btn-send" type="button" class="primary" disabled>Send</button>
-          <button id="btn-send-notes" type="button" disabled>Send POIs to the planner</button>
+          <span class="qwrap"><button id="btn-send" type="button" class="primary" disabled>Send</button><button type="button" class="qtip" aria-label="What does this button do?" aria-describedby="tip-send">?</button><span class="qpop" role="tooltip" id="tip-send"></span></span>
+          <span class="qwrap"><button id="btn-send-notes" type="button" disabled>Send POIs to the planner</button><button type="button" class="qtip" aria-label="What does this button do?" aria-describedby="tip-send-notes">?</button><span class="qpop" role="tooltip" id="tip-send-notes"></span></span>
         </div>
         <p class="hint" id="send-msg"></p>
       </div>

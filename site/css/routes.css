@@ -110,6 +110,12 @@ body.adding-poi #map { cursor: crosshair; }
 .poi.other { opacity: 0.6; }
 button.primary { background: #1e4fb4; border-color: #1e4fb4; color: #fff; }
 .send button.primary { white-space: normal; text-align: left; }
+/* "?" help next to a button: hover (computer) or tap (phone) shows what it does */
+.qwrap { position: relative; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.qtip { flex: 0 0 auto; width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%; font: 700 13px/1 var(--font); color: var(--muted); background: none; border: 1px solid var(--line); }
+.qtip:hover, .qwrap.open .qtip { color: var(--text); border-color: var(--text); }
+.qpop { display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; width: max-content; max-width: min(320px, 85vw); padding: 8px 10px; border-radius: 8px; background: #2a3034; border: 1px solid var(--line); color: var(--text); font-size: 0.84rem; line-height: 1.4; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.qtip:hover + .qpop, .qwrap.open .qpop { display: block; }
 .fmt { display: grid; gap: 6px; margin: 4px 0 8px; }
 .fmt label { display: flex; gap: 8px; align-items: flex-start; font-size: 0.86rem; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 8px; cursor: pointer; }
 .fmt label:has(input:checked) { border-color: #1e4fb4; color: var(--text); background: rgba(30,79,180,.15); }
