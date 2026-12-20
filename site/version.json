@@ -1,9 +1,10 @@
 {
-  "version": "1.1.3",
+  "version": "1.1.4",
   "date": "2026-12-20",
   "worker": 2,
   "notes": [
-    "A small coloured strip above the tabs tells you when an update is waiting: blue for a Web Update, amber for a Worker Update, purple for both. Tap it to go straight to the steps in Base Camp."
+    "The update strip has a Hide button: hide it for 1 hour, 1 day, 3 days or 1 week. A different update shows again straight away.",
+    "Install links: Download the Ride Studio app at the bottom of Studio, and Install the Ride planner app in Base Camp next to the Ride Studio one."
   ],
   "workerNotes": [
     "Workshop Export and Import, to carry on from another device.",
