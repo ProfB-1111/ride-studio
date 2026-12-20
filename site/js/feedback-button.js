@@ -94,9 +94,13 @@
     foot.innerHTML = '<button type="button" class="rs-fb-btn" aria-haspopup="dialog"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Feedback</button>';
     foot.querySelector("button").addEventListener("click", openForm);
     // Inside the page's own scrolling area where there is one (the planner's
-    // sheet, Studio's main column), else at the end of the page.
-    const host = document.querySelector("main#home") || document.querySelector(".sheet") || document.querySelector("aside.panel") || document.body;
+    // sheet, Studio's main column, the live map's side column, Go somewhere's
+    // search panel), under the album's elevation profile, else at the end of
+    // the page. So the maps and photos keep the whole height of the window.
+    const host = document.querySelector("main#home") || document.querySelector(".sheet") || document.querySelector("aside.panel") ||
+      document.querySelector(".layout > aside.sidebar") || document.querySelector(".glayout > section.panel") || document.querySelector(".alayout > section.where") || document.body;
     host.appendChild(foot);
+    document.documentElement.classList.add("rs-fb-on");
   }
 
   // ---------- the form ----------

@@ -48,3 +48,11 @@ body { background: var(--bg); color: var(--text); font: 15px/1.4 var(--font); di
 /* boot.js: shown when the tracker isn't connected yet */
 .setup-notice { position: relative; z-index: 50; background: #fff3cd; color: #3b2f00; padding: 12px 16px; font: 15px/1.4 system-ui, sans-serif; border-bottom: 1px solid #e0c97a; }
 .setup-notice a { color: #1e4fb4; font-weight: 600; }
+
+/* Phone, with the Feedback button (rider only; it sits under the profile):
+   photo and map fill the screen, the button is just below, reached by scrolling. */
+@media (max-width: 899px) {
+  html.rs-fb-on, html.rs-fb-on body { height: auto; }
+  html.rs-fb-on body { overflow: visible; min-height: calc(100vh + 68px); min-height: calc(100dvh + 68px); }
+  html.rs-fb-on .alayout { flex: 1 0 0; }
+}
