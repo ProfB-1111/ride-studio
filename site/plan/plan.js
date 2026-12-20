@@ -646,7 +646,8 @@
     return [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => s >= raw) || 10 * mag;
   }
 
-  // One finger: pan the profile. A, B and C move only by dragging their
+  // Like the map page's profile: an up/down swipe scrolls the page (the
+  // browser takes it, touch-action: pan-y); sideways, one finger pans the profile. A, B and C move only by dragging their
   // circles in the strip above the profile. A tap places A or B while one
   // isn't set yet. Two fingers: pinch to zoom. Mouse wheel / trackpad: zoom
   // (sideways swipe pans). The map follows when you let go.
