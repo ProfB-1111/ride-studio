@@ -216,7 +216,7 @@
     const HIDE_KEY = "rs.updateHide";
     const HIDES = [
       ["1 hour", () => Date.now() + 3600e3],
-      ["Until tomorrow", () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(6, 0, 0, 0); return d.getTime(); }],
+      ["1 day", () => Date.now() + 86400e3],
       ["3 days", () => Date.now() + 3 * 86400e3],
       ["1 week", () => Date.now() + 7 * 86400e3],
     ];
