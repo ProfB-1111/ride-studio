@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>A photo album for your ride · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612210400" />
+<link rel="stylesheet" href="../css/guide.css?v=202612200946" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="album.html" class="album-drive">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <p class="g-crumb">Optional</p>
+    <h1>A photo album for your ride</h1>
+    <section class="step">
+      <p>Add photos and videos from your phone during the ride, and they show up in the <b>Album</b> tab and on the map, at the spot and time they were taken. Each ride has its own album.</p>
+      <h2>Where will your photos go?</h2>
+      <div class="choice">
+        <label class="opt"><input type="radio" name="albumhow" value="drive" checked />
+          <span><b>Google Drive folder</b> (recommended). Works from Android or iPhone. Needs the Google key from <a href="map.html">step 3</a>.</span></label>
+        <label class="opt"><input type="radio" name="albumhow" value="icloud" />
+          <span><b>iCloud Shared Album</b> (beta). For iPhone and iPad. Nothing else to set up: no key and no sign-in.</span></label>
+      </div>
+
+      <div class="al-drive">
+        <h2>Google Drive: make the folder</h2>
+        <ol>
+          <li>Open <a href="https://drive.google.com" target="_blank" rel="noopener">Google Drive</a> (or the Google Drive app) and make a new folder for the ride, for example <code>Oregon Outback 2027</code>.</li>
+          <li>Open the folder's menu (<b>⋮</b>) → <b>Share</b>. Under <b>General access</b>, choose <b>Anyone with the link</b>, and leave it as <b>Viewer</b>.</li>
+          <li>Tap <b>Copy link</b>.</li>
+          <li>Paste the link in the box at the bottom of this page and tap <b>Check my album link</b>.</li>
+        </ol>
+        <p class="hint">On the ride: in the Google Drive app, open the folder → <b>+</b> → <b>Upload</b>, and pick your photos and videos. On an iPhone the free Google Drive app uploads straight from your camera roll.</p>
+      </div>
+
+      <div class="al-icloud">
+        <h2>iCloud: make the shared album</h2>
+        <p class="beta"><b>Beta.</b> iCloud Shared Albums rely on Apple's album web page, which Apple could change without notice. Google Drive is the tried and tested choice.</p>
+        <ol>
+          <li>In the <b>Photos</b> app: <b>Albums</b> → <b>+</b> → <b>New Shared Album</b>. Give it a name and create it.</li>
+          <li>Make it open to anyone with the link:
+            <ul>
+              <li><b>iOS / iPadOS 27 and later:</b> open the album → <b>⋯</b> → <b>Manage Shared Album</b> → <b>Sharing Options</b> → <b>Anyone with the link</b>, then <b>Copy Album Link</b>.</li>
+              <li><b>Older versions:</b> open the album → <b>People</b> → turn on <b>Public Website</b> → <b>Share Link</b> → <b>Copy</b>.</li>
+            </ul></li>
+          <li>Paste the link in the box at the bottom of this page and tap <b>Check my album link</b>.</li>
+        </ol>
+        <p class="hint">On the ride: in Photos, select your photos and videos → Share button → <b>Add to Shared Album</b>.</p>
+      </div>
+
+      <h2>Check my album link</h2>
+      <p>Asks Google Drive or iCloud, through your own Worker, whether visitors to your map will be able to see the album.</p>
+      <p class="inline">Album link: <input id="album-link" class="wide" type="url" placeholder="Paste the folder or album link" autocomplete="off" /></p>
+      <button id="check-album" class="primary" type="button">Check my album link</button>
+      <ul id="album-result" class="checks"></ul>
+      <button class="ai" data-step="13">Ask an AI</button>
+    </section>
+    <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud), and Check my album link on this page, which asks your own Worker and Google Drive. Your admin password is never stored here.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612210400"></script>
+<script src="../js/setup.js?v=202612210400"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612201915"></script>
+<script src="../js/feedback-button.js?v=202612201400"></script>
+</body>
+</html>
