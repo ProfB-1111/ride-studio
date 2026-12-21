@@ -78,6 +78,10 @@ button.danger { border-color: var(--bad); color: #ffb4ab; }
 .hint a { color: #8db4ff; }
 
 .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #30383c; padding: 10px 14px; border-radius: 8px; font-size: 0.9rem; max-width: 90vw; z-index: 10; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.poi-move { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; z-index: 11; }
+.poi-move .pm-btns { display: flex; gap: 8px; }
+.poi-move button { min-height: 38px; padding: 4px 14px; }
+.poi-move .pm-go { background: var(--blue, #3b82f6); color: #fff; border-color: transparent; }
 
 @media (min-width: 900px) {
   .wlayout { flex-direction: row; }

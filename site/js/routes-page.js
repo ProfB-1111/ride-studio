@@ -774,6 +774,59 @@
   W.pois = W.pois || [];
   W.poiObjs = [];
 
+  // Phones: a POI pin brushed while panning the map used to move. Now a pin
+  // moves only after press and hold, then "Move it" on the bar that comes up.
+  // Computers keep plain dragging.
+  const HOLD_MS = 500;
+  const onPhone = () => matchMedia("(pointer: coarse)").matches;
+  W.moving = null;
+  const press = { down: false, moved: false, x: 0, y: 0, t: 0, ms: 0 };
+  function watchPresses(el) {
+    if (!el || el.dataset.presses) return;
+    el.dataset.presses = "1";
+    el.addEventListener("pointerdown", (e) => { Object.assign(press, { down: true, moved: false, x: e.clientX, y: e.clientY, t: Date.now(), ms: 0 }); }, true);
+    el.addEventListener("pointermove", (e) => { if (press.down && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) press.moved = true; }, true);
+    const up = () => { if (press.down) { press.down = false; press.ms = Date.now() - press.t; } };
+    el.addEventListener("pointerup", up, true);
+    el.addEventListener("pointercancel", () => { up(); press.moved = true; }, true);
+  }
+  function moveBar() {
+    let bar = $("poi-move");
+    if (bar) return bar;
+    bar = document.createElement("div");
+    bar.id = "poi-move";
+    bar.className = "toast poi-move";
+    bar.hidden = true;
+    bar.innerHTML = '<span class="pm-text"></span><span class="pm-btns"><button type="button" class="pm-go">Move it</button><button type="button" class="pm-no">Cancel</button></span>';
+    document.body.appendChild(bar);
+    bar.querySelector(".pm-no").addEventListener("click", () => {
+      bar.hidden = true;
+      if (W.moving != null) { W.moving = null; renderPins(); }
+    });
+    bar.querySelector(".pm-go").addEventListener("click", () => {
+      const q = W.pois.find((x) => x.id === bar.dataset.id);
+      if (!q) { bar.hidden = true; return; }
+      W.moving = q.id;
+      renderPins();
+      bar.querySelector(".pm-text").textContent = "Drag the pin to its new spot.";
+      bar.querySelector(".pm-go").hidden = true;
+      bar.querySelector(".pm-no").textContent = "Done";
+    });
+    return bar;
+  }
+  function askMove(q) {
+    W.heldAt = Date.now(); // the same hold mustn't also add a new POI
+    $("toast").hidden = true;
+    if (W.moving != null && W.moving !== q.id) { W.moving = null; renderPins(); }
+    const bar = moveBar();
+    bar.dataset.id = q.id;
+    bar.querySelector(".pm-text").textContent = `Move ${q.title ? `"${q.title}"` : "this POI"}?`;
+    bar.querySelector(".pm-go").hidden = false;
+    bar.querySelector(".pm-no").textContent = "Cancel";
+    bar.hidden = false;
+    navigator.vibrate?.(15);
+  }
+
   // Nearest spot on a file to a point: { d (m), x (m along the file) }.
   function nearOnFile(f, lat, lng) {
     let best = null, x = 0;
@@ -822,6 +875,16 @@
   function quickPoi(e) {
     if (!e || !e.latLng) return;
     e.domEvent?.preventDefault?.();
+    // A hold on a pin asks "Move?" instead. Some maps only say so when the
+    // finger lifts, so on a phone wait for that before adding a POI.
+    if (press.down && onPhone()) {
+      const go = () => { el.removeEventListener("pointerup", go, true); el.removeEventListener("pointercancel", go, true); setTimeout(() => quickPoi(e), 120); };
+      const el = $("map");
+      el.addEventListener("pointerup", go, true);
+      el.addEventListener("pointercancel", go, true);
+      return;
+    }
+    if (Date.now() - (W.heldAt || 0) < 1500) return;
     placePoi(e.latLng);
     const q = W.pois[W.pois.length - 1];
     toast("POI added where you clicked: type its name below", 5000, () => {
@@ -858,18 +921,50 @@
     W.poiObjs = [];
     if (W.map) W.pois.filter(poiOn).forEach((q) => {
       const k = KINDS[q.kind] || KINDS.note;
+      // On a phone a pin only moves after press and hold, then "Move it".
+      const phone = onPhone(), moving = W.moving === q.id;
       const m = new google.maps.Marker({
-        map: W.map, position: { lat: q.lat, lng: q.lng }, zIndex: W.sel == null || q.fileId === W.sel ? 9 : 7, draggable: true, title: q.title || k.label,
-        opacity: W.sel == null || q.fileId === W.sel ? 1 : 0.4,
-        icon: { path: google.maps.SymbolPath.CIRCLE, scale: W.poiOpen === q.id ? 12 : 10, fillColor: k.color, fillOpacity: 1, strokeColor: W.poiOpen === q.id ? "#ffffff" : "#14181a", strokeWeight: 2 },
-        label: { text: k.letter, color: "#14181a", fontWeight: "700", fontSize: "12px" },
+        map: W.map, position: { lat: q.lat, lng: q.lng }, zIndex: moving ? 10 : W.sel == null || q.fileId === W.sel ? 9 : 7, draggable: !phone || moving, title: q.title || k.label,
+        opacity: W.sel == null || q.fileId === W.sel || moving ? 1 : 0.4,
+        icon: { path: google.maps.SymbolPath.CIRCLE, scale: moving ? 15 : W.poiOpen === q.id ? 12 : 10, fillColor: k.color, fillOpacity: 1, strokeColor: moving || W.poiOpen === q.id ? "#ffffff" : "#14181a", strokeWeight: moving ? 3 : 2 },
+        label: { text: k.letter, color: "#14181a", fontWeight: "700", fontSize: moving ? "14px" : "12px" },
       });
+      let held = false, holdT = null;
+      const hold = () => {
+        clearTimeout(holdT); holdT = null;
+        if (held || W.moving === q.id) return;
+        held = true;
+        askMove(q);
+      };
+      if (phone) {
+        // Three ways a hold shows up, depending on the map and phone: the
+        // pin's own press, the phone's long-press menu, or a long tap.
+        m.addListener("mousedown", () => {
+          held = false;
+          clearTimeout(holdT);
+          holdT = setTimeout(() => { if (press.down && !press.moved) hold(); }, HOLD_MS);
+        });
+        m.addListener("mouseup", () => clearTimeout(holdT));
+        m.addListener("contextmenu", (e) => { e?.domEvent?.preventDefault?.(); if (!press.moved) hold(); });
+      }
       m.addListener("click", () => {
+        clearTimeout(holdT);
+        if (held) { held = false; return; } // the hold already asked "Move?"
+        if (phone && press.ms >= HOLD_MS && !press.moved && W.moving !== q.id) { hold(); held = false; return; }
         W.poiOpen = q.id;
         renderPois();
         document.querySelector(`.poi[data-id="${q.id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
       });
-      m.addListener("dragend", (e) => { q.lat = e.latLng.lat(); q.lng = e.latLng.lng(); save(); renderPois(); renderProfile(); });
+      m.addListener("dragend", (e) => {
+        const was = { lat: q.lat, lng: q.lng };
+        q.lat = e.latLng.lat(); q.lng = e.latLng.lng();
+        if (W.moving === q.id) {
+          W.moving = null;
+          $("poi-move").hidden = true;
+          toast("POI moved", 5000, () => { q.lat = was.lat; q.lng = was.lng; save(); renderPois(); renderProfile(); });
+        }
+        save(); renderPois(); renderProfile();
+      });
       W.poiObjs.push(m);
     });
   }
@@ -971,7 +1066,7 @@
           fs.addEventListener("change", () => { q.fileId = fs.value === "" ? null : Number(fs.value); save(); renderPois(); renderProfile(); });
           const h = document.createElement("p");
           h.className = "hint small";
-          h.textContent = "Drag the pin on the map to move it. It goes into the download of the route it belongs to.";
+          h.textContent = `${onPhone() ? "Press and hold the pin on the map, then tap Move it, to move it." : "Drag the pin on the map to move it."} It goes into the download of the route it belongs to.`;
           // Save: everything typed is already kept as you go; this closes the
           // card and says so. mousedown is held back so a field being typed in
           // doesn't lose focus (and redraw the card) before the tap lands.
@@ -1840,6 +1935,7 @@
     // Right-click (long-press on a phone): a note right there, e.g. on a shop
     // or campsite you can see on the map. You type its name.
     W.map.addListener("contextmenu", (e) => quickPoi(e));
+    watchPresses($("map"));
     renderAll(true);
   };
 

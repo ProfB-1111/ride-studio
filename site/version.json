@@ -1,10 +1,9 @@
 {
-  "version": "1.1.4",
-  "date": "2026-12-20",
+  "version": "1.1.5",
+  "date": "2026-12-21",
   "worker": 2,
   "notes": [
-    "The update strip has a Hide button: hide it for 1 hour, 1 day, 3 days or 1 week. A different update shows again straight away.",
-    "Install links: Download the Ride Studio app at the bottom of Studio, and Install the Ride planner app in Base Camp next to the Ride Studio one."
+    "Workshop on a phone: POI pins no longer move when you brush them while moving the map. Press and hold a pin, then tap Move it, to move it."
   ],
   "workerNotes": [
     "Workshop Export and Import, to carry on from another device.",
