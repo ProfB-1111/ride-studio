@@ -27,7 +27,7 @@
       ["#next-ride b", "How far and how much climbing you plan per day. Used to guess where each day ends.", { match: /^Daily plan: distance/ }],
       ["#next-ride b", "Days off per week. Ignored when calculating days left in the ride.", { match: /^Rest days per week/ }],
       ["label", "Set this to match your Garmin's tracking interval. (You can change this later if you have a different tracking interval.)", { match: /^GPS update interval/ }],
-      ["label", "Link to your photo folder. Share it as 'Anyone with the link'.", { match: /^(Google Drive photo folder|Photo folder)/ }],
+      ["label", "Link to your photo folder. Share it as 'Anyone with the link'. <a href=\"guide/album.html\">How to set it up</a>", { match: /^(Google Drive photo folder|Photo folder)/ }],
       ["label", "A short message followers see on your map.", { match: /^Note on the map/ }],
       ["#view-ride h2", "Blue is the main route, brown an alternate. (Click 'Preview on map' to show a mini map.)", { match: /^Routes$/ }],
       ["#view-ride h2", "Recorded tracks swap straight lines for the real roads you rode. Add them here, or have them added by themselves (below). Tap a day to hide it.", { match: /^Days and recorded tracks$/ }],
