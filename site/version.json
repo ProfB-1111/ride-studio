@@ -1,12 +1,13 @@
 {
-  "version": "1.2.7",
+  "version": "1.2.8",
   "date": "2026-12-21",
   "worker": 3,
   "notes": [
-    "Workshop on a phone: the elevation profile no longer covers the file list, and a small button hides it to give the map more room. The mi/km switch now sits beside + New POI file.",
-    "Workshop full-screen map button. In full screen a small bar gives Delete A–B, Keep only A–B, Reverse, Undo and Clear.",
-    "Press and hold the map to add a POI. Press and hold a POI to move, edit or delete it.",
-    "The Workshop map no longer jumps or grows past the screen when you tap A and B, and one finger moves it."
+    "New logo: real topographic contour lines in place of plain ovals, also behind the ride pictures on Studio home. A phone that already has the app can take a day or more to show it.",
+    "Workshop on a phone: drag the bar between the map and the list to give either one more room. Double-tap it to reset.",
+    "The Workshop list keeps its place when you change something, instead of jumping.",
+    "Full-screen Workshop: with only A placed you get Delete before A, Delete after A and Split at A. New POIs get one-tap types: Camp, Lodging, Alternate and Bike shop.",
+    "With Google's map, you can select and copy a place's name from its card in the Workshop."
   ],
   "workerNotes": [
     "iCloud albums with a long www.icloud.com/sharedalbum/# link (newer iPhones and iPads) now load."
