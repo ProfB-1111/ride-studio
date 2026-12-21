@@ -25,6 +25,7 @@
       ["one-tap.html", "One-tap maps and updates"],
       ["private-map.html", "A private map"],
       ["planner-google.html", "Google's map in the planner"],
+      ["album.html", "A photo album for your ride"],
     ]],
     ["Information", [
       ["everything.html", "Everything in Ride Studio"],

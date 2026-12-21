@@ -217,6 +217,67 @@
     say("warn", TITLE, `Google's message: "${p.innerHTML}". Steps 1 to 3 above cover the usual settings.${wait}`);
   }
 
+  // Optional page "A photo album for your ride": Check my album link. A Drive
+  // folder is read with the Worker's Google key, the way the album does; an
+  // iCloud album is asked through the Worker's /icloud-check. When it works,
+  // the page says how to add the link to the ride.
+  const driveFolder = (t) => (/folders\/([A-Za-z0-9_-]{10,})/.exec(t) || /[?&]id=([A-Za-z0-9_-]{10,})/.exec(t) || [])[1];
+  const icloudAlbum = (t) => (/photos\.icloud\.com\/shared\/album\/([A-Za-z0-9_-]{6,80})/i.exec(t) || /icloud\.com\/sharedalbum\/(?:[a-z-]+\/)?#([A-Za-z0-9]{6,40})/i.exec(t) || [])[1];
+  function albumHow(how) {
+    const r = document.querySelector(`input[name="albumhow"][value="${how}"]`);
+    if (r && !r.checked) r.checked = true;
+    document.body.classList.toggle("album-drive", how === "drive");
+    document.body.classList.toggle("album-icloud", how === "icloud");
+  }
+  async function checkAlbum() {
+    const out = $("album-result");
+    out.innerHTML = "";
+    const li = document.createElement("li");
+    out.appendChild(li);
+    const say = (cls, title, html) => { li.className = cls; li.innerHTML = `<div class="t"></div><div class="fix">${html || ""}</div>`; li.querySelector(".t").textContent = title; };
+    const link = $("album-link").value.trim();
+    const folder = driveFolder(link), album = icloudAlbum(link);
+    if (!link) return say("warn", "! No link yet", "Paste your folder or album link above, then check again.");
+    if (!folder && !album) return say("warn", "! That doesn't look like an album link yet", "A Google Drive folder link has <code>drive.google.com/drive/folders/</code> in it, and an iCloud one has <code>icloud.com</code> and <code>album</code> in it. It may be worth copying it again (the steps above end with <b>Copy link</b>).");
+    albumHow(album ? "icloud" : "drive");
+    const worker = (workerUrl() || window.TRACKER_SETTINGS?.workerUrl || "").replace(/\/+$/, "");
+    if (!worker) return say("warn", "! Can't check from here", "This check asks your own Worker, so open this page from your own Ride Studio (Studio → Base Camp → the guide), then check again.");
+    const what = album ? "album" : "folder";
+    const addIt = `<p style="margin:8px 0 4px"><b>Now add it to your ride:</b></p><ol style="margin:0">
+      <li>Open <a href="../studio.html">Ride Studio</a> and go to the <b>Workshop</b> tab.</li>
+      <li>Under <b>Ride</b> at the top, pick the ride, then tap <b>Edit this ride</b>.</li>
+      <li>Paste the link into <b>Photo folder</b> and tap <b>Save</b>.</li></ol>
+      <p style="margin:8px 0 0"><button type="button" class="copy" id="album-copy">Copy the link</button></p>`;
+    const done = (n) => {
+      say("ok", `✓ Your ${what} link works`, `${n ? `${n}${n === 50 ? "+" : ""} photo${n === 1 ? "" : "s"} and videos found so far. ` : `The ${what} is empty so far, which is fine: photos you add later show up by themselves. `}${addIt}`);
+      $("album-copy")?.addEventListener("click", () => copy(link).then(() => toast("Link copied")));
+    };
+    if (album) {
+      say("", "⏳ Asking iCloud…");
+      let b;
+      try { b = (await getJson(`${worker}/icloud-check/${album}`)).body || {}; } catch (e) { return say("warn", "! Couldn't reach your Worker", "Check your signal and try again in a minute."); }
+      if (b.ok) return done(b.count || 0);
+      if (b.problem === "not-public") return say("warn", "! The album may need opening up", "iCloud found the album, but it isn't open to anyone with the link yet, so visitors to your map couldn't see it. In Photos: the album → <b>⋯</b> → <b>Manage Shared Album</b> → <b>Sharing Options</b> → <b>Anyone with the link</b> (or <b>People</b> → <b>Public Website</b> on older versions). Then check again.");
+      if (b.problem === "unreachable") return say("warn", "! Couldn't reach iCloud just now", "Try again in a minute.");
+      if (b.problem) return say("warn", "! iCloud doesn't recognise this album", "Often it's just a small copy-and-paste slip: copy the album's link again and paste it above.");
+      return say("warn", "! Your Worker may need updating", 'Your Worker doesn\'t seem to know iCloud albums yet. Paste the newest worker.js into Cloudflare and <b>Deploy</b> (<a href="updating.html">Updating Ride Studio</a>), then check again.');
+    }
+    say("", "⏳ Asking Google Drive…");
+    let key = "";
+    try { const c = (await getJson(`${worker}/config`)).body || {}; key = c.googleDriveKey || c.googleMapsKey || ""; } catch (e) { return say("warn", "! Couldn't reach your Worker", "Check your signal and try again in a minute."); }
+    if (!key) return say("warn", "! Google Drive photos need a Google key", 'Your Worker doesn\'t have a Google key yet. Make one in <a href="map.html">step 3</a> (no card needed for Drive), add it in Cloudflare as <code>GOOGLE_DRIVE_KEY</code> (<a href="worker.html">step 4</a>), <b>Deploy</b>, and check again. Or use an iCloud Shared Album instead, which needs no key.');
+    let r;
+    try {
+      const q = new URLSearchParams({ q: `'${folder}' in parents and trashed = false`, fields: "files(id)", pageSize: "50", key });
+      r = await getJson(`https://www.googleapis.com/drive/v3/files?${q}`);
+    } catch (e) { return say("warn", "! Couldn't reach Google Drive", "Check your signal and try again."); }
+    if (r.ok) return done((r.body?.files || []).length);
+    const w = where();
+    if (r.status === 404) return say("warn", "! Google can't open this folder yet", "Usually the folder isn't shared yet. In Drive: the folder → <b>Share</b> → General access: <b>Anyone with the link</b>, <b>Viewer</b> → <b>Copy link</b>, paste it above and check again.");
+    if (r.status === 403) return say("warn", "! The Google key may need a setting", `Google said no to your key for Drive. These are the usual causes:<br />• <b>Google Drive API</b> may need enabling (Google Cloud → APIs &amp; Services → Library).<br />• The key's <b>API restrictions</b> may need <b>Google Drive API</b> ticked.<br />• The key's <b>Websites</b> may need <code>https://${w.user || "YOUR-GITHUB-NAME"}.github.io/*</code>.<br />Changes in Google Cloud can take about 5 minutes to work.`);
+    say("warn", "! Google Drive didn't answer as expected", `Google said ${r.status}. Try again in a minute, or copy the folder link again.`);
+  }
+
   // Step 2's "Check this step": before there's a Worker, only the shape of the
   // MapShare name or SPOT Feed ID can be checked here (Garmin and SPOT don't
   // answer web pages directly). Step 4's check asks them for real.
@@ -488,12 +549,13 @@
     9: "One-tap maps and updates (optional): a GitHub fine-grained personal access token for my Ride Studio repository with Actions: Read and write, added to my Cloudflare Worker as the secret GITHUB_TOKEN",
     10: "A private map (optional): Private in Base Camp with a viewer password; optionally MAPSHARE_PASSWORD as a Cloudflare Worker secret, and TRACKER_VIEW_PASSWORD as a GitHub Actions repository secret for offline map builds",
     11: "Google's map in the planner (optional): enabling Map Tiles API in Google Cloud, ticking it in my API key's API restrictions, and making sure the key's Websites restriction includes https://MY-GITHUB-NAME.github.io/*",
-    12: "Choosing optional extras for Ride Studio (recorded tracks from Garmin Connect or Ride with GPS, one-tap maps and updates, a private map, Google's map in the planner)",
+    12: "Choosing optional extras for Ride Studio (recorded tracks from Garmin Connect or Ride with GPS, one-tap maps and updates, a private map, Google's map in the planner, a photo album for a ride)",
+    13: "A photo album for a ride (optional): either a Google Drive folder shared as Anyone with the link: Viewer (my Worker reads it with the Google key in GOOGLE_DRIVE_KEY or GOOGLE_MAPS_KEY, which needs Google Drive API enabled and allowed), or an iCloud Shared Album open to anyone with the link (Public Website on older iPhones); then pasting the link into the ride's Photo folder in Base Camp",
     8: "Recorded tracks by themselves (optional): either a Garmin Connect Personal API key (connect.garmin.com/app/settings/personalApiToken) added to my Cloudflare Worker as the secret GARMIN_CONNECT_KEY, or Ride with GPS (a Ride with GPS API client with a redirect URI and webhook URL; RWGPS_API_KEY, RWGPS_CLIENT_ID as text and RWGPS_CLIENT_SECRET, RWGPS_API_SECRET as secrets; then Connect on Base Camp)",
   };
 
   function aiPrompt(step) {
-    const checks = [...document.querySelectorAll("#checks > li, #tiles-result > li, [id^=checks-] > li")].map((li) => li.innerText.replace(/\n+/g, " — ")).join("\n");
+    const checks = [...document.querySelectorAll("#checks > li, #tiles-result > li, #album-result > li, [id^=checks-] > li")].map((li) => li.innerText.replace(/\n+/g, " — ")).join("\n");
     return `I'm setting up a personal bike-ride tracking website from a template, and I'm not very technical. Please guide me one click at a time.
 
 The setup uses: a GitHub repository with GitHub Pages turned on (the website), a Cloudflare Worker with a Workers KV namespace (the backend), ${isSpot() ? "a SPOT satellite tracker's XML Feed (my GPS positions)" : "Garmin MapShare (my GPS positions)"}, ${mapsChoice() === "google" ? "a Google Cloud API key for Google Maps and Google Drive" : "a free OpenStreetMap map, and a Google Cloud API key for Google Drive photos"}.
@@ -653,6 +715,8 @@ I'll attach a screenshot of what I see. What exactly should I click or type next
     $("check-s4")?.addEventListener("click", () => runChecks(4));
     $("check-s5")?.addEventListener("click", () => runChecks(5));
     $("check-token")?.addEventListener("click", () => checkToken());
+    document.querySelectorAll('input[name="albumhow"]').forEach((r) => r.addEventListener("change", () => albumHow(r.value)));
+    $("check-album")?.addEventListener("click", () => checkAlbum());
     refresh();
     if ($("change")) enterChange();
     // From Switch a device or service's "Check everything".

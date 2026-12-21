@@ -96,3 +96,5 @@ body.change-mode #change > h2 { display: none; }
 .cf-shot { margin: 12px 0 4px; max-width: 560px; }
 .cf-shot img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line, #2f383c); }
 .cf-shot figcaption { font-size: 0.88rem; color: var(--muted, #9aa5a0); margin-top: 6px; }
+body.album-drive .al-icloud, body.album-icloud .al-drive { display: none; }
+.checks .fix li { border: 0; background: none; padding: 0; margin: 2px 0; }
