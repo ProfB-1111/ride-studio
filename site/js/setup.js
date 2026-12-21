@@ -258,7 +258,7 @@
       if (album.length > 40 && !/[-_]/.test(album)) {
         try {
           const c = (await getJson(`${worker}/config`)).body || {};
-          if ((Number(c.workerVersion) || 0) < 3) return say("warn", "! Your Worker needs the latest Worker Update", 'This kind of iCloud link is new to Ride Studio 1.1.6, and your Worker doesn\'t know it yet. In Base Camp, do the <b>Worker Update</b> (<a href="updating.html">Updating Ride Studio</a>), then check again.');
+          if ((Number(c.workerVersion) || 0) < 3) return say("warn", "! Your Worker needs the latest Worker Update", 'This kind of iCloud link is new to Ride Studio 1.2.6, and your Worker doesn\'t know it yet. In Base Camp, do the <b>Worker Update</b> (<a href="updating.html">Updating Ride Studio</a>), then check again.');
         } catch (e) { /* the album check below says what's wrong */ }
       }
       let b;
