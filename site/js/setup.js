@@ -222,7 +222,7 @@
   // iCloud album is asked through the Worker's /icloud-check. When it works,
   // the page says how to add the link to the ride.
   const driveFolder = (t) => (/folders\/([A-Za-z0-9_-]{10,})/.exec(t) || /[?&]id=([A-Za-z0-9_-]{10,})/.exec(t) || [])[1];
-  const icloudAlbum = (t) => (/photos\.icloud\.com\/shared\/album\/([A-Za-z0-9_-]{6,80})/i.exec(t) || /icloud\.com\/sharedalbum\/(?:[a-z-]+\/)?#([A-Za-z0-9]{6,40})/i.exec(t) || [])[1];
+  const icloudAlbum = (t) => (/photos\.icloud\.com\/shared\/album\/([A-Za-z0-9_-]{6,120})/i.exec(t) || /icloud\.com\/sharedalbum\/(?:[a-z-]+\/)?#([A-Za-z0-9]{6,120})/i.exec(t) || [])[1];
   function albumHow(how) {
     const r = document.querySelector(`input[name="albumhow"][value="${how}"]`);
     if (r && !r.checked) r.checked = true;
@@ -254,6 +254,13 @@
     };
     if (album) {
       say("", "⏳ Asking iCloud…");
+      // Long old-style links (newer iPhones' Public Website) need Worker 3.
+      if (album.length > 40 && !/[-_]/.test(album)) {
+        try {
+          const c = (await getJson(`${worker}/config`)).body || {};
+          if ((Number(c.workerVersion) || 0) < 3) return say("warn", "! Your Worker needs the latest Worker Update", 'This kind of iCloud link is new to Ride Studio 1.1.6, and your Worker doesn\'t know it yet. In Base Camp, do the <b>Worker Update</b> (<a href="updating.html">Updating Ride Studio</a>), then check again.');
+        } catch (e) { /* the album check below says what's wrong */ }
+      }
       let b;
       try { b = (await getJson(`${worker}/icloud-check/${album}`)).body || {}; } catch (e) { return say("warn", "! Couldn't reach your Worker", "Check your signal and try again in a minute."); }
       if (b.ok) return done(b.count || 0);
@@ -462,7 +469,7 @@
       const key = cfg.googleDriveKey || cfg.googleMapsKey;
       const link = $("folder") ? $("folder").value : "";
       const folder = (/folders\/([A-Za-z0-9_-]{10,})/.exec(link) || /[?&]id=([A-Za-z0-9_-]{10,})/.exec(link) || [])[1];
-      const album = (/photos\.icloud\.com\/shared\/album\/([A-Za-z0-9_-]{6,80})/i.exec(link) || /icloud\.com\/sharedalbum\/(?:[a-z-]+\/)?#([A-Za-z0-9]{6,40})/i.exec(link) || [])[1];
+      const album = (/photos\.icloud\.com\/shared\/album\/([A-Za-z0-9_-]{6,120})/i.exec(link) || /icloud\.com\/sharedalbum\/(?:[a-z-]+\/)?#([A-Za-z0-9]{6,120})/i.exec(link) || [])[1];
       if (album) {
         const ci = item("Photos from an iCloud Shared Album (step 7, beta)");
         try {

@@ -1,13 +1,11 @@
 {
-  "version": "1.1.5",
+  "version": "1.1.6",
   "date": "2026-12-21",
-  "worker": 2,
+  "worker": 3,
   "notes": [
-    "Workshop on a phone: POI pins no longer move when you brush them while moving the map. Press and hold a pin, then tap Move it, to move it.",
-    "New guide page under Optional: A photo album for your ride. Pick Google Drive or iCloud, follow the steps, then check your link before adding it to the ride."
+    "iCloud albums: links that start www.icloud.com/sharedalbum/# with a long code (from newer iPhones and iPads) now work, in Base Camp's Photo folder and in the album guide's Check my album link."
   ],
   "workerNotes": [
-    "Workshop Export and Import, to carry on from another device.",
-    "Friends' rides: a friend's live map or photo album right in your Map and Album tabs."
+    "iCloud albums with a long www.icloud.com/sharedalbum/# link (newer iPhones and iPads) now load."
   ]
 }
