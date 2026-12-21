@@ -77,13 +77,13 @@
     if (!t) return "";
     // iCloud Shared Album (beta): https://photos.icloud.com/shared/album/<token> (iOS 26+)
     // or the older https://www.icloud.com/sharedalbum/#<token>
-    const ic = /photos\.icloud\.com\/shared\/album\/([A-Za-z0-9_-]{6,80})/i.exec(t)
-      || /icloud\.com\/sharedalbum\/(?:[a-z-]+\/)?#([A-Za-z0-9]{6,40})/i.exec(t)
-      || /^icloud-([A-Za-z0-9_-]{6,80})$/.exec(t);
+    const ic = /photos\.icloud\.com\/shared\/album\/([A-Za-z0-9_-]{6,120})/i.exec(t)
+      || /icloud\.com\/sharedalbum\/(?:[a-z-]+\/)?#([A-Za-z0-9]{6,120})/i.exec(t)
+      || /^icloud-([A-Za-z0-9_-]{6,120})$/.exec(t);
     if (ic) return `icloud-${ic[1]}`;
     const m = /\/folders\/([A-Za-z0-9_-]{10,})/.exec(t) || /[?&]id=([A-Za-z0-9_-]{10,})/.exec(t);
     if (m) return m[1];
-    return /^[A-Za-z0-9_-]{10,80}$/.test(t) ? t : null;
+    return /^[A-Za-z0-9_-]{10,130}$/.test(t) ? t : null;
   }
 
   function folderLink(id) {

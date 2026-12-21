@@ -483,7 +483,7 @@ function applyRideFields(ride, body) {
   }
   if ("photosFolderId" in body) {
     const id = String(body.photosFolderId || "");
-    if (id && !/^[A-Za-z0-9_-]{10,80}$/.test(id)) throw httpError(400, "Bad Drive folder or iCloud album id");
+    if (id && !/^[A-Za-z0-9_-]{10,130}$/.test(id)) throw httpError(400, "Bad Drive folder or iCloud album id");
     ride.photosFolderId = id || null;
   }
 }
@@ -1816,7 +1816,17 @@ const CK_KEYS = ["itemType", "resOriginalRes", "resOriginalFileType", "resOrigin
 
 // The kind of link from its token: old sharedstreams tokens start with A or B
 // and are plain letters and digits; CloudKit "short GUIDs" may hold - and _.
-const icloudKind = (token) => (/^[AB][A-Za-z0-9]{10,20}$/.test(token) ? "streams" : "cloudkit");
+// New-style album ids have - or _ in them; old "Public Website" ids are only
+// letters and numbers (short ones start A or B; newer iPhones make long ones,
+// 70+ characters). When the shape doesn't settle it, the other kind is tried too.
+const icloudKind = (token) => (/[-_]/.test(token) ? "cloudkit" : /^[AB][A-Za-z0-9]{10,20}$/.test(token) || token.length > 30 ? "streams" : "cloudkit");
+async function icloudEither(token, fn) {
+  const first = icloudKind(token);
+  try { return await fn(first); } catch (e) {
+    if (e.status !== 404 || /[-_]/.test(token)) throw e;
+    return await fn(first === "cloudkit" ? "streams" : "cloudkit");
+  }
+}
 
 async function icloudPost(host, token, path, body) {
   const res = await fetch(`https://${host}/${token}/sharedstreams/${path}`, {
@@ -1917,7 +1927,7 @@ function ckItems(records) {
 }
 
 async function icloudStream(token) {
-  if (!/^[A-Za-z0-9]{6,40}$/.test(token)) throw httpError(400, "Bad iCloud album link");
+  if (!/^[A-Za-z0-9]{6,120}$/.test(token)) throw httpError(400, "Bad iCloud album link");
   // The album lives on one of Apple's servers; the first one says which.
   let host = "p23-sharedstreams.icloud.com";
   let res = await icloudPost(host, token, "webstream", { streamCtag: null });
@@ -1931,12 +1941,10 @@ async function icloudStream(token) {
 }
 
 async function icloudAlbum(token) {
-  if (!/^[A-Za-z0-9_-]{6,80}$/.test(token)) throw httpError(400, "Bad iCloud album link");
-  if (icloudKind(token) === "cloudkit") {
-    const { title, records } = await ckAlbum(token);
-    return { name: title, items: ckItems(records) };
-  }
-  const { host, stream } = await icloudStream(token);
+  if (!/^[A-Za-z0-9_-]{6,120}$/.test(token)) throw httpError(400, "Bad iCloud album link");
+  const got = await icloudEither(token, async (kind) => (kind === "cloudkit" ? { ck: await ckAlbum(token) } : await icloudStream(token)));
+  if (got.ck) return { name: got.ck.title, items: ckItems(got.ck.records) };
+  const { host, stream } = got;
   const photos = Array.isArray(stream.photos) ? stream.photos : [];
   const urls = {};
   for (let i = 0; i < photos.length; i += 100) {
@@ -1976,12 +1984,10 @@ async function icloudAlbum(token) {
 // Admin page check while typing the link: the album's name and how many items.
 async function icloudCheck(token, ctx) {
   try {
-    if (!/^[A-Za-z0-9_-]{6,80}$/.test(token)) throw httpError(400, "Bad iCloud album link");
-    if (icloudKind(token) === "cloudkit") {
-      const { title, records } = await ckAlbum(token);
-      return { ok: true, name: title, count: ckItems(records).length, kind: "new" };
-    }
-    const { stream } = await icloudStream(token);
+    if (!/^[A-Za-z0-9_-]{6,120}$/.test(token)) throw httpError(400, "Bad iCloud album link");
+    const got = await icloudEither(token, async (kind) => (kind === "cloudkit" ? { ck: await ckAlbum(token) } : await icloudStream(token)));
+    if (got.ck) return { ok: true, name: got.ck.title, count: ckItems(got.ck.records).length, kind: "new" };
+    const { stream } = got;
     return { ok: true, name: String(stream.streamName || ""), count: Array.isArray(stream.photos) ? stream.photos.length : 0, kind: "old" };
   } catch (e) {
     return { ok: false, problem: e.status === 404 ? "not-found" : e.status === 403 ? "not-public" : e.status === 400 ? "bad-link" : "unreachable", detail: String(e.message || e) };
@@ -2098,7 +2104,7 @@ const DEFAULT_GITHUB_REPO = "";
 // This Worker's version. A kit release that changes the Worker raises it (and
 // "worker" in site/version.json), so Base Camp knows to ask for the new
 // code to be pasted into Cloudflare.
-const WORKER_VERSION = 2;
+const WORKER_VERSION = 3;
 async function buildMaps(request, env, url, method, workflow = "offline-map.yml") {
   const asked = method === "POST" ? (await readJson(request).catch(() => ({}))).repo : url.searchParams.get("repo");
   const repo = String(env.GITHUB_REPO || DEFAULT_GITHUB_REPO || asked || "");
