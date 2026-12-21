@@ -57,7 +57,20 @@ button.danger { border-color: var(--bad); color: #ffb4ab; }
      height first, then the list. */
   .mapcol { min-height: auto; }
   .map-wrap { min-height: 150px; }
+  /* Drag bar between the map and the list (like the Planner's). Once dragged,
+     the map column keeps its height and the list takes the rest. */
+  .wsplit { position: relative; flex: 0 0 16px; display: flex; align-items: center; justify-content: center; cursor: row-resize; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--panel); border-top: 1px solid var(--line); }
+  .wsplit::before { content: ""; position: absolute; inset: -8px 0; } /* a bigger target for a finger */
+  .wsplit span { width: 48px; height: 4px; border-radius: 2px; background: var(--muted); }
+  .wsplit:hover span, .wsplit:focus-visible span, .wsplit.drag span { background: var(--text); }
+  .wsplit:focus-visible { outline: 2px solid var(--accent, #2ec4b0); outline-offset: -2px; }
+  .wlayout.sized .mapcol { flex: 0 0 var(--ws-map-h); }
+  .wlayout.sized .panel { flex: 1 1 0; min-height: 0; border-top: 0; }
+  .wsplit + .panel { border-top: 0; }
 }
+.wsplit { display: none; }
+@media (max-width: 899px) { .wsplit { display: flex; } }
+body.map-full .wsplit { display: none; }
 #map { position: absolute; inset: 0; background: #2a3033; isolation: isolate; }
 /* Full-screen map (the page's own, so it works on every phone, iPhone too):
    a square button top right; the map then covers the page, above the app's
@@ -72,7 +85,7 @@ body.map-full .map-btn { top: max(10px, env(safe-area-inset-top)); }
 /* Free (Leaflet) maps keep their layers button top right: sit under it. */
 #map.leaflet-container ~ .map-btn { top: 64px; }
 body.map-full #map.leaflet-container ~ .map-btn { top: calc(54px + max(10px, env(safe-area-inset-top))); }
-.panel { flex: 0 1 45%; overflow-y: auto; padding: 6px max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); border-top: 1px solid var(--line); }
+.panel { flex: 0 1 45%; overflow-y: auto; overflow-anchor: none; padding: 6px max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); border-top: 1px solid var(--line); }
 .panel h2 { font-size: 0.95rem; margin: 14px 0 6px; }
 .hint { color: var(--muted); font-size: 0.82rem; margin: 6px 0; }
 .hint.small { font-size: 0.75rem; }
@@ -216,18 +229,35 @@ body.map-full .fs-dash:not([hidden]) { display: grid; gap: 4px; justify-items: c
 .fs-row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
 .fs-row button { min-height: 34px; padding: 4px 8px; font-size: 12px; display: inline-flex; align-items: center; gap: 2px; }
 .fs-row button b { font-size: 12px; }
+/* The A tools and the A–B tools share one spot; the box keeps the size of the
+   bigger set, so it doesn't jump when B is placed. */
+.fs-swap { display: grid; }
+/* No A placed: no tools (only Undo, after an edit). */
+.fs-dash.no-a .fs-swap, .fs-dash.no-a #fs-reverse, .fs-dash.no-a #fs-clear, .fs-row button[hidden] { display: none; }
+.fs-dash.no-a .fs-row:not(:has(button:not([hidden]):not(#fs-reverse):not(#fs-clear))) { display: none; }
+.fs-set { grid-area: 1 / 1; display: flex; gap: 4px; justify-content: center; align-items: stretch; }
+.fs-set.off { visibility: hidden; }
+.fs-row button.two { line-height: 1.1; text-align: center; justify-content: center; padding: 3px 8px; }
 /* …and the POI editor (name and file), opened from a long press. */
 body.map-full .fs-poi:not([hidden]) { display: grid; gap: 6px; position: absolute; left: 8px; right: 8px; bottom: 30px; z-index: 4; max-width: 420px; margin: 0 auto; padding: 10px; border-radius: 10px; background: rgba(20, 24, 26, 0.95); border: 1px solid #ffd400; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
 .fs-poi label { display: grid; grid-template-columns: 3.2em 1fr; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); }
 .fs-poi input, .fs-poi select { font: 16px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 38px; width: 100%; }
-.fs-poi-btns { display: flex; justify-content: flex-end; }
-.fs-poi-btns button { min-height: 36px; padding: 4px 16px; }
+.fs-poi-btns { display: flex; justify-content: flex-end; align-items: flex-end; gap: 8px; }
+.fs-poi-btns > button { min-height: 36px; padding: 4px 16px; flex: none; }
+/* One-tap POI types, left of Done. */
+.fs-poi-kinds { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+.fs-poi-kinds button { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 3px 9px 3px 4px; border-radius: 16px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: 13px var(--font); white-space: nowrap; }
+.fs-poi-kinds i { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #14181a; font: 700 11px var(--font); font-style: normal; }
+.fs-poi-kinds button[aria-pressed="true"] { border-color: #ffd400; background: #3a3413; }
 /* Toasts and the Move bar sit above the dashboard in full screen. */
 body.map-full .toast, html.rs-tabbed body.map-full .toast { bottom: calc(var(--rs-tabs-h, 0px) + 120px) !important; z-index: 12; }
-body.map-full:has(.fs-poi:not([hidden])) .toast, html.rs-tabbed body.map-full:has(.fs-poi:not([hidden])) .toast { bottom: calc(var(--rs-tabs-h, 0px) + 200px) !important; }
+body.map-full:has(.fs-poi:not([hidden])) .toast, html.rs-tabbed body.map-full:has(.fs-poi:not([hidden])) .toast { bottom: calc(var(--rs-tabs-h, 0px) + 260px) !important; }
 /* Quick taps on the map's own buttons never zoom the page. */
 .fs-dash, .fs-poi, .map-btn, .poi-move { touch-action: manipulation; }
 /* Like the Planner's map (MapLibre sets touch-action: none on its map): every
    touch on the map goes to the map, so the browser never zooms the page from
    a tap there. Google's map leaves this at "auto" by itself. */
 #map, #map * { touch-action: none; }
+/* Except a Google place's info card: its text can be pressed, selected and
+   copied (a name for a POI), with the phone's own Copy menu. */
+#map .gm-style-iw-c, #map .gm-style-iw-c * { touch-action: auto; -webkit-user-select: text; user-select: text; }
