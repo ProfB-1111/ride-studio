@@ -19,6 +19,17 @@ button.danger { border-color: var(--bad); color: #ffb4ab; }
 .units { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .units button { border: 0; border-radius: 0; min-height: 38px; padding: 6px 10px; background: none; color: var(--muted); }
 .units button.on { background: #1e4fb4; color: #fff; }
+/* mi/km always sits right of "+ New POI file" (they wrap together). */
+.wbar-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.wbar-grp { display: flex; align-items: center; gap: 10px; }
+@media (max-width: 480px) {
+  /* Phone: a little tighter so Add files, New POI file and mi/km share one row on most phones. */
+  .wbar, .wbar-row, .wbar-grp { gap: 6px; }
+  .wbar-row { flex-basis: 100%; }
+  .wbar .btn, .wbar > button, .wbar-grp > button { padding: 8px 10px; font-size: 13px; }
+  .wbar .qa-wrap { margin: 0; }
+  .units button { padding: 6px 7px; font-size: 13px; }
+}
 
 .wlayout { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .mapcol { flex: 1 1 55%; min-height: 0; display: flex; flex-direction: column; }
@@ -27,13 +38,40 @@ button.danger { border-color: var(--bad); color: #ffb4ab; }
 .wprof-head { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; font-size: 0.8rem; }
 .wprof-title { font-weight: 700; overflow-wrap: anywhere; }
 .wprof-stats { color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+/* Small hide / show button for the profile; hidden, only its title line stays. */
+.wprof-min { flex: 0 0 auto; width: 26px; height: 22px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 6px; color: var(--muted); align-self: center; }
+.wprof.min .wprof-min svg { transform: rotate(180deg); }
+.wprof.min .wprof-box, .wprof.min .wprof-none { display: none !important; }
+.wprof.min .wprof-head { flex-wrap: nowrap; }
+.wprof.min .wprof-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.wprof.min .wprof-stats { white-space: nowrap; }
 .wprof-box { position: relative; height: 150px; touch-action: none; cursor: crosshair; }
 .wprof-box svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .wprof-box text { font: 11px var(--font); fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
 .wprof-box .read { fill: var(--text); font-weight: 700; }
 .wprof-none { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; font-size: 0.85rem; color: var(--muted); }
-@media (max-width: 899px) { .wprof-box { height: 120px; } }
-#map { position: absolute; inset: 0; background: #2a3033; }
+@media (max-width: 899px) {
+  .wprof-box { height: 120px; }
+  /* Phone: the map column is never shorter than map + profile, so the profile
+     can't spill over (and show through) the file list below; the map gives up
+     height first, then the list. */
+  .mapcol { min-height: auto; }
+  .map-wrap { min-height: 150px; }
+}
+#map { position: absolute; inset: 0; background: #2a3033; isolation: isolate; }
+/* Full-screen map (the page's own, so it works on every phone, iPhone too):
+   a square button top right; the map then covers the page, above the app's
+   tab bar line, until it's tapped again (or Esc). Toasts stay on top. */
+.map-btn { position: absolute; top: 10px; right: 10px; z-index: 2; width: 40px; height: 40px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 2px; border: 0; background: #fff; color: #444; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.map-btn:hover { color: #000; }
+.map-btn .i-close { display: none; }
+body.map-full .map-btn .i-open { display: none; }
+body.map-full .map-btn .i-close { display: inline; }
+body.map-full .map-wrap { position: fixed; left: 0; right: 0; top: 0; bottom: var(--rs-tabs-h, 0px); z-index: 9; min-height: 0; }
+body.map-full .map-btn { top: max(10px, env(safe-area-inset-top)); }
+/* Free (Leaflet) maps keep their layers button top right: sit under it. */
+#map.leaflet-container ~ .map-btn { top: 64px; }
+body.map-full #map.leaflet-container ~ .map-btn { top: calc(54px + max(10px, env(safe-area-inset-top))); }
 .panel { flex: 0 1 45%; overflow-y: auto; padding: 6px max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); border-top: 1px solid var(--line); }
 .panel h2 { font-size: 0.95rem; margin: 14px 0 6px; }
 .hint { color: var(--muted); font-size: 0.82rem; margin: 6px 0; }
@@ -80,7 +118,8 @@ button.danger { border-color: var(--bad); color: #ffb4ab; }
 .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #30383c; padding: 10px 14px; border-radius: 8px; font-size: 0.9rem; max-width: 90vw; z-index: 10; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
 .poi-move { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; z-index: 11; }
 .poi-move .pm-btns { display: flex; gap: 8px; }
-.poi-move button { min-height: 38px; padding: 4px 14px; }
+.poi-move button { min-height: 38px; padding: 4px 12px; white-space: nowrap; }
+.poi-move .pm-btns { flex-wrap: wrap; justify-content: center; }
 .poi-move .pm-go { background: var(--blue, #3b82f6); color: #fff; border-color: transparent; }
 
 @media (min-width: 900px) {
@@ -168,3 +207,27 @@ button.primary { background: #1e4fb4; border-color: #1e4fb4; color: #fff; }
 .file .to-ride { font: 600 12px var(--font); border: 1px dashed var(--line); background: none; color: var(--text); border-radius: 8px; padding: 2px 8px; min-height: 28px; cursor: pointer; }
 .sync-state { margin: 4px 0 8px; }
 .ride-pick a.add { text-decoration: none; justify-content: center; color: #fff; }
+
+/* Full screen: a small A–B dashboard at the bottom of the map. */
+.fs-dash, .fs-poi { display: none; }
+body.map-full .fs-dash:not([hidden]) { display: grid; gap: 4px; justify-items: center; position: absolute; left: 50%; transform: translateX(-50%); bottom: 30px; z-index: 3; width: max-content; max-width: calc(100% - 16px); padding: 6px; border-radius: 10px; background: rgba(20, 24, 26, 0.9); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+.fs-hint { margin: 0; font-size: 0.75rem; color: var(--muted); text-align: center; }
+.fs-hint:empty { display: none; }
+.fs-row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.fs-row button { min-height: 34px; padding: 4px 8px; font-size: 12px; display: inline-flex; align-items: center; gap: 2px; }
+.fs-row button b { font-size: 12px; }
+/* …and the POI editor (name and file), opened from a long press. */
+body.map-full .fs-poi:not([hidden]) { display: grid; gap: 6px; position: absolute; left: 8px; right: 8px; bottom: 30px; z-index: 4; max-width: 420px; margin: 0 auto; padding: 10px; border-radius: 10px; background: rgba(20, 24, 26, 0.95); border: 1px solid #ffd400; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+.fs-poi label { display: grid; grid-template-columns: 3.2em 1fr; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); }
+.fs-poi input, .fs-poi select { font: 16px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 38px; width: 100%; }
+.fs-poi-btns { display: flex; justify-content: flex-end; }
+.fs-poi-btns button { min-height: 36px; padding: 4px 16px; }
+/* Toasts and the Move bar sit above the dashboard in full screen. */
+body.map-full .toast, html.rs-tabbed body.map-full .toast { bottom: calc(var(--rs-tabs-h, 0px) + 120px) !important; z-index: 12; }
+body.map-full:has(.fs-poi:not([hidden])) .toast, html.rs-tabbed body.map-full:has(.fs-poi:not([hidden])) .toast { bottom: calc(var(--rs-tabs-h, 0px) + 200px) !important; }
+/* Quick taps on the map's own buttons never zoom the page. */
+.fs-dash, .fs-poi, .map-btn, .poi-move { touch-action: manipulation; }
+/* Like the Planner's map (MapLibre sets touch-action: none on its map): every
+   touch on the map goes to the map, so the browser never zooms the page from
+   a tap there. Google's map leaves this at "auto" by itself. */
+#map, #map * { touch-action: none; }

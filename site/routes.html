@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1, viewport-fit=cover" />
 <title>Workshop · Ride Studio</title>
-<link rel="stylesheet" href="css/routes.css?v=202612210330" />
+<link rel="stylesheet" href="css/routes.css?v=202612211800" />
 <link rel="manifest" href="app.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
 <link rel="apple-touch-icon" href="icons/rider-apple-180.png" />
@@ -16,21 +16,44 @@
   <header class="wbar">
     <strong>Workshop</strong>
     <button id="btn-add-poi" type="button" class="poi-add">+ POI on map</button>
-    <label class="add btn">Add GPX / KML files<input id="file-in" type="file" multiple accept=".gpx,.kml,.geojson,.json" /></label>
-    <button id="btn-new-notes" type="button" class="add">+ New POI file</button>
-    <div class="units" role="group" aria-label="Units">
-      <button type="button" data-units="imperial">mi</button>
-      <button type="button" data-units="metric">km</button>
+    <div class="wbar-row">
+      <label class="add btn">Add GPX / KML files<input id="file-in" type="file" multiple accept=".gpx,.kml,.geojson,.json" /></label>
+      <div class="wbar-grp">
+        <button id="btn-new-notes" type="button" class="add">+ New POI file</button>
+        <div class="units" role="group" aria-label="Units">
+          <button type="button" data-units="imperial">mi</button>
+          <button type="button" data-units="metric">km</button>
+        </div>
+      </div>
     </div>
   </header>
 
   <main class="wlayout">
     <div class="mapcol">
-      <div class="map-wrap"><div id="map"></div></div>
+      <div class="map-wrap"><div id="map"></div>
+        <!-- Full screen only: the A–B tools on the map, and a small POI editor. -->
+        <div id="fs-dash" class="fs-dash" hidden>
+          <p id="fs-dash-hint" class="fs-hint"></p>
+          <div class="fs-row">
+            <button id="fs-del-ab" type="button" class="danger">Delete A–B</button>
+            <button id="fs-keep-ab" type="button" class="danger">Keep only A–B</button>
+            <button id="fs-reverse" type="button" title="Reverse direction" aria-label="Reverse direction"><b>A</b><svg viewBox="0 0 24 24" width="18" height="14" aria-hidden="true"><path d="M3 8h17M16 4l4 4-4 4M21 16H4M8 12l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>B</b></button>
+            <button id="fs-undo" type="button">Undo</button>
+            <button id="fs-clear" type="button" title="Clear A and B">Clear</button>
+          </div>
+        </div>
+        <div id="fs-poi" class="fs-poi" hidden>
+          <label>Name <input id="fs-poi-name" type="text" autocomplete="off" placeholder="e.g. Water at the campground" /></label>
+          <label>File <select id="fs-poi-file"></select></label>
+          <div class="fs-poi-btns"><button id="fs-poi-done" type="button" class="primary">Done</button></div>
+        </div>
+        <button id="btn-full" class="map-btn" type="button" title="Full-screen map" aria-label="Full-screen map" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="i-open" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path class="i-close" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
       <section id="wprof" class="wprof" hidden>
         <div class="wprof-head">
           <span id="wprof-title" class="wprof-title"></span>
           <span id="wprof-stats" class="wprof-stats"></span>
+          <button id="btn-wprof-min" class="wprof-min" type="button" title="Hide the elevation profile" aria-label="Hide the elevation profile" aria-expanded="true"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
         <div id="wprof-box" class="wprof-box"></div>
         <div id="wprof-none" class="wprof-none" hidden>
@@ -155,7 +178,7 @@
   <script src="js/boot.js?v=202612200946"></script>
   <script src="js/units.js?v=202612191340"></script>
   <script src="js/geo.js?v=202612142344"></script>
-  <script src="js/routes-page.js?v=202612210330"></script>
+  <script src="js/routes-page.js?v=202612211800"></script>
   <!-- Google Maps if this tracker has a Google Maps key, else the free map.
        Works on its own too, before the tracker is set up. -->
   <script>window.trackerLoadMaps("initWorkshopMap").catch(() => { document.getElementById("map").textContent = "The map couldn't load. Check your internet connection and reload."; });</script>

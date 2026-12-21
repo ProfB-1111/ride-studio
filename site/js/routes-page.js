@@ -222,6 +222,7 @@
 
     renderOverlaps(overlaps);
     renderEdit();
+    renderDash();
     renderPois();
     renderProfile();
     if (fit) fitTo(shown);
@@ -726,8 +727,56 @@
     const [i, j] = [Math.min(a.idx, b.idx), Math.max(a.idx, b.idx)];
     const len = lengthOf(f.parts[a.part].slice(i, j + 1));
     $("edit-hint").textContent = `A–B: ${fmt(len)} (${j - i + 1} points) selected.`;
-    add("Delete A–B", (g) => { const p = g.parts[a.part]; g.parts.splice(a.part, 1, p.slice(0, i + 1), p.slice(j)); }, "Deleted A–B", true);
-    add("Keep only A–B", (g) => { g.parts = [g.parts[a.part].slice(i, j + 1)]; }, "Kept only A–B", true);
+    add("Delete A–B", ...AB.del(), true);
+    add("Keep only A–B", ...AB.keep(), true);
+  }
+
+  // A–B edits, shared by the panel and the full-screen dashboard: [fn, msg],
+  // or null when A and B aren't both set on the same part.
+  const abRange = () => {
+    const a = W.a, b = W.b;
+    if (!a || !b || a.part !== b.part) return null;
+    return { part: a.part, i: Math.min(a.idx, b.idx), j: Math.max(a.idx, b.idx) };
+  };
+  const AB = {
+    del() { const r = abRange(); return r && [(g) => { const p = g.parts[r.part]; g.parts.splice(r.part, 1, p.slice(0, r.i + 1), p.slice(r.j)); }, "Deleted A–B"]; },
+    keep() { const r = abRange(); return r && [(g) => { g.parts = [g.parts[r.part].slice(r.i, r.j + 1)]; }, "Kept only A–B"]; },
+  };
+  const reverseSel = () => edit((f) => { f.parts = f.parts.reverse().map((p) => p.slice().reverse()); }, "Direction reversed");
+  function undoSel() {
+    const f = W.files.find((x) => x.id === W.sel);
+    if (!f?.history.length) return;
+    const h = JSON.parse(f.history.pop());
+    f.parts = h.parts;
+    f.partColors = h.partColors || undefined;
+    ensurePartColors(f);
+    W.a = W.b = null;
+    save();
+    renderAll(false);
+  }
+  const clearAB = () => { W.a = W.b = null; renderAll(false); };
+
+  // Full screen: a small dashboard on the map with the A–B tools.
+  function renderDash() {
+    const dash = $("fs-dash");
+    if (!dash) return;
+    const full = document.body.classList.contains("map-full");
+    const f = W.files.find((x) => x.id === W.sel);
+    const poiOpen = !$("fs-poi").hidden;
+    dash.hidden = !full || poiOpen;
+    if (dash.hidden) return;
+    const line = f && !f.notesOnly;
+    const r = line && abRange();
+    $("fs-del-ab").disabled = !r;
+    $("fs-keep-ab").disabled = !r;
+    $("fs-reverse").disabled = !line;
+    $("fs-undo").disabled = !line || !f.history.length;
+    $("fs-clear").disabled = !line || !W.a;
+    $("fs-dash-hint").textContent = !line ? "Tap a route to edit it"
+      : !W.a ? "Tap the line for A, then B"
+      : !W.b ? "Tap the line again for B"
+      : !r ? "A and B are on different parts"
+      : `A–B: ${fmt(lengthOf(f.parts[r.part].slice(r.i, r.j + 1)))}`;
   }
 
   // ---------- export ----------
@@ -797,11 +846,34 @@
     bar.id = "poi-move";
     bar.className = "toast poi-move";
     bar.hidden = true;
-    bar.innerHTML = '<span class="pm-text"></span><span class="pm-btns"><button type="button" class="pm-go">Move it</button><button type="button" class="pm-no">Cancel</button></span>';
+    bar.innerHTML = '<span class="pm-text"></span><span class="pm-btns"><button type="button" class="pm-go">Move it</button><button type="button" class="pm-edit">Edit</button><button type="button" class="pm-del danger">Delete</button><button type="button" class="pm-no">Cancel</button></span>';
     document.body.appendChild(bar);
     bar.querySelector(".pm-no").addEventListener("click", () => {
       bar.hidden = true;
       if (W.moving != null) { W.moving = null; renderPins(); }
+    });
+    // Edit: in full screen a small panel on the map (name and file);
+    // otherwise the POI's card in the list.
+    bar.querySelector(".pm-edit").addEventListener("click", () => {
+      const q = W.pois.find((x) => x.id === bar.dataset.id);
+      bar.hidden = true;
+      if (!q) return;
+      if (document.body.classList.contains("map-full")) return openPoiPanel(q);
+      W.poiOpen = q.id;
+      renderPois();
+      const t = document.querySelector(`.poi[data-id="${q.id}"] .poi-title`);
+      if (t) { t.scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() => t.focus({ preventScroll: true }), 300); }
+    });
+    // Delete, with Undo on the toast.
+    bar.querySelector(".pm-del").addEventListener("click", () => {
+      const q = W.pois.find((x) => x.id === bar.dataset.id);
+      bar.hidden = true;
+      if (!q) return;
+      const i = W.pois.indexOf(q);
+      W.pois.splice(i, 1);
+      if (W.poiOpen === q.id) W.poiOpen = null;
+      save(); renderPois(); renderProfile();
+      toast(`Deleted "${q.title || (KINDS[q.kind] || KINDS.note).label}"`, 6000, () => { W.pois.splice(i, 0, q); save(); renderPois(); renderProfile(); });
     });
     bar.querySelector(".pm-go").addEventListener("click", () => {
       const q = W.pois.find((x) => x.id === bar.dataset.id);
@@ -810,21 +882,111 @@
       renderPins();
       bar.querySelector(".pm-text").textContent = "Drag the pin to its new spot.";
       bar.querySelector(".pm-go").hidden = true;
+      bar.querySelector(".pm-edit").hidden = true;
+      bar.querySelector(".pm-del").hidden = true;
       bar.querySelector(".pm-no").textContent = "Done";
     });
     return bar;
   }
   function askMove(q) {
+    if (Date.now() - (W.mapHeldAt || 0) < 1500) return; // the hold that just added this POI
     W.heldAt = Date.now(); // the same hold mustn't also add a new POI
     $("toast").hidden = true;
     if (W.moving != null && W.moving !== q.id) { W.moving = null; renderPins(); }
     const bar = moveBar();
     bar.dataset.id = q.id;
-    bar.querySelector(".pm-text").textContent = `Move ${q.title ? `"${q.title}"` : "this POI"}?`;
+    bar.querySelector(".pm-text").textContent = `${q.title ? `"${q.title}"` : "This POI"}: move, edit or delete?`;
     bar.querySelector(".pm-go").hidden = false;
+    bar.querySelector(".pm-edit").hidden = false;
+    bar.querySelector(".pm-del").hidden = false;
     bar.querySelector(".pm-no").textContent = "Cancel";
     bar.hidden = false;
     navigator.vibrate?.(15);
+  }
+
+  // Full screen: a small panel on the map to name a POI and pick its file.
+  function openPoiPanel(q) {
+    const box = $("fs-poi");
+    box.dataset.id = q.id;
+    const name = $("fs-poi-name"), file = $("fs-poi-file");
+    name.value = q.title || "";
+    file.textContent = "";
+    file.append(new Option("No route", ""));
+    W.files.forEach((x) => file.append(new Option(x.name, String(x.id))));
+    file.value = q.fileId == null || !fileOf(q) ? "" : String(q.fileId);
+    name.oninput = () => { q.title = name.value; save(); };
+    name.onchange = () => { renderPois(); };
+    file.onchange = () => { q.fileId = file.value === "" ? null : Number(file.value); save(); renderPois(); renderProfile(); };
+    box.hidden = false;
+    W.poiOpen = q.id;
+    renderPins();
+    renderDash();
+    setTimeout(() => name.focus(), 50);
+  }
+  function closePoiPanel() {
+    const box = $("fs-poi");
+    if (box.hidden) return;
+    box.hidden = true;
+    const q = W.pois.find((x) => x.id === box.dataset.id);
+    W.poiOpen = null;
+    save();
+    renderPois(); renderProfile(); renderDash();
+    if (q) toast(`Saved "${q.title || (KINDS[q.kind] || KINDS.note).label}"`);
+  }
+
+  // A long press on the map (phone) adds a POI there. Pins handle their own
+  // hold (Move / Edit), which comes first.
+  const MAP_HOLD_MS = 650;
+  // Screen point on the map <-> map position (Google or free maps).
+  function mapFrame() {
+    if (W.map.l) return null;
+    const proj = W.map.getProjection(), b = W.map.getBounds();
+    if (!proj || !b) return null;
+    const scale = 2 ** W.map.getZoom();
+    const tl = proj.fromLatLngToPoint(new google.maps.LatLng(b.getNorthEast().lat(), b.getSouthWest().lng()));
+    return { proj, scale, tl };
+  }
+  function pxToLatLng(el, x, y) {
+    const r = el.getBoundingClientRect(), cx = x - r.left, cy = y - r.top;
+    if (W.map.l) { const p = W.map.l.containerPointToLatLng([cx, cy]); return new google.maps.LatLng(p.lat, p.lng); } // free maps (Leaflet)
+    const m = mapFrame();
+    return m && m.proj.fromPointToLatLng(new google.maps.Point(m.tl.x + cx / m.scale, m.tl.y + cy / m.scale));
+  }
+  // Is there a POI pin under this screen point? (Its own hold asks Move / Edit.)
+  function pinAt(el, x, y) {
+    const r = el.getBoundingClientRect(), cx = x - r.left, cy = y - r.top;
+    const m = mapFrame();
+    if (!W.map.l && !m) return false;
+    return W.pois.filter(poiOn).some((q) => {
+      let px, py;
+      if (W.map.l) { const p = W.map.l.latLngToContainerPoint([q.lat, q.lng]); px = p.x; py = p.y; }
+      else { const p = m.proj.fromLatLngToPoint(new google.maps.LatLng(q.lat, q.lng)); px = (p.x - m.tl.x) * m.scale; py = (p.y - m.tl.y) * m.scale; }
+      return Math.hypot(px - cx, py - cy) < 22;
+    });
+  }
+  function watchMapHold(el) {
+    let t = null;
+    const stop = () => { clearTimeout(t); t = null; };
+    el.addEventListener("pointerdown", (e) => {
+      stop();
+      if (e.pointerType === "mouse" || !e.isPrimary) return; // a mouse right-clicks instead
+      const x = e.clientX, y = e.clientY, at = Date.now();
+      if (pinAt(el, x, y)) return;
+      t = setTimeout(() => {
+        t = null;
+        if (!press.down || press.moved || W.moving != null) return;
+        if ((W.heldAt || 0) >= at) return; // a pin's hold: Move / Edit instead
+        if (e.target.closest?.(".fs-dash, .fs-poi, .map-btn, .gm-style-mtc, .leaflet-control")) return;
+        const ll = pxToLatLng(el, x, y);
+        if (!ll) return;
+        W.mapHeldAt = Date.now();
+        navigator.vibrate?.(15);
+        addPoiHere(ll);
+      }, MAP_HOLD_MS);
+    }, true);
+    el.addEventListener("pointermove", (e) => { if (t && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) stop(); }, true);
+    el.addEventListener("pointerup", stop, true);
+    el.addEventListener("pointercancel", stop, true);
   }
 
   // Nearest spot on a file to a point: { d (m), x (m along the file) }.
@@ -868,6 +1030,7 @@
     save();
     renderPois();
     renderProfile();
+    if (document.body.classList.contains("map-full")) { openPoiPanel(q); return; }
     const t = document.querySelector(`.poi[data-id="${q.id}"] .poi-title`);
     if (t) { t.scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() => t.focus({ preventScroll: true }), 300); }
   }
@@ -885,10 +1048,16 @@
       return;
     }
     if (Date.now() - (W.heldAt || 0) < 1500) return;
-    placePoi(e.latLng);
+    if (Date.now() - (W.mapHeldAt || 0) < 1500) return; // our own long press already added it
+    addPoiHere(e.latLng);
+  }
+  function addPoiHere(latLng) {
+    placePoi(latLng);
     const q = W.pois[W.pois.length - 1];
-    toast("POI added where you clicked: type its name below", 5000, () => {
+    const full = document.body.classList.contains("map-full");
+    toast(full ? "POI added: name it and pick its file" : "POI added where you clicked: type its name below", 5000, () => {
       W.pois = W.pois.filter((x) => x.id !== q.id);
+      if ($("fs-poi").dataset.id === q.id) { $("fs-poi").hidden = true; renderDash(); }
       save(); renderPois(); renderProfile();
     });
   }
@@ -1924,7 +2093,8 @@
   window.initWorkshopMap = function () {
     W.map = new google.maps.Map($("map"), {
       center: { lat: 44, lng: -120 }, zoom: 6, mapTypeId: "terrain",
-      streetViewControl: false, fullscreenControl: false, clickableIcons: true, // tap a place icon: Google's info card
+      streetViewControl: false, fullscreenControl: false, cameraControl: false, zoomControl: false, disableDoubleClickZoom: true, clickableIcons: true, // tap a place icon: Google's info card
+      gestureHandling: "greedy", // one finger moves the map (never "use two fingers"), and the page never zooms under it
       mapTypeControlOptions: { mapTypeIds: ["roadmap", "terrain", "hybrid"] },
     });
     W.map.addListener("click", (e) => {
@@ -1936,26 +2106,52 @@
     // or campsite you can see on the map. You type its name.
     W.map.addListener("contextmenu", (e) => quickPoi(e));
     watchPresses($("map"));
+    watchMapHold($("map"));
+    // Two quick taps (A then B) or a tap then a hold mustn't zoom the map in.
+    W.map.l?.doubleClickZoom?.disable(); // free maps (Leaflet)
     renderAll(true);
   };
 
   document.addEventListener("DOMContentLoaded", async () => {
     $("btn-new-notes").addEventListener("click", newNotesFile);
+    // Full-screen map (the page's own, so it works on every phone); Esc or
+    // the button again returns.
+    const setFull = (on) => {
+      document.body.classList.toggle("map-full", on);
+      $("btn-full").setAttribute("aria-pressed", String(on));
+      $("btn-full").title = on ? "Exit full screen" : "Full-screen map";
+      $("btn-full").setAttribute("aria-label", on ? "Exit full screen" : "Full-screen map");
+      if (!on) $("fs-poi").hidden = true;
+      renderDash();
+      requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+    };
+    $("btn-full").addEventListener("click", () => setFull(!document.body.classList.contains("map-full")));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("map-full")) setFull(false); });
     $("btn-send-notes").addEventListener("click", sendNotes);
     $("file-in").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; addFiles(fs); });
-    $("btn-reverse").addEventListener("click", () => edit((f) => { f.parts = f.parts.reverse().map((p) => p.slice().reverse()); }, "Direction reversed"));
-    $("btn-undo").addEventListener("click", () => {
-      const f = W.files.find((x) => x.id === W.sel);
-      if (!f?.history.length) return;
-      const h = JSON.parse(f.history.pop());
-      f.parts = h.parts;
-      f.partColors = h.partColors || undefined;
-      ensurePartColors(f);
-      W.a = W.b = null;
-      save();
-      renderAll(false);
-    });
-    $("btn-clear-ab").addEventListener("click", () => { W.a = W.b = null; renderAll(false); });
+    $("btn-reverse").addEventListener("click", reverseSel);
+    $("btn-undo").addEventListener("click", undoSel);
+    $("btn-clear-ab").addEventListener("click", clearAB);
+    $("fs-reverse").addEventListener("click", reverseSel);
+    $("fs-undo").addEventListener("click", undoSel);
+    $("fs-clear").addEventListener("click", clearAB);
+    $("fs-del-ab").addEventListener("click", () => { const x = AB.del(); if (x) edit(...x); });
+    $("fs-keep-ab").addEventListener("click", () => { const x = AB.keep(); if (x) edit(...x); });
+    $("fs-poi-done").addEventListener("click", closePoiPanel);
+    $("fs-poi-name").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); closePoiPanel(); } });
+    // Hide / show the elevation profile (remembered on this device).
+    const setMin = (min) => {
+      $("wprof").classList.toggle("min", min);
+      const b = $("btn-wprof-min");
+      b.setAttribute("aria-expanded", String(!min));
+      b.title = min ? "Show the elevation profile" : "Hide the elevation profile";
+      b.setAttribute("aria-label", b.title);
+      try { localStorage.setItem("workshop.profileMin", min ? "1" : ""); } catch (e) { /* ignore */ }
+      if (!min) renderProfile();
+    };
+    try { if (localStorage.getItem("workshop.profileMin") === "1") setMin(true); } catch (e) { /* ignore */ }
+    $("btn-wprof-min").addEventListener("click", () => setMin(!$("wprof").classList.contains("min")));
+
     $("btn-split-all").addEventListener("click", () => {
       const f = W.files.find((x) => x.id === W.sel);
       if (!f || f.parts.length < 2) return;
