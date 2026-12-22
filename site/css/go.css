@@ -68,10 +68,20 @@ button.small { min-height: 32px; padding: 3px 9px; font-size: 12.5px; }
 
 .save label { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--muted); }
 .save input { flex: 1; font: 16px var(--font); color: var(--text); background: #0f1214; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-height: 40px; }
+.addride { margin: 10px 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.addride label { margin-bottom: 6px; }
+.addride select { flex: 1; font: 16px var(--font); color: var(--text); background: #0f1214; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 40px; }
+#btn-add { width: 100%; overflow-wrap: anywhere; }
+#add-msg { margin-bottom: 0; }
+#add-msg.ok { color: #9fdcab; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
 .row button { flex: 1 1 140px; }
 
 .pick { display: flex; flex-direction: column; gap: 6px; padding: 2px; }
+/* The map popup is white, but on this dark page Google draws its X white too. */
+#map .gm-ui-hover-effect { opacity: 1 !important; }
+#map .gm-ui-hover-effect > span { background-color: #000 !important; }
+#map a.leaflet-popup-close-button { color: #000; }
 .pick button { min-height: 36px; color: #111; background: #f1f3f4; border-color: #ccc; }
 .pick button.go { color: #fff; background: var(--go); }
 

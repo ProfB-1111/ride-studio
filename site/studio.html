@@ -46,6 +46,13 @@
   .wx-ic { font-size: 26px; line-height: 1; width: 32px; text-align: center; }
   .wx b { font-weight: 600; display: block; }
   .wx small { font-size: 13px; color: var(--muted); display: block; }
+  .wx-now { flex-direction: row; align-items: center; }
+  .wx-now > div { flex: 1; min-width: 0; }
+  .wx-go { flex: 0 0 auto; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--soft); cursor: pointer; }
+  .wx-go:hover, .wx-go:focus-visible { color: var(--text); border-color: #3d5660; outline: none; }
+  .wx-go svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .wx-go.busy svg { animation: wx-spin 0.9s linear infinite; }
+  @keyframes wx-spin { to { transform: rotate(360deg); } }
   .wx-ends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; }
   .wx-ends span { color: var(--muted); display: block; }
   .sun { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; }
@@ -141,9 +148,9 @@
 <script src="js/units.js?v=202612191340"></script>
 <script src="js/geo.js?v=202612142344"></script>
 <script src="js/progress.js?v=202612160407"></script>
-<script src="js/studio-home.js?v=202612212048"></script>
+<script src="js/studio-home.js?v=202612230600"></script>
 <script src="js/app.js?v=202612201915"></script>
-<script src="js/qtip.js?v=202612210430"></script>
-<script src="js/feedback-button.js?v=202612201400"></script>
+<script src="js/qtip.js?v=202612230600"></script>
+<script src="js/feedback-button.js?v=202612230600"></script>
 </body>
 </html>

@@ -1,13 +1,13 @@
 {
-  "version": "1.2.8",
-  "date": "2026-12-21",
+  "version": "1.2.9",
+  "date": "2026-12-22",
   "worker": 3,
   "notes": [
-    "New logo: real topographic contour lines in place of plain ovals, also behind the ride pictures on Studio home. A phone that already has the app can take a day or more to show it.",
-    "Workshop on a phone: drag the bar between the map and the list to give either one more room. Double-tap it to reset.",
-    "The Workshop list keeps its place when you change something, instead of jumping.",
-    "Full-screen Workshop: with only A placed you get Delete before A, Delete after A and Split at A. New POIs get one-tap types: Camp, Lodging, Alternate and Bike shop.",
-    "With Google's map, you can select and copy a place's name from its card in the Workshop."
+    "Go somewhere: Add to ride puts the route you found straight on one of your rides, as the main route or an alternate, with Undo. You need to be signed in to Base Camp on that device.",
+    "Go somewhere: the X that closes the map popup is now black, so you can see it.",
+    "Today at a glance: a refresh circle on the weather card uses your phone's position, so the weather works before your first ping.",
+    "Workshop: the map opens on the ride you pick, and Merge another file lists only that ride's files.",
+    "Feedback: you can leave an email or phone number in case there are questions. It stays private and isn't posted on GitHub."
   ],
   "workerNotes": [
     "iCloud albums with a long www.icloud.com/sharedalbum/# link (newer iPhones and iPads) now load."

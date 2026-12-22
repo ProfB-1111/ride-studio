@@ -99,6 +99,30 @@
     } catch (e) { W.files = []; }
   }
 
+  // Routes added to a ride on the Go page wait in "from-go": the Workshop takes
+  // them in itself, so one that's already open never saves over them.
+  async function takeFromGo() {
+    let got = [];
+    try {
+      const d = await db();
+      got = await new Promise((res) => {
+        const s = d.transaction("kv", "readwrite").objectStore("kv"), r = s.get("from-go");
+        r.onsuccess = () => { if (r.result) s.delete("from-go"); res(r.result || []); };
+        r.onerror = () => res([]);
+      });
+    } catch (e) { /* private mode */ }
+    if (!got.length) return;
+    got.forEach(({ name, ride, parts }) => {
+      const id = W.seq++;
+      const f = { id, name, color: COLORS[(id - 1) % COLORS.length], visible: true, parts, history: [], ride };
+      ensurePartColors(f);
+      W.files.push(f);
+    });
+    await save();
+    rideFacts();
+    renderAll(false);
+  }
+
   // ---------- loading files ----------
 
   async function addFiles(list) {
@@ -233,6 +257,28 @@
     let n = 0;
     files.forEach((f) => f.parts.forEach((p) => p.forEach((c, i) => { if (i % 10 === 0 || i === p.length - 1) { b.extend({ lat: c[1], lng: c[0] }); n++; } })));
     if (n) W.map.fitBounds(b, 40);
+    return n > 0;
+  }
+
+  // Where the map opens: the picked ride's main route (as sent to its Public
+  // Map), else its alternates, else this device's files for it. Files on no
+  // ride show with every ride, so they only count when there's nothing else.
+  function fitRide() {
+    if (!W.map) return;
+    const id = curRide();
+    if (id && T.view?.id === id && fitTo(T.view.files)) return;
+    if (id && fitTo(W.files.filter((f) => f.ride === id))) return;
+    fitTo(W.files.filter(on));
+  }
+  async function focusRide(opening) {
+    const ride = T.ride;
+    if (!ride) return;
+    const all = ride.routes || [], mains = all.filter((x) => x.role === "main");
+    const got = await Promise.all((mains.length ? mains : all).map((x) => tapi("GET", `/rides/${encodeURIComponent(ride.id)}/routes/${encodeURIComponent(x.id)}`).catch(() => null)));
+    if (curRide() !== ride.id) return; // another ride was picked meanwhile
+    const parts = got.flatMap((g) => g?.features || []).flatMap(({ geometry: g }) => (g?.type === "LineString" ? [g.coordinates] : g?.type === "MultiLineString" ? g.coordinates : []));
+    T.view = { id: ride.id, files: [{ parts }] };
+    if (!(opening && W.touched)) fitRide(); // already moving the map: leave it there
   }
 
   // Ends within JOIN_MAX_M of another part's end (each end once, nearest).
@@ -715,7 +761,7 @@
         if (f.partColors) { f.partColors.splice(pi, 1); if (f.parts.length === 1) f.color = f.partColors[0]; }
         ensurePartColors(f);
         const id = W.seq++;
-        W.files.splice(W.files.indexOf(f) + 1, 0, { id, name: `${f.name.replace(/\.[^.]+$/, "")} part ${pi + 1}.gpx`, color: col, visible: true, parts: [moved], history: [] });
+        W.files.splice(W.files.indexOf(f) + 1, 0, { id, name: `${f.name.replace(/\.[^.]+$/, "")} part ${pi + 1}.gpx`, color: col, visible: true, parts: [moved], history: [], ...(f.ride ? { ride: f.ride } : {}) });
         W.part = null;
         W.a = W.b = null;
         save();
@@ -1684,10 +1730,13 @@
 
   function renderMerge(f) {
     const sel = $("merge-file");
-    const others = W.files.filter((x) => x.id !== f.id && !x.notesOnly);
+    // Only the picked ride's own files: one not on a ride yet has to be put on
+    // it first ("+ Ride" in Files). "All rides" offers every file.
+    const routes = W.files.filter((x) => x.id !== f.id && !x.notesOnly);
+    const others = allRides() || !curRide() ? routes : routes.filter((x) => x.ride === curRide());
     const keep = sel.value;
     sel.textContent = "";
-    if (!others.length) sel.append(new Option("Add another file first", ""));
+    if (!others.length) sel.append(new Option(routes.length ? "No other files on this ride" : "Add another file first", ""));
     others.forEach((x) => sel.append(new Option(`${x.name} (${fmt(fileLength(x))})`, String(x.id))));
     if (others.some((x) => String(x.id) === keep)) sel.value = keep;
     $("btn-merge-after").disabled = $("btn-merge-before").disabled = !others.length;
@@ -2038,6 +2087,7 @@
     $("sync-ui").hidden = false;
     fillRidePicker(new URLSearchParams(location.search).get("ride") || read("workshop.ride"));
     await loadSendRide();
+    focusRide(true);
     syncState();
   }
 
@@ -2219,7 +2269,9 @@
     $("map").addEventListener("contextmenu", (e) => { if (inCard(e.target)) e.stopPropagation(); }, true);
     // Two quick taps (A then B) or a tap then a hold mustn't zoom the map in.
     W.map.l?.doubleClickZoom?.disable(); // free maps (Leaflet)
-    renderAll(true);
+    ["pointerdown", "wheel"].forEach((t) => $("map").addEventListener(t, () => { W.touched = true; }, { capture: true, passive: true }));
+    renderAll(false);
+    fitRide();
   };
 
   // Phone: drag bar between the map and the list below (like the Planner's).
@@ -2338,7 +2390,7 @@
       if (!f || f.parts.length < 2) return;
       const base = f.name.replace(/\.[^.]+$/, "");
       const at = W.files.indexOf(f);
-      const made = f.parts.map((p, pi) => { const id = W.seq++; return { id, name: `${base} part ${pi + 1}.gpx`, color: partColor(f, pi), visible: true, parts: [p], history: [] }; });
+      const made = f.parts.map((p, pi) => { const id = W.seq++; return { id, name: `${base} part ${pi + 1}.gpx`, color: partColor(f, pi), visible: true, parts: [p], history: [], ...(f.ride ? { ride: f.ride } : {}) }; });
       W.pois.filter((q) => q.fileId === f.id).forEach((q) => {
         let best = null;
         made.forEach((m) => { const d = nearOnFile(m, q.lat, q.lng).d; if (!best || d < best.d) best = { d, id: m.id }; });
@@ -2421,7 +2473,7 @@
       else if (W.partPal != null) { W.partPal = null; renderAll(false); }
       else if (W.sel) select(null);
     });
-    $("send-ride").addEventListener("change", loadSendRide);
+    $("send-ride").addEventListener("change", async () => { await loadSendRide(); focusRide(); });
     $("send-target").addEventListener("change", updateSendButtons);
     $("all-rides").addEventListener("change", () => { if (W.sel != null && !inRide(W.files.find((f) => f.id === W.sel) || {})) select(null); renderAll(false); });
     $("btn-sync-up").addEventListener("click", syncUp);
@@ -2430,7 +2482,12 @@
     initSend();
     document.addEventListener("tracker:units-changed", () => renderAll(false));
     await restore();
-    renderAll(true);
+    await takeFromGo();
+    renderAll(false);
+    if (!W.touched) fitRide();
+    // Back on a Workshop that stayed open in the meantime.
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) takeFromGo(); });
+    window.addEventListener("pageshow", (e) => { if (e.persisted) takeFromGo(); });
   });
 
   window.__workshop = W; // for debugging

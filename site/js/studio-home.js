@@ -212,10 +212,10 @@
   // Kept on the phone per card (not per place), so offline still shows the
   // last forecast for that card wherever the phone is now.
   const wxSavedAt = { t: 0 };
-  async function weather(pts, extra, key) {
+  async function weather(pts, extra, key, force) {
     const wasOff = net.offline;
     try {
-      const r = await getJson(wxUrl(pts, extra), { retry: !wasOff, key: `${key}-${S.ride.id}` });
+      const r = await getJson(wxUrl(pts, extra), { retry: force || !wasOff, wait: force ? 10000 : 0, key: `${key}-${S.ride.id}` });
       wxSavedAt.t = getJson.lastAt; // 0 when fresh
       return Array.isArray(r) ? r : [r];
     } catch (e) {
@@ -662,7 +662,8 @@
       t += `<div class="fanfare"><svg class="star" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l4.6 10.2 11.1 1.2-8.3 7.5 2.4 10.9L20 27.2l-9.8 5.6 2.4-10.9-8.3-7.5 11.1-1.2z" fill="#ffb347" stroke="#ff6a2b" stroke-width="1.5" stroke-linejoin="round"/></svg><b>Past your plan! ${fmtD(today.meters, true)} today</b><span>${over} Huge effort!</span></div>`;
     }
     t += `<div class="stats"><div><div class="k">Ridden</div><div class="v">${fmtD(today.meters, true)}</div></div><div><div class="k">Climbed</div><div class="v">${fmtE(today.up)}</div></div><div><div class="k">Moving</div><div class="v">${today.moving ? hm(today.moving) : "—"}</div></div></div>`;
-    t += `<div class="wx" id="wx-today"><div class="wx-row"><span class="wx-ic">🌡️</span><div><b>Weather</b><small>${net.offline ? "Needs signal" : "Loading…"}</small></div></div></div>`;
+    t += `<div class="wx wx-now"><div id="wx-today"><div class="wx-row"><span class="wx-ic">🌡️</span><div><b>Weather</b><small>${net.offline ? "Needs signal" : "Loading…"}</small></div></div></div>`
+      + `<button type="button" class="wx-go${wxBusy ? " busy" : ""}" id="btn-wx" aria-label="Get the weather where I am now" title="Get the weather where I am now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 3v5h-5"/></svg></button></div>`;
     if (sun) t += `<div class="sun"><span>Sunset <b>${clock(sun.set, S.tz)}</b></span></div>`;
     if (end) {
       const ext = Math.min(R.totalM, end.m + Math.max(200, (end.m - m0) * 0.15));
@@ -822,21 +823,48 @@
   }
 
   // ---------- weather into the cards ----------
-  async function loadWeather() {
+  // The phone's position from the last tap on the card's refresh circle, kept
+  // on this phone for the day so the card still works before the first ping.
+  // Only used for the weather: it never moves the rider along the route.
+  const HERE_MS = 24 * 3600e3;
+  function tappedHere() {
+    try {
+      const h = JSON.parse(ls.get(`studio.here.${S.ride.id}`) || "null");
+      return h && Date.now() - h.t < HERE_MS ? h : null;
+    } catch (e) { return null; }
+  }
+  // Where today's weather is for: the phone (offline GPS), else the newer of
+  // the last tap and the last ping. {lon, lat, words}, or null for neither.
+  function weatherPlace() {
+    if (S.phone) return { lon: S.phone.lon, lat: S.phone.lat, words: "where you are" };
+    const h = tappedHere(), last = S.last;
+    if (h && (!last || h.t > Date.parse(last.properties.timestamp))) {
+      const recent = Date.now() - h.t < 30 * 60000;
+      return { lon: h.lon, lat: h.lat, words: recent ? "where you are" : `where you were at ${clock(h.t, Intl.DateTimeFormat().resolvedOptions().timeZone)}` };
+    }
+    return last ? { lon: last.geometry.coordinates[0], lat: last.geometry.coordinates[1], words: "where you last pinged" } : null;
+  }
+
+  let wxTurn = 0; // only the newest load may write to the cards
+  // force: try the network even when the page is showing saved data.
+  // gpsError: why the refresh circle couldn't get the phone's position.
+  async function loadWeather({ force = false, gpsError = "" } = {}) {
+    const turn = ++wxTurn;
     const { R, ride, todayKey } = S;
     const plan = ride.dayPlan;
     const asOf = () => (wxSavedAt.t ? `Forecast as of ${clock(wxSavedAt.t, Intl.DateTimeFormat().resolvedOptions().timeZone)} (needs signal to update)` : null);
-    const put = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
+    const put = (id, html) => { const el = $(id); if (el && turn === wxTurn) el.innerHTML = html; };
     const noWx = (id) => put(id, `<div class="wx-row"><span class="wx-ic">🌡️</span><div><b>No forecast saved</b><small>Needs signal; open Ride Studio with signal to keep one</small></div></div>`);
     if (ride.status === "live") {
-      const here = S.phone || (S.last ? { lon: S.last.geometry.coordinates[0], lat: S.last.geometry.coordinates[1] } : null);
+      const here = weatherPlace();
+      const say = (icon, title, small) => put("wx-today", `<div class="wx-row"><span class="wx-ic">${icon}</span><div><b>${title}</b><small>${small}</small></div></div>`);
       if (here) {
-        const w = (await weather([here], { current: "temperature_2m,weather_code,wind_speed_10m,wind_direction_10m", daily: "temperature_2m_max,temperature_2m_min", forecast_days: "1" }, "wx-today"))?.[0];
+        const w = (await weather([here], { current: "temperature_2m,weather_code,wind_speed_10m,wind_direction_10m", daily: "temperature_2m_max,temperature_2m_min", forecast_days: "1" }, "wx-today", force))?.[0];
         if (w?.current) {
           const [label, icon] = wmo(w.current.weather_code);
-          put("wx-today", `<div class="wx-row"><span class="wx-ic">${icon}</span><div><b>${tC(w.current.temperature_2m)} · ${label.toLowerCase()}</b><small>${asOf() || `Wind ${wind(w.current.wind_speed_10m)} from the ${from(w.current.wind_direction_10m)}, ${S.phone ? "where you are" : "where you last pinged"}`}</small></div></div>`);
-        } else noWx("wx-today");
-      } else noWx("wx-today");
+          say(icon, `${tC(w.current.temperature_2m)} · ${label.toLowerCase()}`, (asOf() || `Wind ${wind(w.current.wind_speed_10m)} from the ${from(w.current.wind_direction_10m)}, ${here.words}`) + (gpsError ? `. ${gpsError}` : ""));
+        } else say("🌡️", "No forecast saved", "Needs signal; tap the circle when you have some");
+      } else say("🌡️", "No weather yet", gpsError || "Tap the circle for the weather where you are");
     }
     // Tomorrow (live) or Day 1 (planned): both ends of the day.
     const id = ride.status === "live" ? "wx-tomorrow" : "wx-day1";
@@ -856,7 +884,7 @@
     }
     const m1 = dayEnd(R, plan, m0).m;
     const a = pointAt(R, m0), b = pointAt(R, m1);
-    const ws = await weather([a, b], { hourly: "temperature_2m,wind_speed_10m,wind_direction_10m", daily: "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max", forecast_days: "16" }, id);
+    const ws = await weather([a, b], { hourly: "temperature_2m,wind_speed_10m,wind_direction_10m", daily: "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max", forecast_days: "16" }, id, force);
     if (!ws || ws.length < 2) return noWx(id);
     const di = (w) => (w.daily?.time || []).indexOf(key);
     const [wa, wb] = ws, ia = di(wa), ib = di(wb);
@@ -927,6 +955,28 @@
     }, () => {}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 });
   }
   document.addEventListener("click", (e) => { if (e.target.closest("#btn-gps")) { e.preventDefault(); e.stopPropagation(); phoneGps(true); } }, true);
+
+  // ---------- the weather card's refresh circle ----------
+  let wxBusy = false;
+  async function refreshWeather() {
+    if (wxBusy || !S.R) return;
+    const busy = (on) => { wxBusy = on; $("btn-wx")?.classList.toggle("busy", on); };
+    busy(true);
+    let gpsError = "";
+    try {
+      // A rough position is plenty for weather, and comes quickly indoors too.
+      const p = await new Promise((ok, no) => {
+        if (!navigator.geolocation) return no(new Error("no location"));
+        navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
+      });
+      ls.set(`studio.here.${S.ride.id}`, JSON.stringify({ lon: p.coords.longitude, lat: p.coords.latitude, t: Date.now() }));
+    } catch (e) {
+      gpsError = e.code === 1 ? "To use where you are, allow location for this site in your phone's settings" : "Couldn't find where you are; try again in a moment";
+    }
+    try { await loadWeather({ force: true, gpsError }); } finally { busy(false); }
+  }
+  // Capture phase: the circle sits inside a card that's a link.
+  document.addEventListener("click", (e) => { if (e.target.closest("#btn-wx")) { e.preventDefault(); e.stopPropagation(); refreshWeather(); } }, true);
 
   // ---------- go ----------
   async function start() {
