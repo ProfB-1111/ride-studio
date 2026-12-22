@@ -1,6 +1,7 @@
 /**
  * go.js — "Go somewhere": find a place, get bike routes from BRouter
- * (OpenStreetMap), download the chosen one as GPX.
+ * (OpenStreetMap), add the chosen one straight to a ride (when signed in on
+ * Base Camp) or download it as GPX.
  *
  * Follows the map chosen in setup. With a Google Maps key: Google's map
  * (bike, traffic and satellite layers) and Google Places search, falling back
@@ -24,6 +25,7 @@
   let fromMarker = null, toMarker = null;
   let resultMarkers = [], results = [];
   let routes = [], lines = [], sel = 0, reqId = 0;
+  let saveOn = false;                      // a route is ready to add or download
   let searchFor = "to";                    // what the next search result sets: "to" or "from"
 
   const msg = (t, bad) => { const m = $("msg"); m.textContent = t; m.classList.toggle("bad", !!bad); };
@@ -263,6 +265,7 @@
     }
     const id = ++reqId;
     clearLines();
+    addMsg("");
     $("routes").innerHTML = '<p class="hint">Finding bike routes…</p>';
     $("prof").hidden = true;
     setSaveEnabled(false);
@@ -292,6 +295,7 @@
     b.extend(to);
     map.fitBounds(b, 40);
     setSaveEnabled(true);
+    initAdd();
   }
 
   function parseBrouter(j) {
@@ -320,7 +324,7 @@
     });
   }
 
-  function select(i) { sel = i; drawLines(); renderCards(); }
+  function select(i) { sel = i; drawLines(); renderCards(); addMsg(""); renderAdd(); }
 
   function fmtTime(s) {
     if (!s) return "";
@@ -374,7 +378,7 @@
     return out || w.join("").slice(0, 16) || "Route";
   }
 
-  function setSaveEnabled(on) { $("dl-trk").disabled = $("dl-rte").disabled = !on; }
+  function setSaveEnabled(on) { saveOn = on; $("dl-trk").disabled = $("dl-rte").disabled = !on; renderAdd(); }
 
   const xml = (s) => String(s).replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]);
   const head = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Go somewhere (BRouter / OpenStreetMap)" xmlns="http://www.topografix.com/GPX/1/1">\n';
@@ -394,10 +398,12 @@
     return n;
   }
 
+  const trackGpx = (r, n) => `${head}<trk><name>${xml(n)}</name><trkseg>\n${r.pts.map((p) => pt("trkpt", p)).join("\n")}\n</trkseg></trk>\n</gpx>\n`;
+
   $("dl-trk").addEventListener("click", () => {
     const r = routes[sel]; if (!r) return;
     const n = nameNow();
-    download(`${head}<trk><name>${xml(n)}</name><trkseg>\n${r.pts.map((p) => pt("trkpt", p)).join("\n")}\n</trkseg></trk>\n</gpx>\n`, `${n}_trk.gpx`);
+    download(trackGpx(r, n), `${n}_trk.gpx`);
   });
 
   $("dl-rte").addEventListener("click", () => {
@@ -407,4 +413,150 @@
     while (pts.length > ROUTE_MAX && tol < 5000) { pts = Geo.simplify(r.pts, tol); tol *= 1.5; }
     download(`${head}<rte><name>${xml(n)}</name>\n${pts.map((p) => pt("rtept", p)).join("\n")}\n</rte>\n</gpx>\n`, `${n}_rte.gpx`);
   });
+
+  // ---------- add to a ride ----------
+  // Uses Base Camp's sign-in on this device (same site), like the Workshop's
+  // Send, so the route goes on the ride without a download. Followers never
+  // see this part.
+
+  const T = { api: "", pw: "", rides: null, ride: null, busy: false };
+  const read = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+
+  async function tapi(method, path, body, query) {
+    const q = query ? `?${new URLSearchParams(query)}` : "";
+    const res = await fetch(`${T.api}${path}${q}`, {
+      method, cache: "no-store",
+      headers: { Authorization: `Bearer ${T.pw}`, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(res.status === 401 ? "The sign-in on this device has expired. Sign in on Base Camp again." : data.error || `Error ${res.status}`);
+    return data;
+  }
+
+  // Words, plus any links or buttons after them.
+  function addMsg(text, cls, ...more) {
+    const m = $("add-msg");
+    m.className = `hint${cls ? ` ${cls}` : ""}`;
+    m.replaceChildren(text, ...more.flatMap((x) => [" ", x]));
+    m.hidden = !text;
+  }
+  function link(text, href) { const a = document.createElement("a"); a.textContent = text; a.href = href; return a; }
+
+  // Runs when routes are found, until the rides are loaded (so a lost signal gets another try).
+  async function initAdd() {
+    if (T.rides || T.busy) return;
+    T.api = read("admin.api").replace(/\/$/, "");
+    T.pw = read("admin.pw");
+    if (!T.api || !T.pw) return;
+    $("add").hidden = false;
+    T.busy = true;
+    try {
+      await tapi("GET", "/admin/check");
+      const rides = await tapi("GET", "/rides");
+      fillRides(rides);
+      T.rides = rides;
+      addMsg("");
+    } catch (e) {
+      addMsg(`Can't add to a ride right now: ${e.message}`, "bad", link("Base Camp", "admin.html"));
+    }
+    T.busy = false;
+    if (T.rides) await loadRide();
+  }
+
+  // Same order as the Workshop: live, planned by start date, finished.
+  // Starts on the ride picked in the Workshop, else the first.
+  function fillRides(rides) {
+    const box = $("add-ride");
+    const st = (r) => (r.archived ? 2 : r.startUtc && Date.parse(r.startUtc) <= Date.now() ? 0 : 1);
+    const order = [...rides].sort((a, b) => st(a) - st(b) || (st(a) === 2 ? String(b.startDate || "").localeCompare(String(a.startDate || "")) : String(a.startDate || "9").localeCompare(String(b.startDate || "9"))));
+    box.replaceChildren(...order.map((r) => new Option(`${r.name || r.id}${st(r) === 0 ? " (live)" : st(r) === 2 ? " (finished)" : ""}`, r.id)));
+    const want = read("workshop.ride");
+    if (rides.some((r) => r.id === want)) box.value = want;
+  }
+
+  async function loadRide() {
+    const id = $("add-ride").value;
+    T.ride = null;
+    renderAdd();
+    if (!T.rides.length) { addMsg("No rides yet. Make one in the", "", link("Workshop", "routes.html")); return; }
+    $("add-form").hidden = false;
+    try {
+      const ride = await tapi("GET", `/rides/${encodeURIComponent(id)}`);
+      if ($("add-ride").value !== id) return; // another ride was picked meanwhile
+      T.ride = ride;
+      // A detour shouldn't change the ride's miles, so: alternate, unless the ride has no route yet.
+      $("add-role").value = (ride.routes || []).some((r) => r.role !== "alt") ? "alt" : "main";
+    } catch (e) {
+      if ($("add-ride").value === id) addMsg(`Couldn't open that ride: ${e.message}`, "bad");
+    }
+    renderAdd();
+  }
+
+  function renderAdd() {
+    const r = saveOn ? routes[sel] : null, btn = $("btn-add");
+    const done = !!(r && T.ride && r.added && r.added.has(T.ride.id)); // no doubles from a second tap
+    btn.textContent = T.busy ? "Adding…" : T.ride ? (done ? `Added to ${T.ride.name} ✓` : `Add to ${T.ride.name}`) : "Add to ride";
+    btn.disabled = !r || !T.ride || T.busy || done;
+    $("add-ride").disabled = $("add-role").disabled = T.busy;
+  }
+
+  // A copy for the Workshop's files on this device (its own storage), left in
+  // "from-go" for the Workshop to take in. change(list) returns the new list;
+  // resolves false if this browser can't store it.
+  function workshopCopies(change) {
+    return new Promise((resolve) => {
+      const req = indexedDB.open("route-workshop", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("kv");
+      req.onerror = () => resolve(false);
+      req.onsuccess = () => {
+        const t = req.result.transaction("kv", "readwrite"), s = t.objectStore("kv"), r = s.get("from-go");
+        r.onsuccess = () => s.put(change(r.result || []), "from-go");
+        t.oncomplete = () => { req.result.close(); resolve(true); };
+        t.onerror = t.onabort = () => { req.result.close(); resolve(false); };
+      };
+    }).catch(() => false);
+  }
+
+  $("add-ride").addEventListener("change", () => { addMsg(""); loadRide(); });
+
+  $("btn-add").addEventListener("click", async () => {
+    const r = routes[sel], ride = T.ride;
+    if (!r || !ride || T.busy) return;
+    const n = nameNow(), name = n.replace(/[_-]+/g, " ").trim() || "Route"; // as the Workshop names a file
+    const role = $("add-role").value, file = `${name}.gpx`, rid = `r-${Date.now().toString(36)}0`;
+    T.busy = true;
+    addMsg("");
+    renderAdd();
+    try {
+      const geo = Geo.parseRoute(trackGpx(r, n), file); // same clean-up as a file from the Workshop
+      await tapi("PUT", `/admin/rides/${ride.id}/routes/${rid}`, geo, { name, role, file });
+      (r.added = r.added || new Set()).add(ride.id);
+      const parts = geo.features.filter((f) => f.geometry.type === "LineString").map((f) => f.geometry.coordinates);
+      const copied = await workshopCopies((list) => [...list, { rid, name: `${n}.gpx`, ride: ride.id, parts }]);
+      const undo = document.createElement("button");
+      undo.type = "button"; undo.className = "small"; undo.textContent = "Undo";
+      undo.onclick = () => undoAdd(r, ride, rid, name, undo);
+      addMsg(`"${name}" is on ${ride.name} as ${role === "alt" ? "an alternate" : "a main"} route${copied ? ", with a copy in the Workshop" : ". No copy in the Workshop: this browser wouldn't save it"}.`, "ok", link("Edit this ride", `admin.html?from=workshop#ride=${encodeURIComponent(ride.id)}`), undo);
+    } catch (e) {
+      addMsg(`Not added: ${e.message}`, "bad");
+    }
+    T.busy = false;
+    renderAdd();
+  });
+
+  async function undoAdd(r, ride, rid, name, btn) {
+    btn.disabled = true;
+    try {
+      await tapi("DELETE", `/admin/rides/${ride.id}/routes/${rid}`);
+      r.added.delete(ride.id);
+      let waiting = false; // false: a Workshop open elsewhere already took the copy in
+      await workshopCopies((list) => { waiting = list.some((x) => x.rid === rid); return list.filter((x) => x.rid !== rid); });
+      addMsg(`Took "${name}" off ${ride.name}.${waiting ? "" : " If a copy is in the Workshop's files, remove it there."}`);
+    } catch (e) {
+      btn.disabled = false;
+      addMsg(`Couldn't undo: ${e.message}`, "bad", btn);
+    }
+    renderAdd();
+  }
 })();

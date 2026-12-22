@@ -6,7 +6,7 @@
 <title>Go somewhere · Ride Studio</title>
 <!-- Send the full page address to Google, so the key's website restriction (your site/*) matches Places requests too. -->
 <meta name="referrer" content="no-referrer-when-downgrade" />
-<link rel="stylesheet" href="css/go.css?v=202612181010" />
+<link rel="stylesheet" href="css/go.css?v=202612230610" />
 <link rel="manifest" href="app.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
 <link rel="apple-touch-icon" href="icons/rider-apple-180.png" />
@@ -61,7 +61,20 @@
         <div id="routes" class="routes"></div>
         <svg id="prof" class="profile" hidden></svg>
         <div class="save">
-          <label>File name <input id="fname" maxlength="20" /></label>
+          <label>Name <input id="fname" maxlength="20" /></label>
+          <div id="add" class="addride" hidden>
+            <div id="add-form" hidden>
+              <label>Ride <select id="add-ride"></select></label>
+              <label>Add as
+                <select id="add-role">
+                  <option value="alt">Alternate route</option>
+                  <option value="main">Main route</option>
+                </select>
+              </label>
+              <button type="button" id="btn-add" class="go" disabled>Add to ride</button>
+            </div>
+            <p id="add-msg" class="hint" aria-live="polite" hidden></p>
+          </div>
           <div class="row">
             <button type="button" id="dl-trk" class="go">Download track</button>
             <button type="button" id="dl-rte">Download route</button>
@@ -80,11 +93,11 @@
   <script src="js/boot.js?v=202612200946"></script>
   <script src="js/units.js?v=202612191340"></script>
   <script src="js/geo.js?v=202612142344"></script>
-  <script src="js/go.js?v=202612181010"></script>
+  <script src="js/go.js?v=202612230600"></script>
   <script>window.trackerLoadMaps("initGoMap").catch(() => { document.getElementById("map").textContent = "The map couldn't load. Check your internet connection and reload."; });</script>
   <script src="js/ios.js?v=202612181140"></script>
 <script src="js/app.js?v=202612201915"></script>
-<script src="js/qtip.js?v=202612210430"></script>
-<script src="js/feedback-button.js?v=202612201400"></script>
+<script src="js/qtip.js?v=202612230600"></script>
+<script src="js/feedback-button.js?v=202612230600"></script>
 </body>
 </html>

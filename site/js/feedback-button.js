@@ -9,8 +9,9 @@
  * details that help: Ride Studio version, page, phone or computer, browser,
  * app or browser tab, screen size, online or not. The rider needs no GitHub
  * account. If that can't be reached, the GitHub form is the fallback, filled
- * in the same way. Nothing private is sent: no passwords, keys or Worker
- * address.
+ * in the same way. No passwords, keys or Worker address are sent. The optional
+ * contact info goes only to Evan's private storage, never into the issue or
+ * the GitHub form.
  */
 (function () {
   "use strict";
@@ -67,8 +68,12 @@
     .rs-fb .kinds button { font: 600 13px system-ui, sans-serif; min-height: 40px; border-radius: 10px; border: 1px solid #3a4448; background: #1d262a; color: #cfd8d3; cursor: pointer; padding: 4px 6px; }
     .rs-fb .kinds button[aria-pressed="true"] { background: #ff6a2b; border-color: #ff6a2b; color: #1a0f08; }
     .rs-fb textarea { width: 100%; box-sizing: border-box; min-height: 110px; font: 15px/1.4 system-ui, sans-serif; color: #eef0ea; background: #0f1517; border: 1px solid #3a4448; border-radius: 10px; padding: 10px; resize: vertical; }
+    .rs-fb .reach { display: block; margin: 10px 0 0; font-size: .88rem; color: #cfd8d3; }
+    .rs-fb .reach input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; min-height: 42px; font: 15px/1.4 system-ui, sans-serif; color: #eef0ea; background: #0f1517; border: 1px solid #3a4448; border-radius: 10px; padding: 8px 10px; }
+    .rs-fb .reach small { display: block; margin-top: 4px; font-size: .8rem; color: #9fb0a8; }
     .rs-fb .shot { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
     .rs-fb .shot button, .rs-fb .shot label, .rs-fb .row button { font: 600 13px system-ui, sans-serif; min-height: 38px; border-radius: 9px; border: 1px solid #3a4448; background: #1d262a; color: #eef0ea; cursor: pointer; padding: 0 12px; display: inline-flex; align-items: center; }
+    .rs-fb .shot label { margin: 0; }
     .rs-fb .shot input { display: none; }
     .rs-fb .preview { display: none; margin: 6px 0; }
     .rs-fb .preview.on { display: block; }
@@ -137,9 +142,10 @@
     const d = document.createElement("dialog");
     d.className = "rs-fb";
     d.setAttribute("aria-label", "Send feedback");
-    d.innerHTML = `<h2>Feedback</h2><p class="sub">Goes straight to Evan, who makes Ride Studio. It's posted publicly on GitHub, so never include passwords, keys or your Worker address, and check the screenshot doesn't show them.</p>
+    d.innerHTML = `<h2>Feedback</h2><p class="sub">Goes straight to Evan, who makes Ride Studio. Your comments and picture are posted publicly on GitHub, so never include passwords, keys or your Worker address, and check the screenshot doesn't show them.</p>
       <div class="kinds" role="group" aria-label="What kind">${KINDS.map(([k, l], i) => `<button type="button" data-kind="${k}" aria-pressed="${i === 0}">${l}</button>`).join("")}</div>
       <textarea placeholder="What happened, or what would you like? Steps to see it help a lot." aria-label="Your comments"></textarea>
+      <label class="reach">How can I reach you if I have questions? (optional)<input type="text" data-contact maxlength="200" placeholder="Email or phone number" autocomplete="email" autocapitalize="none" spellcheck="false"><small>Only Evan sees this. It isn't posted on GitHub, and it's deleted after 6 months.</small></label>
       <div class="shot"><button type="button" data-shot>Screenshot this page</button><label>Choose a picture<input type="file" accept="image/*"></label><button type="button" data-clear hidden>Remove picture</button></div>
       <div class="preview"><img alt="Screenshot to attach"></div>
       <details><summary>Details added for you</summary><dl></dl></details>
@@ -190,6 +196,7 @@
       if (d.classList.contains("sent")) { d.close(); return; }
       const text = d.querySelector("textarea").value.trim();
       if (!text) { say("Write a line or two first."); d.querySelector("textarea").focus(); return; }
+      const contact = d.querySelector("[data-contact]").value.trim();
       btn.disabled = true;
       sayHtml("Sending…");
       try {
@@ -197,11 +204,14 @@
         const res = await fetch(RELAY, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: kind === "help" ? "setup" : kind, text, page: page[2], version, details: Object.fromEntries(details().slice(2)), image }),
+          body: JSON.stringify({ kind: kind === "help" ? "setup" : kind, text, page: page[2], version, details: Object.fromEntries(details().slice(2)), image, contact: contact || undefined }),
         });
         const out = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(out.error || `error ${res.status}`);
-        sayHtml(`✓ Sent, thank you. <a href="${String(out.url).replace(/"/g, "")}" target="_blank" rel="noopener">See it on GitHub</a> (replies show there).`, true);
+        // A feedback service that can't keep contact info doesn't say contactSaved.
+        const lost = contact && !out.contactSaved ? " Your contact info couldn't be saved this time, so check there for a reply." : "";
+        sayHtml(`✓ Sent, thank you. <a href="${String(out.url).replace(/"/g, "")}" target="_blank" rel="noopener">See it on GitHub</a> (replies show there).${lost}`, true);
+        if (!lost) d.querySelector("[data-contact]").value = "";
         d.querySelector("textarea").value = "";
         setShot(null);
         // Done: Send becomes Close, Cancel goes away (reset when reopened).
