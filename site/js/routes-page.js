@@ -1575,8 +1575,10 @@
   // ---------- saving into a folder you choose ----------
   // Chrome and Edge on a computer can save into a folder: the Download button
   // opens the folder picker, starting in the folder used last time for that
-  // format (tracks and routes are remembered separately). Elsewhere the
-  // browser's own Downloads folder is used.
+  // format (tracks and routes are remembered separately). Android phones can do
+  // it too, but their folder screen refuses the main storage and Downloads
+  // folders, so phones are asked first: Downloads, or pick a folder. Elsewhere
+  // the browser's own Downloads folder is used.
   const canPickFolder = typeof window.showDirectoryPicker === "function";
   async function kvGet(key) {
     const d = await db();
@@ -1586,8 +1588,34 @@
     const d = await db();
     d.transaction("kv", "readwrite").objectStore("kv").put(val, key);
   }
+  // Where to save: a folder, null for the browser's Downloads, or "cancel".
   async function pickFolder(fmt) {
     if (!canPickFolder) return null;
+    return onPhone() ? askWhere(fmt) : openFolderPicker(fmt);
+  }
+  // Phones: the question. Backing out of the folder screen returns to it.
+  async function askWhere(fmt) {
+    const dlg = $("where-dlg"), pick = $("where-pick");
+    let last;
+    try { last = await kvGet(`dir.${fmt}`); } catch (e) { /* none yet */ }
+    $("where-last").textContent = last ? `Last folder you picked: "${last.name}".` : "";
+    return new Promise((resolve) => {
+      let dir = "cancel";
+      $("where-downloads").onclick = () => { dir = null; dlg.close(); };
+      $("where-cancel").onclick = () => dlg.close();
+      pick.onclick = async () => { // opens from this tap, while it still counts
+        pick.disabled = true;
+        const d = await openFolderPicker(fmt);
+        pick.disabled = false;
+        if (d === "cancel" || !dlg.open) return;
+        dir = d;
+        dlg.close();
+      };
+      dlg.onclose = () => resolve(dir);
+      dlg.showModal();
+    });
+  }
+  async function openFolderPicker(fmt) {
     let start;
     try { start = await kvGet(`dir.${fmt}`); } catch (e) { /* none yet */ }
     const opts = { id: `workshop-${fmt}`, mode: "readwrite" };
@@ -1625,6 +1653,7 @@
     const el = $("folder-info");
     if (!el) return;
     if (!canPickFolder) { el.textContent = "Saves to your browser's Downloads folder. (Choosing a folder works in Chrome or Edge on a computer.)"; return; }
+    if (onPhone()) { el.textContent = "Each time, you'll be asked: save to Downloads, or pick a folder."; return; }
     let t, r;
     let w;
     try { [t, r, w] = await Promise.all([kvGet("dir.track"), kvGet("dir.route"), kvGet("dir.notes")]); } catch (e) { /* none */ }

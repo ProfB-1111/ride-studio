@@ -10,7 +10,10 @@
  *
  * The daily plan (distance and climbing per day, rest days per week) is set on
  * Base Camp. Each day ends at the top distance or the top climbing, whichever
- * comes first. Riding past it gets a cheer; the cards don't move.
+ * comes first. Riding past it gets a cheer; the cards don't move until the
+ * day's riding is over (tracking turned off, or the day's recorded ride has
+ * arrived). Then Today ends where the rider stopped and Tomorrow starts there.
+ * Riding on the same day puts both back to the plan.
  *
  * Online first: every answer is also kept on the phone (Cache Storage). If the
  * Worker doesn't answer within 4 s, the saved answers are shown at once (and
@@ -491,6 +494,7 @@
 
   // ---------- load ----------
   const S = {};
+  let loadedAt = 0;
 
   async function load() {
     if (!API) return empty('Ride Studio isn\'t connected yet. Open the <a href="guide/">setup guide</a>.');
@@ -519,6 +523,7 @@
       try { track = await getJson(`${API}/rides/${ride.id}/track${ride.status === "archived" ? `?v=${ride.version}` : ""}`); } catch (e) { /* none saved */ }
       if (ride.trailPoints > 0) try { trail = await getJson(`${API}/rides/${ride.id}/trail?v=${ride.trailVersion || ride.version}`); } catch (e) { /* none saved */ }
     }
+    loadedAt = Date.now();
     Object.assign(S, { cfg, ride, routes, track, trail });
     compute();
     render();
@@ -560,11 +565,63 @@
     if (haveTz && tz) ls.set(`studio.tz.${ride.id}`, tz);
     const todayKey = Geo.dateKey(Date.now(), tz);
     const startKey = ride.startDate || (ride.startUtc ? Geo.dateKey(Date.parse(ride.startUtc), tz) : todayKey);
-    // Position along the route: the latest ping that sat on it.
-    let pos = null, lastOn = null;
-    for (let i = pings.length - 1; i >= 0; i--) if (pings[i].properties.routeMeters != null) { lastOn = pings[i]; pos = pings[i].properties.routeMeters; break; }
+    // Position along the route: the latest ping or recorded point on it.
+    let pos = R ? placeOn(R, days.ridden) : null;
     if (pos == null && last && R) { const sn = snap(R, ...last.geometry.coordinates.slice(0, 2)); if (sn && sn.d < 3000) pos = sn.m; }
-    Object.assign(S, { pings, days, R, last, tz, todayKey, startKey, pos, lastOn, phone: S.phone || null });
+    Object.assign(S, { pings, days, R, last, tz, todayKey, startKey, pos, phone: S.phone || null });
+  }
+
+  // Where a list of ridden points (pings and recorded points, in time order)
+  // got to along the route: the last ping on the route, or the last recorded
+  // point if that is newer and on the route. Null when neither is.
+  function placeOn(R, ridden) {
+    let ping = null, rec = null;
+    for (let i = ridden.length - 1; i >= 0 && !ping; i--) {
+      const p = ridden[i];
+      if (!p.f) rec = rec || p;
+      else if (p.f.properties.routeMeters != null) ping = p;
+    }
+    if (rec && (!ping || rec.t > ping.t)) { const sn = snap(R, rec.c[0], rec.c[1]); if (sn && sn.d <= 500) return sn.m; }
+    return ping ? ping.f.properties.routeMeters : null;
+  }
+
+  // Is today's riding over? {t: when it stopped}, or null. Garmin says so in
+  // two ways: "Tracking turned off", or the finished ride's recorded track
+  // arriving. Tracking turned on again, or a later ping away from that spot,
+  // means riding again (the same idea as the live map's camp tents).
+  function dayOver() {
+    const pts = S.days.ridden.filter((p) => p.key === S.todayKey);
+    let i = pts.length - 1;
+    while (i >= 0 && pts[i].f && !/turned off/i.test(pts[i].f.properties.event || "")) i--;
+    if (i < 0 || dayStats(S.todayKey).meters < 1000) return null; // nothing ridden yet, or just a test
+    const stop = pts[i], near = stop.f ? 300 : 1000; // a recording often stops a little before camp
+    const kx = 111320 * Math.cos((stop.c[1] * Math.PI) / 180);
+    const again = pts.slice(i + 1).some((p) => /turned on/i.test(p.f.properties.event || "")
+      || Math.hypot((p.c[0] - stop.c[0]) * kx, (p.c[1] - stop.c[1]) * 110540) > near);
+    if (again) return null;
+    // Offline, the phone's own GPS can show the rider has moved on.
+    if (S.phone && S.phone.m != null && S.pos != null && Math.abs(S.phone.m - S.pos) > 2000) return null;
+    return { t: stop.t };
+  }
+
+  // A live ride's day along the route, for the cards and their weather:
+  // now, m0 (where today started), end (of today's card, null without a plan),
+  // next (where tomorrow starts, null without a plan), over (see dayOver).
+  function liveDay() {
+    const { R, ride, todayKey, startKey } = S;
+    const over = dayOver();
+    const now = (over ? S.pos : where()) ?? 0;
+    // Today starts where the riding before today ended.
+    let m0 = placeOn(R, S.days.ridden.filter((p) => p.key < todayKey));
+    if (m0 == null) m0 = keyDiff(todayKey, startKey) <= 0 ? 0 : now;
+    m0 = Math.min(m0, now);
+    if (!hasPlan(ride.dayPlan)) return { now, m0, end: null, next: null, over };
+    let end = dayEnd(R, ride.dayPlan, m0);
+    // Over with no place on the route: nothing better than the plan to go by.
+    const stopped = over && S.pos != null;
+    // Hardly any headway along the route (a day off it): keep the plan's stretch on the map.
+    if (stopped && now - m0 > 500) end = { m: now, by: "stopped" };
+    return { now, m0, end, next: stopped ? now : end.m, over };
   }
 
   // Ridden today (or on a day key): distance, climb, descent, moving time.
@@ -638,21 +695,12 @@
     const { R, ride, todayKey, startKey } = S;
     const plan = ride.dayPlan;
     const dayNum = keyDiff(todayKey, startKey) + 1;
-    pill(`Live · Day ${dayNum}`);
-    const now = where() ?? 0;
+    const { now, m0, end, next, over } = liveDay();
+    pill(over ? `Day ${dayNum} · Done for today` : `Live · Day ${dayNum}`);
     const today = dayStats(todayKey);
-    // Today starts where yesterday ended (the last on-route ping before today).
-    let m0 = null;
-    for (let i = S.pings.length - 1; i >= 0; i--) {
-      const p = S.pings[i];
-      if (Geo.dateKey(Date.parse(p.properties.timestamp), p.properties.tz) < todayKey && p.properties.routeMeters != null) { m0 = p.properties.routeMeters; break; }
-    }
-    if (m0 == null) m0 = dayNum <= 1 ? 0 : now;
-    m0 = Math.min(m0, now);
     const out = [];
 
     // ----- Today at a glance -----
-    const end = hasPlan(plan) ? dayEnd(R, plan, m0) : null;
     const past = hasPlan(plan) && today.meters > 500 && ((plan.dist?.[1] && today.meters > plan.dist[1]) || (plan.climb?.[1] && today.up > plan.climb[1]));
     const sunLoc = S.phone || (S.last ? { lon: S.last.geometry.coordinates[0], lat: S.last.geometry.coordinates[1] } : pointAt(R, now));
     const sun = sunTimes(todayKey, sunLoc.lat, sunLoc.lon);
@@ -670,21 +718,24 @@
       t += miniBox(dayMap(R, m0, end.m), { fit: [m0, ext], parts: [[end.m, ext, "ahead"], [now, end.m, "plan"], [m0, now, "ridden"]], dots: [[now, "now"]] });
       t += dayProfile(R, m0, end.m, now, { fill: "#203a31", stroke: "#ffb347" });
     }
-    if (end) {
+    const more = next != null && next < R.totalM - 200;
+    if (over) {
+      t += `<div class="note">Done for today, stopped at ${clock(over.t, S.tz)}.${more && next === now ? " Tomorrow starts from here." : ""}${end ? "" : " Set a daily plan in Base Camp to see where tomorrow ends, and a finish date."}</div>`;
+    } else if (end) {
       const left = end.m - now;
       t += `<div class="note">${planText(plan)}${left > 300 ? ` About ${fmtD(left)} left in today's plan.` : ""}</div>`;
     } else t += `<div class="note">Set a daily plan in Base Camp to see where today and tomorrow end, and a finish date.</div>`;
     out.push(t + "</a>");
 
     // ----- Tomorrow at a glance -----
-    if (end && end.m < R.totalM - 200) {
+    if (more) {
       const tKey = keyAdd(todayKey, 1);
-      const e2 = dayEnd(R, plan, end.m);
-      out.push(dayCard("Tomorrow at a glance", `Day ${dayNum + 1} · ${keyLabel(tKey)}`, end.m, e2, tKey, "wx-tomorrow"));
+      const e2 = dayEnd(R, plan, next);
+      out.push(dayCard("Tomorrow at a glance", `Day ${dayNum + 1} · ${keyLabel(tKey)}`, next, e2, tKey, "wx-tomorrow"));
     }
 
     // ----- Ride at a glance -----
-    out.push(rideCard(now, dayNum, m0, end));
+    out.push(rideCard(now, dayNum, next));
 
     // ----- Needs you (signed in only) -----
     out.push(`<div id="needs"></div>`);
@@ -714,7 +765,8 @@
     return c + `<div class="note">${why}</div></a>`;
   }
 
-  function rideCard(now, dayNum, m0Today, endToday) {
+  // next: where tomorrow starts (live, with a plan), else null.
+  function rideCard(now, dayNum, next) {
     const { R, ride, todayKey, startKey } = S;
     const plan = ride.dayPlan;
     const live = ride.status === "live";
@@ -738,7 +790,7 @@
       const restPerWeek = plan.rest || 0;
       const done = [];
       if (live) for (let k = startKey; k < todayKey; k = keyAdd(k, 1)) { const s = S.days.find((d) => d.key === k); done.push(s && s.meters > 2000 ? "ride" : "rest"); }
-      const leftAfterToday = live ? (endToday ? daysFrom(R, plan, endToday.m) : 0) : 0;
+      const leftAfterToday = live ? (next != null ? daysFrom(R, plan, next) : 0) : 0;
       const ridingTotal = live ? done.filter((x) => x === "ride").length + 1 + leftAfterToday : daysFrom(R, plan, 0);
       const restPlanned = Math.round((ridingTotal * restPerWeek) / 7);
       const restTaken = done.filter((x) => x === "rest").length;
@@ -788,7 +840,7 @@
     pill(daysTo == null ? "Planned" : daysTo <= 0 ? "Starts today" : daysTo === 1 ? "Starts tomorrow" : `Starts in ${daysTo} days`, "planned");
     const out = [];
     if (hasPlan(plan)) out.push(dayCard("Day 1 at a glance", startKey ? keyLabel(startKey) : "", 0, dayEnd(R, plan, 0), startKey || Geo.dateKey(Date.now(), S.tz), "wx-day1"));
-    out.push(rideCard(0, 1, 0, null));
+    out.push(rideCard(0, 1, null));
     out.push(`<div id="needs"></div>`);
     $("cards").innerHTML = out.join("");
   }
@@ -871,11 +923,7 @@
     if (!$(id) || !hasPlan(plan)) return;
     let m0, key;
     if (ride.status === "live") {
-      const now = where() ?? 0;
-      let s0 = null;
-      for (let i = S.pings.length - 1; i >= 0; i--) { const p = S.pings[i]; if (Geo.dateKey(Date.parse(p.properties.timestamp), p.properties.tz) < todayKey && p.properties.routeMeters != null) { s0 = p.properties.routeMeters; break; } }
-      if (s0 == null) s0 = keyDiff(todayKey, S.startKey) <= 0 ? 0 : now;
-      m0 = dayEnd(R, plan, Math.min(s0, now)).m;
+      m0 = liveDay().next;
       key = keyAdd(todayKey, 1);
     } else {
       m0 = 0;
@@ -1002,6 +1050,10 @@
   document.addEventListener("tracker:units-changed", () => S.R && (render(), loadWeather(), needsYou()));
   // A live ride: quietly refresh every 5 minutes while the page is open.
   setInterval(() => { if (document.visibilityState === "visible" && S.ride?.status === "live" && !net.offline) load().catch(() => {}); }, 5 * 60 * 1000);
+  // Coming back to the page (or the app) refreshes it too, if it's been a while.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && S.ride?.status === "live" && !net.offline && Date.now() - loadedAt > 60000) load().catch(() => {});
+  });
   window.__studio = S; // for debugging
   window.__studioMaps = MAPS;
   start();

@@ -6,9 +6,11 @@
  * across the profile, or use the phone's GPS), and read the distance, climb,
  * descent and high/low between them.
  *
- * Offline: the service worker (sw.js) keeps the app itself; this file keeps
- * the ride list, rides and routes in Cache Storage ("plan-data") every time
- * they load. Each route file has its own map extract (a .pmtiles file built
+ * Saved copy first: the service worker (sw.js) keeps the app itself; this file
+ * keeps the ride list, rides and routes in Cache Storage ("plan-data"). What's
+ * saved is shown at once, without waiting for the network (a weak signal can
+ * leave a request hanging for a long time); anything newer is fetched behind it
+ * and shown when it arrives. Each route file has its own map extract (a .pmtiles file built
  * by the Offline map workflow); ticking a route's "Offline" box stores its
  * map there too. The map shows every stored extract (and, with signal, the
  * rest straight from the server) as one basemap.
@@ -20,20 +22,22 @@
   // site's address: <owner>.github.io/<repo>/).
   const REPO = /\.github\.io$/i.test(location.hostname) ? `${location.hostname.split(".")[0]}/${location.pathname.split("/").filter(Boolean)[0] || ""}` : "";
   const DATA_CACHE = "plan-data-v1";
-  const NET_TIMEOUT_MS = 5000;
+  const FIRST_MS = 12000;     // nothing saved: how long to wait for the network
+  const BEHIND_MS = 30000;    // updating behind the saved copy: no one is waiting
   const TAP_PX = 44;          // a map tap this close to the route picks a point
   const GLYPHS = "https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf";
   const SPRITE = "https://protomaps.github.io/basemaps-assets/sprites/v4/light";
   const PREF_KEY = "ridePlanner.v1";
 
   const $ = (id) => document.getElementById(id);
-  const S = { metaBy: {}, archives: [], api: API_FALLBACK, rides: [], ride: null, routes: [], routeIdx: 0, a: null, b: null, me: null, map: null, tiles: null, markers: {} };
+  const S = { metaBy: {}, metaTried: false, mapGen: 0, archives: [], api: API_FALLBACK, rides: [], ride: null, routes: [], routeIdx: 0, a: null, b: null, me: null, map: null, tiles: null, markers: {} };
 
   // ---------- small helpers ----------
 
-  function toast(msg, ms = 2800) {
+  function toast(msg, ms = 2800, onTap) {
     const t = $("toast");
     t.textContent = msg;
+    t.onclick = onTap || null;
     t.hidden = false;
     clearTimeout(toast.t);
     toast.t = setTimeout(() => (t.hidden = true), ms);
@@ -49,22 +53,35 @@
     return p;
   }
 
-  // Network first (short timeout), stored copy when offline.
-  async function cachedJson(url) {
-    const cache = await caches.open(DATA_CACHE);
+  const dataCache = () => caches.open(DATA_CACHE);
+
+  // The copy saved on this phone, or null.
+  async function savedJson(url) {
+    const hit = await (await dataCache()).match(url);
+    return hit ? hit.json() : null;
+  }
+
+  // From the network, as text. The time limit covers the whole download.
+  // The Worker is asked only once this phone may see the rides (askWorker).
+  async function fetchText(url, ms, headers, first) {
+    if (!first && S.api && url.startsWith(S.api)) await S.access;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ms);
     try {
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), NET_TIMEOUT_MS);
-      const res = await fetch(url, { signal: ctl.signal, cache: "no-store" });
+      const res = await fetch(url, { signal: ctl.signal, cache: "no-store", headers });
+      if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
+      return await res.text();
+    } finally {
       clearTimeout(timer);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      await cache.put(url, res.clone());
-      return await res.json();
-    } catch (err) {
-      const hit = await cache.match(url);
-      if (hit) return hit.json();
-      throw err;
     }
+  }
+  const store = async (url, text) => (await dataCache()).put(url, new Response(text, { headers: { "Content-Type": "application/json" } }));
+
+  async function fetchAndStore(url, ms) {
+    const text = await fetchText(url, ms);
+    const data = JSON.parse(text);
+    await store(url, text);
+    return data;
   }
 
   function setNet() {
@@ -186,7 +203,7 @@
   // always; offline saving is OpenStreetMap only (Google's map can't be kept).
   // The rider's Google Maps key, from their Worker's /config (see start()).
   const GOOGLE_KEY = () => { try { return localStorage.getItem("plan.gkey") || ""; } catch (e) { return ""; } };
-  const G = { session: null, shown: false, failed: false, setup: false, attribTimer: 0 };
+  const G = { session: null, shown: false, failed: false, setup: false, attribTimer: 0, asking: null, retryTimer: 0, retryMs: 30000 };
   const wantGoogle = () => !!GOOGLE_KEY() && !G.setup && navigator.onLine && !S.preview && !G.failed;
   // Map with signal: with a Google key, Google's map while there's signal
   // (OpenStreetMap offline). If the key's Map Tiles API isn't set up, the
@@ -198,23 +215,41 @@
     $("map-google-on").hidden = G.setup;
     $("map-google-setup").hidden = !G.setup;
   }
+  const saveGoogleSession = (c) => { try { c ? localStorage.setItem("plan.gsession", JSON.stringify(c)) : localStorage.removeItem("plan.gsession"); } catch (e) { /* fine */ } };
+  // A session for Google's map, once Google has really answered: the phone can
+  // say "online" with a signal too weak to load anything.
   async function googleSession() {
-    try {
-      const c = JSON.parse(localStorage.getItem("plan.gsession") || "null");
-      if (c && c.key === GOOGLE_KEY() && Number(c.expiry) * 1000 > Date.now() + 3600e3) return c.session;
-    } catch (e) { /* none saved */ }
+    let c = null;
+    try { c = JSON.parse(localStorage.getItem("plan.gsession") || "null"); } catch (e) { /* none saved */ }
+    if (c && c.key === GOOGLE_KEY() && Number(c.expiry) * 1000 > Date.now() + 3600e3) {
+      try {
+        await fetchText(googleViewport(c.session), 6000);
+        return c.session;
+      } catch (e) {
+        if (!e.status) throw e;     // no answer
+        saveGoogleSession(null);    // Google refused this session: ask for a new one
+      }
+    }
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 6000);
-    const res = await fetch(`https://tile.googleapis.com/v1/createSession?key=${encodeURIComponent(GOOGLE_KEY())}`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
-      body: JSON.stringify({ mapType: "roadmap", language: navigator.language || "en-US", region: "US", scale: "scaleFactor2x", highDpi: true }),
-    });
-    clearTimeout(timer);
-    const j = await res.json().catch(() => ({}));
-    // Google answered no: the key's Map Tiles API isn't set up (the planner page says so).
-    if (!res.ok || !j.session) throw Object.assign(new Error(j.error?.message || `Google said ${res.status}`), { setup: true });
-    try { localStorage.setItem("plan.gsession", JSON.stringify({ key: GOOGLE_KEY(), session: j.session, expiry: j.expiry })); } catch (e) { /* fine */ }
-    return j.session;
+    try {
+      const res = await fetch(`https://tile.googleapis.com/v1/createSession?key=${encodeURIComponent(GOOGLE_KEY())}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
+        body: JSON.stringify({ mapType: "roadmap", language: navigator.language || "en-US", region: "US", scale: "scaleFactor2x", highDpi: true }),
+      });
+      const j = await res.json().catch((e) => { if (res.ok) throw e; return {}; });
+      // Google answered no: the key's Map Tiles API isn't set up (the planner page says so).
+      if (!res.ok || !j.session) throw Object.assign(new Error(j.error?.message || `Google said ${res.status}`), { setup: true });
+      saveGoogleSession({ key: GOOGLE_KEY(), session: j.session, expiry: j.expiry });
+      return j.session;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  function googleViewport(session) {
+    const b = S.map.getBounds();
+    const q = new URLSearchParams({ session, key: GOOGLE_KEY(), zoom: String(Math.round(S.map.getZoom())), north: b.getNorth().toFixed(5), south: b.getSouth().toFixed(5), east: b.getEast().toFixed(5), west: b.getWest().toFixed(5) });
+    return `https://tile.googleapis.com/tile/v1/viewport?${q}`;
   }
   function googleStyle(session) {
     return {
@@ -240,10 +275,8 @@
     googleCredits();
   }
   async function googleCredits() {
-    const b = S.map.getBounds();
     try {
-      const q = new URLSearchParams({ session: G.session, key: GOOGLE_KEY(), zoom: String(Math.round(S.map.getZoom())), north: b.getNorth().toFixed(5), south: b.getSouth().toFixed(5), east: b.getEast().toFixed(5), west: b.getWest().toFixed(5) });
-      const j = await (await fetch(`https://tile.googleapis.com/tile/v1/viewport?${q}`)).json();
+      const j = await (await fetch(googleViewport(G.session))).json();
       const t = $("g-attrib")?.querySelector("span");
       if (t) t.textContent = j.copyright || "Map data © Google";
     } catch (e) { const t = $("g-attrib")?.querySelector("span"); if (t && !t.textContent) t.textContent = "Map data © Google"; }
@@ -323,48 +356,98 @@
     S.map.getSource("sel")?.setData(selGeoJson());
   }
 
-  // Every route's map extract, stored ones from the phone, others online.
+  // The map under the routes. Maps saved on the phone show at once; with
+  // signal, Google's map (or the other routes' maps from the server) takes
+  // over once it has really answered.
   async function setBasemap() {
-    const archives = [];
-    let stored = 0;
-    for (const r of fileRoutes()) {
-      const hit = await storedTiles(r.rid);
-      if (hit) {
-        archives.push(new pmtiles.PMTiles(new pmtiles.FileSource(new File([await hit.blob()], `${S.ride.id}--${r.rid}.pmtiles`))));
-        stored++;
-      } else if (navigator.onLine && !S.preview && S.metaBy[r.rid]) {
-        archives.push(new pmtiles.PMTiles(tilesUrl(r.rid)));
-      }
-    }
-    // A whole-ride map downloaded by an earlier version of the planner.
-    const legacy = await (await caches.open(DATA_CACHE)).match(`${S.api}/tiles/${S.ride.id}.pmtiles`);
-    if (legacy) archives.push(new pmtiles.PMTiles(new pmtiles.FileSource(new File([await legacy.blob()], `${S.ride.id}.pmtiles`))));
-    S.archives = archives;
-    S.mapGen = (S.mapGen || 0) + 1;
+    const gen = ++S.mapGen; // a newer call takes over from this one
+    const files = fileRoutes();
+    const saved = (await Promise.all([
+      ...files.map((r) => savedArchive(tilesUrl(r.rid))),
+      savedArchive(`${S.api}/tiles/${S.ride.id}.pmtiles`), // a whole-ride map downloaded by an earlier version of the planner
+    ])).filter(Boolean);
+    if (gen !== S.mapGen) return;
     if (wantGoogle()) {
+      if (G.shown) { S.archives = saved; return; }
+      if (saved.length) showArchives(saved);
+      $("map-note").hidden = true;
       try {
-        G.session = await googleSession();
-        S.map.setStyle(googleStyle(G.session), { diff: false });
-        G.shown = true;
-        googleAttribution(true);
-        $("map-note").hidden = true;
-        return;
+        const session = await (G.asking = G.asking || googleSession().finally(() => (G.asking = null)));
+        if (gen !== S.mapGen) return;
+        if (wantGoogle()) {
+          G.session = session;
+          G.retryMs = 30000;
+          S.archives = saved;
+          S.map.setStyle(googleStyle(session), { diff: false });
+          G.shown = true;
+          googleAttribution(true);
+          return;
+        }
       } catch (e) {
-        G.failed = true;
-        if (e.setup) { G.setup = true; mapChoice(); }
-        else toast(`Google's map isn't available (${e.message}). Showing OpenStreetMap.`, 9000);
+        if (gen !== S.mapGen) return;
+        if (e.setup) { G.failed = G.setup = true; mapChoice(); }
+        else retryGoogle(); // weak signal
       }
     }
+    // Routes whose map isn't on the phone: straight from the server.
+    let remote = [];
+    if (navigator.onLine && !S.preview) {
+      const have = new Set(saved.map((a) => a.savedUrl));
+      const wanted = files.filter((r) => S.metaBy[r.rid] && !have.has(tilesUrl(r.rid)));
+      if (wanted.length && saved.length) showArchives(saved);
+      remote = (await Promise.all(wanted.map((r) => remoteArchive(tilesUrl(r.rid), S.metaBy[r.rid].built)))).filter(Boolean);
+      if (gen !== S.mapGen) return;
+    }
+    showArchives([...saved, ...remote]);
+    mapNote(saved.length, remote.length);
+  }
+
+  // Google didn't answer: try again later, less and less often.
+  function retryGoogle() {
+    clearTimeout(G.retryTimer);
+    G.retryTimer = setTimeout(() => { if (S.ride && !G.shown && wantGoogle()) document.hidden ? retryGoogle() : setBasemap(); }, G.retryMs);
+    G.retryMs = Math.min(G.retryMs * 2, 300000);
+  }
+
+  // Opened map files are kept, so showing them again doesn't read them again.
+  const opened = {};
+  async function savedArchive(url) {
+    if (opened[url]) return opened[url];
+    const hit = await (await dataCache()).match(url);
+    if (!hit) return null;
+    const a = new pmtiles.PMTiles(new pmtiles.FileSource(new File([await hit.blob()], url.split("/").pop())));
+    a.savedUrl = url;
+    return (opened[url] = a);
+  }
+  async function remoteArchive(url, built) {
+    const key = `${url}#${built}`;
+    if (opened[key]) return opened[key];
+    const a = new pmtiles.PMTiles(url);
+    // Left out if it doesn't answer, so it can't hold up the maps that do.
+    const ok = await Promise.race([a.getHeader().then(() => true, () => false), new Promise((done) => setTimeout(done, 8000, false))]);
+    return ok ? (opened[key] = a) : null;
+  }
+
+  function showArchives(archives) {
+    const same = !G.shown && S.shown && S.shown.length === archives.length && S.shown.every((a, i) => a === archives[i]);
+    S.archives = archives;
+    if (same) return;
+    S.shown = archives;
     G.shown = false;
     googleAttribution(false);
-    S.map.setStyle(baseStyle(archives.length ? `ridemap://g${S.mapGen}` : null), { diff: false }); // full reload, so our layers are re-added on style.load
+    S.styleNo = (S.styleNo || 0) + 1;
+    S.map.setStyle(baseStyle(archives.length ? `ridemap://g${S.styleNo}` : null), { diff: false }); // full reload, so our layers are re-added on style.load
+  }
+
+  function mapNote(saved, remote) {
     const note = $("map-note");
     const online = navigator.onLine && !S.preview;
-    note.hidden = !!archives.length && (stored > 0 || online);
     note.onclick = () => (note.hidden = true);
+    // Online, but the server hasn't said yet which maps are built: no note.
+    note.hidden = saved + remote > 0 || (online && !S.metaTried);
     note.textContent = S.preview && navigator.onLine
       ? "Offline view: no map saved on this phone for this ride, so only the routes show. Tick routes under Offline to save their maps."
-      : online
+      : online && fileRoutes().some((r) => S.metaBy[r.rid] === null)
       ? "No offline map built for this ride yet. It's built once a day, or now: scroll down to Offline map → Build maps now."
       : "No map saved on this phone for this ride: only the routes are shown. Tick routes under Offline next time you have signal.";
   }
@@ -513,6 +596,13 @@
     if (!pts.length) return;
     const b = new maplibregl.LngLatBounds([pts[0].lon, pts[0].lat], [pts[0].lon, pts[0].lat]);
     pts.forEach((p) => b.extend([p.lon, p.lat]));
+    // The rows around the map may just have changed height: fit to its size now.
+    const box = S.map.getContainer();
+    if (box.clientHeight !== S.map.transform.height || box.clientWidth !== S.map.transform.width) {
+      S.holdMap = Date.now();
+      S.map.resize();
+      S.holdMap = 0;
+    }
     if (hold) S.holdMap = Date.now(); // the profile already shows this stretch
     S.map.fitBounds(b, { padding: 40, maxZoom: 15, duration: 500 });
   }
@@ -999,10 +1089,6 @@
   const storedMetaKey = (rid) => `${S.api}/tiles/${REPO}/${S.ride.id}--${rid}.stored-meta.json`;
   const fileRoutes = () => S.routes.filter((r) => r.rid);
 
-  async function storedTiles(rid) {
-    return (await caches.open(DATA_CACHE)).match(tilesUrl(rid));
-  }
-
   async function storedMeta(rid) {
     const hit = await (await caches.open(DATA_CACHE)).match(storedMetaKey(rid));
     return hit ? hit.json() : null;
@@ -1099,16 +1185,17 @@
     buildNow();
   });
 
-  // The latest built map details for each route (online only).
+  // The latest built map details for each route (online only): null = not
+  // built yet, missing = the server hasn't answered.
   async function loadMetas() {
-    S.metaBy = {};
-    if (!navigator.onLine) return;
+    if (!navigator.onLine) { S.metaBy = {}; return; }
+    const found = {};
     await Promise.all(fileRoutes().map(async (r) => {
-      try {
-        const res = await fetch(metaUrl(r.rid), { cache: "no-store" });
-        if (res.ok) S.metaBy[r.rid] = await res.json();
-      } catch (e) { /* not built yet */ }
+      try { found[r.rid] = JSON.parse(await fetchText(metaUrl(r.rid), FIRST_MS)); }
+      catch (e) { if (e.status) found[r.rid] = null; }
     }));
+    S.metaBy = found;
+    S.metaTried = true;
   }
 
   // Ticked → download that route's map; unticked → remove it from the phone.
@@ -1117,10 +1204,13 @@
     if (!on) {
       await cache.delete(tilesUrl(r.rid));
       await cache.delete(storedMetaKey(r.rid));
+      delete opened[tilesUrl(r.rid)];
       toast(`${r.label}: removed from the phone`);
     } else {
-      const meta = S.metaBy[r.rid];
       if (!navigator.onLine) return toast("Connect to download maps"), renderRouteList();
+      if (S.metaBy[r.rid] === undefined) await loadMetas();
+      const meta = S.metaBy[r.rid];
+      if (meta === undefined) return toast("The signal is too weak to download maps"), renderRouteList();
       if (!meta) return toast("This route's map isn't built yet: tap Build maps now below"), renderRouteList();
       const status = row.querySelector(".r-status");
       try {
@@ -1139,7 +1229,8 @@
         await cache.put(tilesUrl(r.rid), new Response(counted, { headers: { "Content-Type": "application/octet-stream" } }));
         await cache.put(storedMetaKey(r.rid), new Response(JSON.stringify(meta), { headers: { "Content-Type": "application/json" } }));
         await cache.delete(`${S.api}/tiles/${S.ride.id}.pmtiles`); // older whole-ride download, now covered per route
-        await cachedJson(`${S.api}/rides`).catch(() => {});
+        delete opened[tilesUrl(r.rid)];
+        delete opened[`${S.api}/tiles/${S.ride.id}.pmtiles`];
         toast(`${r.label}: saved for offline`);
       } catch (err) {
         toast(err.name === "QuotaExceededError" ? "Not enough space on the phone for this map" : err.message, 6000);
@@ -1197,19 +1288,23 @@
   S.noteMarkers = [];
   async function loadNotes(rideId) {
     const key = `plan.notes.${rideId}`;
-    let notes = null;
-    let pw = "";
+    let saved = "[]", pw = "";
+    try { saved = localStorage.getItem(key) || "[]"; } catch (e) { /* none */ }
+    showNotes(rideId, saved);
     try { pw = localStorage.getItem("admin.pw") || ""; } catch (e) { /* none */ }
-    if (navigator.onLine && pw) {
-      try {
-        const res = await fetch(`${S.api}/admin/rides/${encodeURIComponent(rideId)}/notes`, { headers: { Authorization: `Bearer ${pw}` }, cache: "no-store" });
-        if (res.ok) {
-          notes = (await res.json()).notes || [];
-          try { localStorage.setItem(key, JSON.stringify(notes)); } catch (e) { /* full */ }
-        }
-      } catch (e) { /* offline after all */ }
-    }
-    if (!notes) { try { notes = JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) { notes = []; } }
+    if (!navigator.onLine || !pw) return;
+    try {
+      const res = JSON.parse(await fetchText(`${S.api}/admin/rides/${encodeURIComponent(rideId)}/notes`, BEHIND_MS, { Authorization: `Bearer ${pw}` }));
+      const fresh = JSON.stringify(res.notes || []);
+      if (fresh === saved) return;
+      try { localStorage.setItem(key, fresh); } catch (e) { /* full */ }
+      showNotes(rideId, fresh);
+    } catch (e) { /* offline after all */ }
+  }
+
+  function showNotes(rideId, text) {
+    let notes = [];
+    try { notes = JSON.parse(text); } catch (e) { /* unreadable */ }
     if (S.ride?.id !== rideId) return;
     S.noteMarkers.forEach((m) => m.remove());
     S.noteMarkers = notes.map((n) => {
@@ -1232,16 +1327,68 @@
     });
   }
 
+  const rideUrl = (id) => `${S.api}/rides/${id}`;
+  const shownRoutes = (ride) => (ride.routes || []).filter((r) => r.visible !== false);
+  // A new version of a route has a new address, so a saved one is never out of date.
+  const routeUrl = (ride, r) => `${S.api}/rides/${ride.id}/routes/${r.id}?v=${r.version || ride.version}`;
+  // The parts of a ride the planner draws: when these change, it draws again.
+  const drawnParts = (ride) => JSON.stringify([ride.start || null, shownRoutes(ride).map((r) => [r.id, r.version || ride.version, r.role, r.name, r.fileName])]);
+
+  // Open a ride: the saved copy at once, then anything newer behind it.
   async function loadRide(id) {
     prefs({ ride: id });
-    S.ride = await cachedJson(`${S.api}/rides/${id}`);
-    loadNotes(S.ride.id);
-    const visible = (S.ride.routes || []).filter((r) => r.visible !== false);
-    const loaded = await Promise.all(visible.map(async (r) => {
-      try { return { meta: r, geo: await cachedJson(`${S.api}/rides/${S.ride.id}/routes/${r.id}?v=${r.version || S.ride.version}`) }; }
-      catch (e) { return null; }
-    }));
-    const ok = loaded.filter(Boolean);
+    $("ride").value = id;
+    S.want = id; // the ride chosen last wins, whichever loads first
+    const saved = await savedJson(rideUrl(id));
+    const ride = saved || await fetchAndStore(rideUrl(id), FIRST_MS);
+    let loaded = saved ? await Promise.all(shownRoutes(ride).map(async (r) => ({ meta: r, geo: await savedJson(routeUrl(ride, r)) }))) : [];
+    if (!loaded.some((x) => x.geo)) {
+      loaded = await Promise.all(shownRoutes(ride).map(async (r) => ({ meta: r, geo: await getRoute(ride, r, FIRST_MS).catch(() => null) })));
+    }
+    if (S.want !== id) return;
+    const missing = loaded.some((x) => !x.geo);
+    showRide(ride, loaded.filter((x) => x.geo));
+    if (missing && !navigator.onLine) toast("Some routes aren't stored on this phone yet");
+    if (saved || missing) refreshRide(id, missing);
+  }
+
+  const getRoute = async (ride, r, ms) => (await savedJson(routeUrl(ride, r))) || fetchAndStore(routeUrl(ride, r), ms);
+
+  // The ride as it is on the server now. Saved only once all its routes are
+  // here too, so losing the signal halfway leaves the older, complete copy.
+  async function refreshRide(id, missing) {
+    if (!navigator.onLine) return;
+    try {
+      const text = await fetchText(rideUrl(id), BEHIND_MS);
+      const ride = JSON.parse(text);
+      const loaded = await Promise.all(shownRoutes(ride).map(async (r) => {
+        try { return { meta: r, geo: await getRoute(ride, r, BEHIND_MS) }; }
+        catch (e) { if (e.status) return null; throw e; } // not on the server: go on without it
+      }));
+      await store(rideUrl(id), text);
+      if (S.want !== id || S.ride?.id !== id) return;
+      if (missing || drawnParts(ride) !== drawnParts(S.ride)) showRide(ride, loaded.filter(Boolean), true);
+      else S.ride = ride;
+    } catch (e) {
+      if (missing && S.want === id) toast("Some routes aren't stored on this phone yet");
+    }
+  }
+
+  // Which maps are built, then the list and the map that go with them.
+  async function refreshMaps() {
+    const ride = S.ride;
+    await loadMetas();
+    if (S.ride?.id !== ride.id) return;
+    renderRouteList();
+    await setBasemap();
+  }
+
+  // again: the same ride, changed on the server; the map stays where it is.
+  function showRide(ride, ok, again) {
+    const id = ride.id;
+    S.ride = ride;
+    if (!again) { S.metaBy = {}; S.metaTried = false; }
+    loadNotes(id);
     const mains = ok.filter((x) => x.meta.role !== "alt");
     S.routes = [];
     const labelOf = (meta) => meta.fileName || meta.name || meta.id;
@@ -1274,7 +1421,6 @@
     // Directions the rider chose earlier (⇄) stay the default.
     const dirs = reversedSet();
     S.routes = S.routes.map((r) => (dirs[dirKey(r)] ? flipRoute(r) : r));
-    if (ok.length < visible.length) toast("Some routes aren't stored on this phone yet");
 
     const sel = prefs()[`sel:${id}`] || {};
     const savedIdx = S.routes.findIndex((r) => routeKeyOf(r) === sel.route);
@@ -1296,11 +1442,12 @@
       }
       LINK.ride = null; // only once
     }
-    await loadMetas();
     renderRouteList();
-    await setBasemap();
     update();
-    S.map.once("idle", fitSelection);
+    if (again) viewFromMap();
+    else fitSelection();
+    setBasemap();
+    if (navigator.onLine) refreshMaps();
   }
 
   // Route list: tap a name to plan on it; tick "Offline" to keep its map on
@@ -1341,7 +1488,7 @@
         cb.setAttribute("aria-label", `Keep ${r.label} offline`);
         const status = document.createElement("span");
         status.className = "r-status";
-        status.textContent = have ? `✓ ${mb(have.bytes)}` : meta ? mb(meta.bytes) : navigator.onLine ? "not built" : "";
+        status.textContent = have ? `✓ ${mb(have.bytes)}` : meta ? mb(meta.bytes) : navigator.onLine && meta === null ? "not built" : "";
         cb.addEventListener("change", () => { cb.disabled = true; setOffline(r, cb.checked, row); });
         label.append(cb, status);
         row.appendChild(label);
@@ -1435,27 +1582,33 @@
     } else fitPoints(r.pts, true);
   }
 
+  // Asks the Worker for its settings, behind what's already showing. A private
+  // tracker asks for the viewer password once (skipped offline); everything
+  // fetched from the Worker waits for that (see fetchText). The same answer
+  // carries the Google Maps key (kept on the phone), which offers Google's map
+  // in the planner while there's signal.
+  let asking = null;
+  const askWorker = () => (asking = asking || (async () => {
+    if (!navigator.onLine || !S.api) return;
+    try {
+      const cfg = JSON.parse(await fetchText(`${S.api}/config`, FIRST_MS, undefined, true));
+      const key = cfg.googleMapsKey || "";
+      if (key !== GOOGLE_KEY()) {
+        try { localStorage.setItem("plan.gkey", key); } catch (e) { /* fine */ }
+        G.failed = G.setup = false;
+        mapChoice();
+        if (S.ride) setBasemap();
+      }
+      await window.trackerUnlock?.(cfg);
+    } catch (e) { /* offline, no answer or no Worker yet */ }
+  })().finally(() => (asking = null)));
+
   async function start() {
     setNet();
-    window.addEventListener("online", () => { setNet(); if (S.ride) loadRide(S.ride.id); });
+    window.addEventListener("online", () => { setNet(); G.retryMs = 30000; if (!S.map) return; S.access = askWorker(); if (!S.rides.length) return openRides(); refreshRides(); if (S.ride) { refreshRide(S.ride.id); refreshMaps(); } });
     window.addEventListener("offline", () => { setNet(); if (S.ride) renderRouteList(); if (G.shown && S.ride) setBasemap(); });
-    const offerGoogle = mapChoice;
-    offerGoogle();
-    try {
-      // the Worker address from ../settings.js (loaded by index.html)
-      if (window.TRACKER_SETTINGS?.workerUrl) S.api = window.TRACKER_SETTINGS.workerUrl.replace(/\/$/, "");
-    } catch (e) { /* use the fallback */ }
-    // Private tracker: ask for the viewer password once (skipped offline).
-    // The same answer carries the Google Maps key (kept on the phone), which
-    // offers Google's map in the planner while there's signal.
-    try {
-      if (navigator.onLine && S.api) {
-        const cfg = await (await fetch(`${S.api}/config`, { cache: "no-store" })).json();
-        try { localStorage.setItem("plan.gkey", cfg.googleMapsKey || ""); } catch (e) { /* fine */ }
-        offerGoogle();
-        await window.trackerUnlock?.(cfg);
-      }
-    } catch (e) { /* offline or no Worker yet */ }
+    mapChoice();
+    S.access = askWorker(); // the Worker address is in ../settings.js (loaded by index.html)
     initMap();
     initSplit();
     profileGestures();
@@ -1492,25 +1645,55 @@
     });
     new ResizeObserver(() => drawProfile()).observe($("profile"));
 
-    try {
-      S.rides = await cachedJson(`${S.api}/rides`);
-    } catch (e) {
-      $("hint").textContent = "No rides stored on this phone yet. Open the planner once with signal.";
-      return;
+    $("ride").addEventListener("change", (e) => openRide(e.target.value));
+    await openRides();
+  }
+
+  const openRide = (id) => loadRide(id).catch((e) => { if (S.want === id) toast(navigator.onLine ? `Couldn't open the ride (${e.message})` : "This ride isn't stored on this phone yet", 5000); });
+
+  async function openRides() {
+    const saved = await savedJson(`${S.api}/rides`);
+    let list = saved;
+    if (!list) {
+      try { list = await fetchAndStore(`${S.api}/rides`, FIRST_MS); }
+      catch (e) {
+        $("hint").textContent = "No rides stored on this phone yet. Open the planner once with signal.";
+        return;
+      }
     }
+    fillRides(list);
+    if (saved) refreshRides();
+    if (list.length) await openRide(pickDefault(list));
+  }
+
+  // The ride list as it is on the server now.
+  async function refreshRides() {
+    if (!navigator.onLine) return;
+    try {
+      const had = S.rides;
+      const list = await fetchAndStore(`${S.api}/rides`, BEHIND_MS);
+      fillRides(list);
+      // Opened from a link to a ride this phone hadn't heard of, or the open ride is gone.
+      const linked = LINK?.ride && list.some((r) => r.id === LINK.ride) && !had.some((r) => r.id === LINK.ride);
+      if (list.length && (linked || !list.some((r) => r.id === S.want))) openRide(linked ? LINK.ride : pickDefault(list));
+    } catch (e) { /* the saved list stays */ }
+  }
+
+  function fillRides(list) {
+    S.rides = list;
     const sel = $("ride");
-    S.rides.forEach((r) => {
-      const o = document.createElement("option");
-      o.value = r.id;
-      o.textContent = r.name;
-      sel.appendChild(o);
-    });
-    sel.value = pickDefault(S.rides);
-    sel.addEventListener("change", () => loadRide(sel.value).catch((e) => toast(`Couldn't open that ride offline (${e.message})`, 5000)));
-    await loadRide(sel.value).catch((e) => toast(`Couldn't open the ride (${e.message})`, 5000));
+    sel.replaceChildren(...list.map((r) => new Option(r.name, r.id)));
+    sel.value = list.some((r) => r.id === S.want) ? S.want : pickDefault(list) || "";
   }
 
   window.__plan = S; // for debugging
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+    // The planner opened from its saved copy, and sw.js has since fetched a newer one.
+    navigator.serviceWorker.addEventListener("message", (e) => {
+      if (e.data?.type === "plan-updated") toast("The planner has an update. Tap here to load it.", 12000, () => location.reload());
+    });
+    navigator.serviceWorker.startMessages();
+  }
   start();
 })();

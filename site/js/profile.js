@@ -485,8 +485,10 @@
 
   // One finger / mouse: drag to pan (a short press is a tap). Two fingers:
   // pinch to zoom. Mouse wheel / trackpad: zoom (or pan when swiping sideways).
+  // A finger going up or down is scrolling the page past the profile (say, to
+  // the Feedback button): that must leave the map and the profile alone.
   function attachGestures(svg) {
-    const G = { pts: new Map(), start: null, pinch: null, moved: false, wheelTimer: null };
+    const G = { pts: new Map(), start: null, pinch: null, moved: false, scroll: false, wheelTimer: null };
     const spread = () => { const xs = [...G.pts.values()]; return Math.abs(xs[0] - xs[1]); };
     const midX = () => { const xs = [...G.pts.values()]; return (xs[0] + xs[1]) / 2; };
 
@@ -496,8 +498,9 @@
       G.pts.set(e.pointerId, e.clientX);
       if (G.pts.size === 1) {
         G.start = { x: e.clientX, y: e.clientY, range: P.range.slice() };
-        G.moved = false;
+        G.moved = G.scroll = false;
       } else if (G.pts.size === 2) {
+        G.scroll = false;
         G.pinch = { d: Math.max(10, spread()), range: P.range.slice(), m: metresAt(midX()) };
         G.moved = true;
       }
@@ -520,8 +523,9 @@
         const span = (b - a) * s;
         setRange(G.pinch.m - frac * span, G.pinch.m + (1 - frac) * span);
       } else if (G.start) {
-        const dx = e.clientX - G.start.x;
-        if (!G.moved && Math.hypot(dx, e.clientY - G.start.y) < TAP_SLOP_PX) return;
+        const dx = e.clientX - G.start.x, dy = e.clientY - G.start.y;
+        if (G.scroll || (!G.moved && Math.hypot(dx, dy) < TAP_SLOP_PX)) return;
+        if (!G.moved && e.pointerType === "touch" && Math.abs(dy) > Math.abs(dx)) { G.scroll = true; return; }
         if (!G.moved) svg.classList.add("dragging");
         G.moved = true;
         const [a, b] = G.start.range;
@@ -542,10 +546,10 @@
       }
       if (G.pts.size) return;
       svg.classList.remove("dragging");
-      if (!G.moved && e.type === "pointerup") pick(e);
+      if (!G.moved && !G.scroll && e.type === "pointerup") pick(e);
       else if (G.moved) syncMap();
       G.start = G.pinch = null;
-      G.moved = false;
+      G.moved = G.scroll = false;
     };
     svg.addEventListener("pointerup", end);
     svg.addEventListener("pointerleave", (e) => { if (!G.pts.size) clearHover(); });

@@ -1,13 +1,15 @@
 {
-  "version": "1.2.9",
-  "date": "2026-12-22",
+  "version": "1.2.10",
+  "date": "2026-12-26",
   "worker": 3,
   "notes": [
-    "Go somewhere: Add to ride puts the route you found straight on one of your rides, as the main route or an alternate, with Undo. You need to be signed in to Base Camp on that device.",
-    "Go somewhere: the X that closes the map popup is now black, so you can see it.",
-    "Today at a glance: a refresh circle on the weather card uses your phone's position, so the weather works before your first ping.",
-    "Workshop: the map opens on the ride you pick, and Merge another file lists only that ride's files.",
-    "Feedback: you can leave an email or phone number in case there are questions. It stays private and isn't posted on GitHub."
+    "Offline planner: opens at once from what's saved on your phone, even on a weak signal, and updates behind it. When the planner itself has an update, a note offers to load it.",
+    "Live map: while you're riding, the map opens on you, with today's ride and the route ahead. Between riding days it shows your latest day. Upcoming and finished rides still open on the whole route.",
+    "Today at a glance: once your day's riding is over, Today ends where you stopped and Tomorrow starts there.",
+    "Photos: more of them land in the right spot, and photos from a ferry or another gap in the recording say approximate.",
+    "Live map on a phone: scrolling past the elevation profile no longer changes the map's zoom.",
+    "Workshop on an Android phone: downloads ask whether to save to your Downloads folder or a folder you pick.",
+    "Feedback: Screenshot this page now works on the live map and the setup guide."
   ],
   "workerNotes": [
     "iCloud albums with a long www.icloud.com/sharedalbum/# link (newer iPhones and iPads) now load."

@@ -182,6 +182,17 @@
     </form>
   </dialog>
 
+  <dialog id="where-dlg" class="dlg" aria-labelledby="where-title">
+    <h3 id="where-title">Where should it save?</h3>
+    <p>Your Downloads folder is the simplest. To use another folder, pick one or make a new one on the next screen.</p>
+    <p class="hint" id="where-last"></p>
+    <div class="row">
+      <button type="button" class="primary" id="where-downloads">Downloads folder</button>
+      <button type="button" id="where-pick">Pick a folder</button>
+      <button type="button" id="where-cancel">Cancel</button>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" hidden></div>
 
   <script src="settings.js?v=202612141238"></script>
@@ -190,13 +201,13 @@
   <script src="js/boot.js?v=202612200946"></script>
   <script src="js/units.js?v=202612191340"></script>
   <script src="js/geo.js?v=202612142344"></script>
-  <script src="js/routes-page.js?v=202612230600"></script>
+  <script src="js/routes-page.js?v=202612261800"></script>
   <!-- Google Maps if this tracker has a Google Maps key, else the free map.
        Works on its own too, before the tracker is set up. -->
   <script>window.trackerLoadMaps("initWorkshopMap").catch(() => { document.getElementById("map").textContent = "The map couldn't load. Check your internet connection and reload."; });</script>
   <script src="js/ios.js?v=202612181140"></script>
 <script src="js/app.js?v=202612201915"></script>
 <script src="js/qtip.js?v=202612230600"></script>
-<script src="js/feedback-button.js?v=202612230600"></script>
+<script src="js/feedback-button.js?v=202612261800"></script>
 </body>
 </html>
