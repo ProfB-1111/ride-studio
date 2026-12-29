@@ -147,6 +147,18 @@
     }).join("");
     document.body.appendChild(nav);
     document.documentElement.classList.add("rs-tabbed");
+    // Light the tapped tab at once: on a slow connection the next page can take
+    // a while. Put back if this page is shown again (the phone's back button).
+    const here = nav.querySelector("a[aria-current]");
+    const light = (a, going) => nav.querySelectorAll("a").forEach((x) => {
+      if (x === a) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
+      x.classList.toggle("going", going && x === a);
+    });
+    nav.addEventListener("click", (e) => {
+      const a = e.target.closest("a");
+      if (a && a !== here && !(e.ctrlKey || e.metaKey || e.shiftKey)) light(a, true);
+    });
+    window.addEventListener("pageshow", (e) => { if (e.persisted) light(here, false); });
     // On the map, the album tab opens the album of the ride being shown.
     const album = nav.querySelector('a[href$="album.html"]');
     if (album) album.addEventListener("click", (e) => {
@@ -166,7 +178,10 @@
     html.rs-tabbed .toast { bottom: calc(var(--rs-tabs-h) + 18px) !important; }
     html.rs-tabbed .savebar:not([hidden]) ~ .toast { bottom: calc(var(--rs-tabs-h) + 84px) !important; }
     .rs-tabs a { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #a9b8b1; text-decoration: none; -webkit-tap-highlight-color: transparent; }
-    .rs-tabs a[aria-current] { color: #ff6a2b; }
+    .rs-tabs a[aria-current], .rs-tabs a:active { color: #ff6a2b; }
+    .rs-tabs a.going svg { animation: rs-going 0.9s ease-in-out infinite alternate; }
+    @keyframes rs-going { to { opacity: 0.35; } }
+    @media (prefers-reduced-motion: reduce) { .rs-tabs a.going svg { animation: none; } }
     .rs-get-app-here { outline: 2px solid #ff6a2b; outline-offset: 2px; transition: outline-color 1s; }
     .rs-tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
     .rs-tabs span { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }

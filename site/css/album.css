@@ -24,12 +24,15 @@ body { background: var(--bg); color: var(--text); font: 15px/1.4 var(--font); di
 .msg { color: var(--muted); padding: 20px; text-align: center; }
 
 .nav { display: flex; align-items: center; gap: 8px; padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left)); border-top: 1px solid var(--line); background: var(--bg); }
-.nav button { width: 58px; height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 700 26px/1 var(--font); cursor: pointer; }
+.nav button { display: flex; align-items: center; justify-content: center; gap: 6px; flex: none; width: 96px; min-height: 46px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 600 13px/1.2 var(--font); cursor: pointer; }
+.nav button i { font: 700 24px/1 var(--font); margin-top: -3px; }
+@media (min-width: 700px) { .nav button { width: auto; padding: 0 14px; } }
 .nav button:disabled { opacity: 0.3; cursor: default; }
 .caption { flex: 1; text-align: center; font-size: 0.88rem; }
 .count { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-.where { flex: 0 0 auto; display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.where { flex: 0 0 auto; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
+.wbody { display: flex; flex-direction: column; }
 #map { height: 24svh; min-height: 140px; background: #2a3033; }
 .profile { padding: 4px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left)); }
 .pf-head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.75rem; color: var(--muted); }
@@ -37,10 +40,28 @@ body { background: var(--bg); color: var(--text); font: 15px/1.4 var(--font); di
 .pf-axis { fill: var(--muted); font: 10px var(--font); }
 .pf-grid { stroke: var(--line); stroke-width: 1; }
 
+/* Drag bar between the photo and the map + profile (like the Planner's and the
+   Workshop's). Once dragged, map + profile keep that size, the photo takes the rest. */
+.asplit { position: relative; z-index: 1; flex: 0 0 16px; display: flex; align-items: center; justify-content: center; cursor: row-resize; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--panel); border-top: 1px solid var(--line); }
+.asplit::before { content: ""; position: absolute; inset: -4px 0 -8px; } /* a bigger target for a finger, clear of the buttons above */
+.asplit span { width: 48px; height: 4px; border-radius: 2px; background: var(--muted); }
+.asplit:hover span, .asplit:focus-visible span, .asplit.drag span { background: var(--text); }
+.asplit:focus-visible { outline: 2px solid #2ec4b0; outline-offset: -2px; }
+@media (max-width: 899px) {
+  .alayout.sized .wbody { height: var(--al-where); overflow: hidden; }
+  .alayout.sized #map { flex: 1 1 0; height: auto; min-height: 0; }
+  .alayout.sized .profile { flex: none; }
+}
+
 @media (min-width: 900px) {
   .alayout { flex-direction: row; }
   .viewer { flex: 1 1 60%; }
-  .where { flex: 0 0 40%; border-top: 0; border-left: 1px solid var(--line); }
+  .where { flex: 0 0 40%; }
+  .alayout.sized .where { flex: 0 0 var(--al-where); }
+  .wbody { flex: 1; min-height: 0; }
+  .asplit { cursor: col-resize; border-top: 0; border-left: 1px solid var(--line); }
+  .asplit::before { inset: 0 -4px; }
+  .asplit span { width: 4px; height: 48px; }
   #map { flex: 1; height: auto; }
   #pf { height: 170px; }
 }

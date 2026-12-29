@@ -1,8 +1,9 @@
 /**
  * album-page.js — the photo album page (album.html).
  *
- * The ride's photos and videos one at a time, in time order (all days, or
- * one day from the Day menu). Below each: the map centred on where it was
+ * The ride's photos and videos one at a time, in time order. The Day menu
+ * starts at a day's first one; stepping past its edge goes on into the next or
+ * previous day, and the menu follows. Below each: the map centred on where it was
  * taken (ringed), and the elevation profile of that day with the spot marked.
  * ‹ › buttons (or ← → keys) step; the address keeps ?ride=&day=&photo= so a
  * view can be shared or reloaded.
@@ -20,7 +21,7 @@ function dayLabel(key) {
 window.tracker = { ride: null, trail: [], trackData: null };
 
 (function () {
-  const A = { api: "", rides: [], days: [], photos: [], seq: [], i: 0, map: null, ring: null, dots: [], ready: false };
+  const A = { api: "", rides: [], days: [], photos: [], i: 0, map: null, ring: null, dots: [], ready: false };
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
 
@@ -137,26 +138,30 @@ window.tracker = { ride: null, trail: [], trackData: null };
       daySel.appendChild(o);
     });
     daySel.value = counts[params.get("day")] ? params.get("day") : "";
-    daySel.addEventListener("change", () => setSequence(null));
+    daySel.addEventListener("change", () => open(null));
 
     const want = A.photos.find((p) => p.id === params.get("photo"));
-    setSequence(want);
+    open(want);
     A.ready = true;
     drawMapData();
   }
 
-  function setSequence(keep) {
+  // One photo; or else, with all days, the newest (‹ goes back in time), and
+  // with one day, its first.
+  function open(photo) {
     const day = $("day-select").value;
-    A.seq = A.photos.filter((p) => !day || p.dayKey === day);
-    A.i = Math.max(0, keep ? A.seq.indexOf(keep) : 0);
+    A.i = photo ? A.photos.indexOf(photo) : day ? A.photos.findIndex((p) => p.dayKey === day) : A.photos.length - 1;
     show();
   }
 
   // ---------- viewer ----------
 
   function show() {
-    const p = A.seq[A.i];
+    const p = A.photos[A.i];
     if (!p) return;
+    const daySel = $("day-select");
+    if (daySel.value && daySel.value !== p.dayKey) daySel.value = p.dayKey; // stepped into another day
+    const same = daySel.value ? A.photos.filter((q) => q.dayKey === p.dayKey) : A.photos; // what the count is of
     const stage = $("stage");
     stage.innerHTML = "";
     const big = mediaUrl(p, 1600);
@@ -192,14 +197,14 @@ window.tracker = { ride: null, trail: [], trackData: null };
       a.appendChild(img);
       stage.appendChild(a);
     }
-    [A.seq[A.i - 1], A.seq[A.i + 1]].forEach((n) => { if (n && !n.video) new Image().src = mediaUrl(n, 1600); });
+    [A.photos[A.i - 1], A.photos[A.i + 1]].forEach((n) => { if (n && !n.video) new Image().src = mediaUrl(n, 1600); });
 
     const dur = p.video && p.durationMs ? ` · ${fmtDuration(p.durationMs)}` : "";
     $("when").textContent = `${dayLabel(p.dayKey)} · ${photoTimeLabel(p)}${dur}${p.approximate ? " · approximate spot" : ""}`;
-    $("count").textContent = `${A.i + 1} / ${A.seq.length}`;
+    $("count").textContent = `${same.indexOf(p) + 1} / ${same.length}`;
     $("prev").disabled = A.i === 0;
-    $("next").disabled = A.i === A.seq.length - 1;
-    const q = new URLSearchParams({ ride: window.tracker.ride.id, ...($("day-select").value ? { day: $("day-select").value } : {}), photo: p.id });
+    $("next").disabled = A.i === A.photos.length - 1;
+    const q = new URLSearchParams({ ride: window.tracker.ride.id, ...(daySel.value ? { day: daySel.value } : {}), photo: p.id });
     history.replaceState(null, "", `?${q}`);
     followOnMap(p);
     drawProfile(p);
@@ -207,7 +212,7 @@ window.tracker = { ride: null, trail: [], trackData: null };
 
   function step(d) {
     const n = A.i + d;
-    if (n < 0 || n >= A.seq.length) return;
+    if (n < 0 || n >= A.photos.length) return;
     A.i = n;
     show();
   }
@@ -217,7 +222,6 @@ window.tracker = { ride: null, trail: [], trackData: null };
   function routeOnly(text) {
     message(text);
     A.photos = [];
-    A.seq = [];
     A.i = 0;
     A.ready = true;
     drawMapData();
@@ -260,12 +264,9 @@ window.tracker = { ride: null, trail: [], trackData: null };
         position: { lat: p.lat, lng: p.lng }, map: A.map, zIndex: 10, title: `${dayLabel(p.dayKey)} ${photoTimeLabel(p)}`,
         icon: { path: google.maps.SymbolPath.CIRCLE, scale: 5, fillColor: "#ffffff", fillOpacity: 1, strokeColor: A.colorOf.get(p.dayKey) || "#888", strokeWeight: 3 },
       });
-      m.addListener("click", () => {
-        if ($("day-select").value && $("day-select").value !== p.dayKey) $("day-select").value = "";
-        setSequence(p);
-      });
+      m.addListener("click", () => open(p));
     });
-    if (A.seq && A.seq[A.i]) followOnMap(A.seq[A.i]);
+    if (A.photos[A.i]) followOnMap(A.photos[A.i]);
     else fitRide();
   }
 
@@ -329,9 +330,120 @@ window.tracker = { ride: null, trail: [], trackData: null };
     $("pf-stats").textContent = `here: ${Units.fmtDist(near.m - m0)} into the day · ${Units.fmtElev(near.e)}`;
   }
 
+  // ---------- the bar between the photo and the map + profile ----------
+  // Phone: up and down; the map gives up its room first, then the profile, down
+  // to nothing but the photo. Computer: left and right. Each keeps its own size
+  // on this device; double-tap goes back to the page's own.
+  function initSplit() {
+    const bar = $("asplit"), lay = document.querySelector(".alayout"), stage = $("stage");
+    const body = $("wbody"), where = document.querySelector(".where"), viewer = document.querySelector(".viewer"), prof = document.querySelector(".profile");
+    const MIN_PHOTO = 120, MIN_MAP = 60, MIN_SIDE = 260;
+    const wideQ = matchMedia("(min-width: 900px)");
+    const wide = () => wideQ.matches;
+    const key = () => (wide() ? "album.split.wide" : "album.split");
+    const box = (el) => el.getBoundingClientRect();
+    // The size of map + profile: its width on a computer, its height on a phone.
+    const size = () => (wide() ? box(where).width : box(body).height);
+    const room = () => (wide() ? box(where).width + box(viewer).width : box(body).height + box(stage).height);
+    let share = null; // map + profile's share of the room; null = the page's own sizes
+    const load = () => {
+      share = null;
+      try { const v = parseFloat(localStorage.getItem(key())); if (v >= 0 && v < 1) share = v; } catch (e) { /* fine */ }
+    };
+    const set = (px) => {
+      const t = room();
+      const max = Math.max(0, t - (wide() ? 400 : MIN_PHOTO));
+      px = Math.min(max, Math.max(wide() ? MIN_SIDE : 0, px));
+      lay.style.setProperty("--al-where", `${Math.round(px)}px`);
+      lay.classList.add("sized");
+    };
+    // Phone: never leave half a profile or a sliver of map.
+    const settle = () => {
+      if (wide()) return;
+      const p = box(prof).height, s = size();
+      if (s < p / 2) set(0);
+      else if (s < p + MIN_MAP / 2) set(p);
+      else if (s < p + MIN_MAP) set(p + MIN_MAP);
+    };
+    const apply = () => {
+      lay.classList.remove("sized");
+      lay.style.removeProperty("--al-where");
+      if (share == null) return;
+      set(room() * share);
+      settle();
+    };
+    const save = () => {
+      share = size() / room();
+      try { localStorage.setItem(key(), share.toFixed(3)); } catch (e) { /* fine */ }
+    };
+    // The map keeps its middle; one that was put away comes back on the photo.
+    const mapNow = () => ({ c: A.map?.getCenter?.(), gone: $("map").clientHeight < 1 });
+    const mapAfter = (was) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!A.map || $("map").clientHeight < 1) return;
+      if (was.gone && A.photos[A.i]) followOnMap(A.photos[A.i]);
+      else if (was.c) A.map.setCenter(was.c);
+    }));
+    // The free map (Leaflet) has to be told its new size; Google sees it itself.
+    new ResizeObserver(() => A.map?.l?.invalidateSize?.({ animate: false })).observe($("map"));
+    let drag = null;
+    bar.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      e.preventDefault();
+      bar.setPointerCapture(e.pointerId);
+      bar.classList.add("drag");
+      drag = { at: wide() ? e.clientX : e.clientY, size: size(), map: mapNow(), moved: false };
+    });
+    bar.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const d = (wide() ? e.clientX : e.clientY) - drag.at;
+      if (!drag.moved && Math.abs(d) < 3) return;
+      drag.moved = true;
+      set(drag.size - d);
+    });
+    const end = () => {
+      if (!drag) return;
+      const was = drag;
+      drag = null;
+      bar.classList.remove("drag");
+      if (!was.moved) return; // only a tap
+      settle();
+      save();
+      mapAfter(was.map);
+    };
+    bar.addEventListener("pointerup", end);
+    bar.addEventListener("pointercancel", end);
+    bar.addEventListener("keydown", (e) => {
+      const d = (wide() ? { ArrowLeft: 24, ArrowRight: -24 } : { ArrowUp: 24, ArrowDown: -24, PageUp: 96, PageDown: -96 })[e.key];
+      if (!d) return;
+      e.preventDefault();
+      e.stopPropagation(); // ← → would step the photos
+      const was = mapNow();
+      set(size() + d);
+      save();
+      mapAfter(was);
+    });
+    bar.addEventListener("dblclick", () => {
+      const was = mapNow();
+      try { localStorage.removeItem(key()); } catch (e) { /* fine */ }
+      share = null;
+      apply();
+      mapAfter(was);
+    });
+    const mode = () => { bar.setAttribute("aria-orientation", wide() ? "vertical" : "horizontal"); load(); apply(); };
+    wideQ.addEventListener("change", mode);
+    // Turning the phone, or the tab bar, Feedback button or captions arriving:
+    // same share again.
+    let rz = 0;
+    const again = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (!drag) apply(); }); };
+    const ro = new ResizeObserver(again);
+    [lay, document.querySelector(".nav"), prof].forEach((el) => ro.observe(el));
+    mode();
+  }
+
   // ---------- start ----------
 
   document.addEventListener("DOMContentLoaded", () => {
+    initSplit();
     $("prev").addEventListener("click", () => step(-1));
     $("next").addEventListener("click", () => step(1));
     document.addEventListener("keydown", (e) => {
@@ -339,8 +451,8 @@ window.tracker = { ride: null, trail: [], trackData: null };
       if (e.key === "ArrowLeft") step(-1);
       if (e.key === "ArrowRight") step(1);
     });
-    document.addEventListener("tracker:units-changed", () => A.seq[A.i] && drawProfile(A.seq[A.i]));
-    new ResizeObserver(() => A.seq[A.i] && drawProfile(A.seq[A.i])).observe($("pf"));
+    document.addEventListener("tracker:units-changed", () => A.photos[A.i] && drawProfile(A.photos[A.i]));
+    new ResizeObserver(() => A.photos[A.i] && drawProfile(A.photos[A.i])).observe($("pf"));
     loadAll().catch((err) => { console.error(err); message(err.message); });
   });
 })();

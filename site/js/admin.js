@@ -125,11 +125,19 @@
         // From the Workshop: straight to the ride editor (or a blank one).
         const want = /^#ride=([a-z0-9-]+)$/.exec(location.hash);
         if (fromWorkshop && want) return openRide(want[1]);
+        if (toTracks && want) return openTracks(want[1]);
         if (fromWorkshop && location.hash === "#new") return openNewRide();
         return openList();
       } catch (e) { $("login-msg").textContent = e.message; }
     }
     show("login");
+  }
+
+  // From Studio's "Needs you": the ride's recorded tracks, where waiting rides are added.
+  const toTracks = new URLSearchParams(location.search).get("to") === "tracks";
+  async function openTracks(id) {
+    await openRide(id);
+    $("tracks").scrollIntoView({ block: "start" });
   }
 
   $("login-form").addEventListener("submit", async (e) => {
@@ -144,7 +152,8 @@
       store.set("admin.api", state.api);
       store.set("admin.pw", state.pw);
       msg.textContent = "";
-      openList();
+      const want = toTracks && /^#ride=([a-z0-9-]+)$/.exec(location.hash);
+      if (want) await openTracks(want[1]); else openList();
       atOnOpen();
     } catch (err) {
       msg.className = "hint bad";
@@ -1340,7 +1349,7 @@
       (track.features || []).forEach((f) => add(Date.parse(f.properties.timestamp), ...f.geometry.coordinates.slice(0, 2), "pings"));
       trail.forEach((q) => add(q[0] * 1000, q[1], q[2], "trail"));
       box.textContent = "";
-      const removed = (r.excluded || []).map((x, i) => ({ ...x, i, sortKey: x.from }));
+      const removed = (r.excluded || []).filter((x) => !Progress.isRestMark(x)).map((x, i) => ({ ...x, i, sortKey: x.from })); // rest days are set on the Studio home
       if (!days.size && !removed.length) return (box.textContent = "No GPS pings yet.");
       // Days with data, and removed days (struck through), in date order.
       const chips = [...days.values()].map((d) => ({ d, sortKey: new Date(Geo.zonedToUtc([...d.key.split("-").map(Number), 0, 0, 0], d.tz)).toISOString() }))

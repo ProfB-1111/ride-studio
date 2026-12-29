@@ -64,29 +64,15 @@
   .fanfare .star { position: absolute; left: 14px; top: 14px; width: 40px; height: 40px; }
   .fanfare b { display: block; font: 700 24px/1.05 var(--cond); }
   .fanfare span { display: block; font-size: 14px; color: #ffd9c7; margin-top: 4px; }
-  .ride { padding: 0; overflow: hidden; background: #12201b; border-color: #22332c; gap: 0; }
-  .ride .pic { background: #0e1714; }
-  .ride .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
-  .tally b { font: 700 34px/1 var(--cond); }
-  .tally span { color: var(--soft); }
-  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .pair > div { padding: 10px 12px; border-radius: 10px; background: #172822; }
-  .pair .k { font-size: 12px; color: var(--muted); }
-  .pair .v { font-size: 19px; font-weight: 700; white-space: nowrap; }
-  .ringrow { display: flex; align-items: center; gap: 14px; }
-  .ringrow svg { width: 76px; flex: 0 0 76px; }
-  .ringrow b { display: block; font: 700 26px/1.05 var(--cond); }
-  .ringrow small { display: block; font-size: 13px; color: var(--soft); }
-  .strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
-  .strip div { height: 40px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; border: 1px solid #36454c; color: var(--soft); }
-  .strip .done { background: var(--orange); border-color: var(--orange); color: #1a0f08; }
-  .strip .today { background: var(--amber); border-color: #ffd28a; color: #1a0f08; box-shadow: 0 0 0 2px #ffb34755; }
-  .strip .rest { background: #16233a; border: 1.5px dashed #5b82c9; color: #9cc1ff; }
-  .strip .rest.past { background: #2a4475; color: #e3ecff; }
-  .strip-head { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin-bottom: -6px; font-size: 11px; font-weight: 600; color: var(--muted); text-align: center; }
-  .strip .blank { border: 0; background: none; }
-  .strip small { font-size: 9px; font-weight: 600; line-height: 1; }
-  .more-weeks { font-size: 12px; color: var(--muted); text-align: center; }
+  .rest-dlg { width: min(400px, calc(100vw - 32px)); padding: 18px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  .rest-dlg::backdrop { background: rgba(0, 0, 0, 0.55); }
+  .rest-dlg h2 { margin: 0; font-size: 18px; }
+  .rest-dlg p { margin: 8px 0 0; color: var(--soft); }
+  .rest-dlg .err { color: #ffcf7a; }
+  .rest-dlg a { color: var(--amber); }
+  .rest-dlg .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .rest-dlg button { flex: 1 1 auto; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--tile); color: var(--text); font: 600 15px var(--font); cursor: pointer; }
+  .rest-dlg .go { background: var(--amber); border-color: var(--amber); color: #1a0f08; }
   .needs { border-color: #5a4520; background: #1f1a12; padding: 14px 16px; gap: 0; }
   .needs h2 { margin: 0 0 4px; font-size: 16px; color: #ffcf7a; }
   .needs a { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; color: var(--text); border-top: 1px solid #3a3020; padding: 8px 0 0; }
@@ -120,6 +106,7 @@
   .get-app a { color: #ff8a57; font-weight: 600; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
+<link rel="stylesheet" href="css/ride-glance.css?v=202612292000" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css" />
 <link rel="manifest" href="app.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
@@ -147,10 +134,11 @@
 <script src="https://cdn.jsdelivr.net/npm/@protomaps/basemaps@5.7.2/dist/basemaps.js"></script>
 <script src="js/units.js?v=202612191340"></script>
 <script src="js/geo.js?v=202612142344"></script>
-<script src="js/progress.js?v=202612160407"></script>
-<script src="js/studio-home.js?v=202612261800"></script>
-<script src="js/app.js?v=202612201915"></script>
-<script src="js/qtip.js?v=202612230600"></script>
-<script src="js/feedback-button.js?v=202612261800"></script>
+<script src="js/progress.js?v=202612292000"></script>
+<script src="js/ride-glance.js?v=202612292000"></script>
+<script src="js/studio-home.js?v=202612292000"></script>
+<script src="js/app.js?v=202612292000"></script>
+<script src="js/qtip.js?v=202612292000"></script>
+<script src="js/feedback-button.js?v=202612292000"></script>
 </body>
 </html>

@@ -1,0 +1,86 @@
+/* The "Ride at a glance" card (ride-glance.js), on the Studio home and the
+   live map. Each page keeps its own colours; the card brings what it needs. */
+
+.ride {
+  --text: #eef0ea; --muted: #9fb0a8; --soft: #b7c4be; --orange: #ff6a2b; --amber: #ffb347;
+  --cond: "Barlow Condensed", "Arial Narrow", sans-serif;
+  color: var(--text);
+}
+.ride { padding: 0; overflow: hidden; background: #12201b; border-color: #22332c; gap: 0; }
+.ride .pic { display: block; background: #0e1714; color: inherit; text-decoration: none; }
+.ride .pic:focus-visible { outline: 2px solid var(--orange, #ff6a2b); outline-offset: -2px; }
+.ride .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.tally b { font: 700 34px/1 var(--cond); }
+.tally span { color: var(--soft); }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pair > div { padding: 10px 12px; border-radius: 10px; background: #172822; }
+.pair .k { font-size: 12px; color: var(--muted); }
+.pair .v { font-size: 19px; font-weight: 700; white-space: nowrap; }
+.hero { display: flex; align-items: center; gap: 16px; }
+.hero > svg { width: 96px; flex: 0 0 96px; }
+.hero .tally { flex: 1; }
+.hero .tally > b { font-size: 46px; line-height: 0.95; }
+.ud { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 16px; font-weight: 700; }
+.ud span { color: var(--text); white-space: nowrap; }
+.ud small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.recs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rec { --c: var(--orange); padding: 10px 6px 9px; border-radius: 12px; text-align: center; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 20%, #14221d), #14221d 75%); border: 1px solid color-mix(in srgb, var(--c) 38%, #14221d); }
+.rec.peak { --c: #7cc7ff; }
+.rec.climb { --c: var(--amber); }
+.ic { width: 24px; height: 24px; fill: none; stroke: var(--c, var(--soft)); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rec .ic { margin: 0 auto 4px; }
+.rec .k { font-size: 12px; line-height: 1.25; color: var(--soft); }
+.rec .v { font: 700 25px/1.15 var(--cond); white-space: nowrap; }
+.rec .s { font-size: 12px; line-height: 1.25; color: var(--muted); }
+.recs[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
+.recs[data-n="1"] .rec { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+.recs[data-n="1"] .ic { margin: 0; flex: 0 0 24px; }
+.recs[data-n="1"] .k { font-size: 14px; }
+.recs[data-n="1"] .s { margin-left: auto; }
+.avg { padding: 10px 12px; border-radius: 12px; background: #172822; display: flex; flex-direction: column; gap: 6px; }
+.avg-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; }
+.avg-h span { font-size: 12px; color: var(--muted); }
+.avg-v { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.avg-v > div { display: flex; align-items: center; gap: 8px; }
+.avg-v .ic { --c: var(--orange); flex: 0 0 24px; }
+.avg-v > div + div .ic { --c: var(--amber); }
+.avg-v b { display: block; font: 700 25px/1.15 var(--cond); white-space: nowrap; }
+.avg-v small { display: block; font-size: 12px; line-height: 1.25; color: var(--muted); }
+.daycount { padding-top: 12px; border-top: 1px solid #22332c; }
+.daycount b { display: block; font: 700 26px/1.05 var(--cond); }
+.daycount small { display: block; font-size: 13px; color: var(--soft); }
+.strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.strip div, .strip button, .strip a { height: 40px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; border: 1px solid #36454c; color: var(--soft); }
+.strip .done { background: var(--orange); border-color: var(--orange); color: #1a0f08; }
+.strip .today { background: var(--amber); border-color: #ffd28a; color: #1a0f08; box-shadow: 0 0 0 2px #ffb34755; }
+.strip .rest { background: #16233a; border: 1.5px dashed #5b82c9; color: #9cc1ff; }
+.strip .rest.past { background: #2a4475; color: #e3ecff; }
+.strip button { padding: 0; font-family: inherit; cursor: pointer; }
+.strip a { text-decoration: none; }
+.strip a:focus-visible, .strip button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.strip .today.rest { background: #2a4475; border: 2px solid var(--amber); color: #e3ecff; }
+.strip-head { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin-bottom: -6px; font-size: 11px; font-weight: 600; color: var(--muted); text-align: center; }
+.strip .blank { border: 0; background: none; }
+.strip i, .strip b, .strip em { font-style: normal; white-space: nowrap; }
+.strip .rode { position: relative; padding-top: 12px; }
+.strip i { position: absolute; top: 3px; left: 5px; font-size: 11px; font-weight: 700; line-height: 1; opacity: 0.85; }
+.strip b, .strip em { font: 700 12px/12px var(--cond); }
+.strip-key { font-size: 12px; color: var(--muted); text-align: center; margin-top: -4px; }
+.strip small { font-size: 9px; font-weight: 600; line-height: 1; }
+.more-weeks { font-size: 12px; color: var(--muted); text-align: center; }
+
+/* On the live map: no Studio page styles around it, and each day's square
+   wears its colour on the map (--day, set by ride-glance.js). */
+.on-map { border: 1px solid #22332c; border-radius: 14px; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.on-map .body { padding: 14px 12px; }
+/* :where keeps this weaker than the sizes above */
+:where(.on-map) svg { display: block; width: 100%; height: auto; }
+.on-map .card-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; }
+.on-map .card-h h2 { margin: 0; font-size: 18px; white-space: nowrap; }
+.on-map .card-h .when { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.on-map .note { font-size: 13px; color: var(--soft); }
+.on-map .rec .v { font-size: 22px; }
+.on-map .strip .rode { background: var(--day); border-color: var(--day); color: var(--on-day); }
+.on-map .strip .today { box-shadow: 0 0 0 2px var(--amber); }
+.on-map .strip .today:not(.rode, .rest) { background: none; color: var(--amber); }
+.on-map .strip [aria-pressed="true"] { outline: 3px solid #fff; outline-offset: 1px; box-shadow: none; }

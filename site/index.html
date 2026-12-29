@@ -4,7 +4,10 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Live map · Ride Studio</title>
-<link rel="stylesheet" href="css/style.css?v=202612180742" />
+<link rel="stylesheet" href="css/style.css?v=202612292000" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&display=swap" />
+<link rel="stylesheet" href="css/ride-glance.css?v=202612292000" />
 <link rel="manifest" href="map.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
 <link rel="apple-touch-icon" href="icons/map-apple-180.png" />
@@ -44,6 +47,7 @@
         <div class="map-buttons">
           <button id="btn-fit-route" class="btn" type="button">Whole route</button>
           <button id="btn-fit-today" class="btn" type="button">Latest position</button>
+          <button id="btn-photos" class="btn" type="button" hidden>Hide photos</button>
         </div>
       </div>
 
@@ -62,19 +66,13 @@
     <aside class="sidebar">
       <p id="ride-note" class="ride-note"></p>
 
-      <section class="panel">
-        <h2>Days<span id="days-total"></span></h2>
-        <div id="day-list" class="day-list">
-          <!-- populated by day-view.js -->
-        </div>
-      </section>
-
-      <section class="panel">
-        <h2>Photos</h2>
-        <div id="photo-list" class="photo-list">
-          <!-- populated by photos.js -->
-        </div>
-      </section>
+      <!-- Ride at a glance, its calendar picking days on the map (day-view.js, ride-glance.js) -->
+      <div id="glance" class="glance"></div>
+      <!-- photos.js fills it; day-view.js puts it under the calendar -->
+      <div id="day-photos">
+        <p id="photo-note" class="photo-note" aria-live="polite"></p>
+        <div id="photo-list" class="photo-list"></div>
+      </div>
 
       <p class="legend">
         <span class="lg"><span class="sw sw-main"></span>Planned route</span>
@@ -94,22 +92,23 @@
   <script src="https://cdn.jsdelivr.net/npm/@photostructure/tz-lookup@11.8.0/tz.js"></script>
   <script src="js/units.js?v=202612191340"></script>
   <script src="js/geo.js?v=202612142344"></script>
-  <script src="js/progress.js?v=202612160407"></script>
-  <script src="js/map-init.js?v=202612261800"></script>
-  <script src="js/day-view.js?v=202612160407"></script>
-  <script src="js/zoom-controls.js?v=202612141238"></script>
-  <script src="js/photos.js?v=202612261800"></script>
+  <script src="js/progress.js?v=202612292000"></script>
+  <script src="js/ride-glance.js?v=202612292000"></script>
+  <script src="js/map-init.js?v=202612292000"></script>
+  <script src="js/day-view.js?v=202612292000"></script>
+  <script src="js/zoom-controls.js?v=202612292000"></script>
+  <script src="js/photos.js?v=202612292000"></script>
   <script src="js/details.js?v=202612141238"></script>
   <script src="js/weather.js?v=202612141238"></script>
-  <script src="js/profile.js?v=202612261800"></script>
+  <script src="js/profile.js?v=202612292000"></script>
 
   <!-- Google Maps JS API (restricted key; billing on, daily quota capped) -->
   <script>trackerBoot("initMap");</script>
 <script src="js/vendor/qrcode.js?v=202612190440"></script>
 <script src="js/follow-qr.js?v=202612191315"></script>
-<script src="js/app.js?v=202612201915"></script>
-<script src="js/friends-map.js?v=202612200946"></script>
-<script src="js/qtip.js?v=202612230600"></script>
-<script src="js/feedback-button.js?v=202612261800"></script>
+<script src="js/app.js?v=202612292000"></script>
+<script src="js/friends-map.js?v=202612292000"></script>
+<script src="js/qtip.js?v=202612292000"></script>
+<script src="js/feedback-button.js?v=202612292000"></script>
 </body>
 </html>

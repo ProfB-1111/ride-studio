@@ -314,6 +314,7 @@
       S.map.on("mouseleave", id, () => (S.map.getCanvas().style.cursor = ""));
     });
     S.map.on("moveend", viewFromMap);
+    S.map.on("movestart", (e) => { if (e.originalEvent) S.fitted = null; }); // moved by hand
     S.map.on("style.load", addOverlays);
   }
 
@@ -584,6 +585,7 @@
   function fitSelection() {
     const r = S.routes[S.routeIdx];
     if (!r) return;
+    S.fitted = S.a != null && S.b != null ? `${S.a}|${S.b}` : null;
     let pts = r.pts;
     if (S.a != null && S.b != null) {
       const [m0, m1] = [Math.min(S.a, S.b), Math.max(S.a, S.b)];
@@ -610,8 +612,8 @@
   // ---------- the bar between the map and the profile ----------
   // Drag it (mouse, finger, or arrow keys when focused) to give the map or the
   // profile more of the room; double-click resets. The share is remembered on
-  // this device. While it moves, A–B stays in view, taking the same share of
-  // the map and sitting in the same place as before.
+  // this device. The map and profile stay as they are, zoomed or moved; only
+  // straight after Fit A–B does the map keep all of A–B framed as it resizes.
   function initSplit() {
     const bar = $("split");
     const top = document.querySelector(".top-fixed");
@@ -645,7 +647,7 @@
     // Where A–B sits on the map now, so it can be put back the same way.
     function frame() {
       const r = S.routes[S.routeIdx];
-      if (!S.map || !r || S.a == null || S.b == null) return null;
+      if (!S.map || !r || S.a == null || S.b == null || S.fitted !== `${S.a}|${S.b}`) return null;
       const [m0, m1] = [Math.min(S.a, S.b), Math.max(S.a, S.b)];
       const pts = [pointAt(r, m0), ...r.pts.filter((p) => p.m > m0 && p.m < m1), pointAt(r, m1)];
       const b = new maplibregl.LngLatBounds([pts[0].lon, pts[0].lat], [pts[0].lon, pts[0].lat]);
@@ -680,7 +682,14 @@
     let raf = 0, keep = null;
     const redraw = () => {
       if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; if (!S.map) return; S.map.resize(); reframe(keep); });
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (!S.map) return;
+        S.barMoving = true; // the profile keeps its stretch
+        S.map.resize();
+        reframe(keep);
+        S.barMoving = false;
+      });
     };
     const save = () => {
       const t = h(mapEl) + h(pf);
@@ -746,6 +755,11 @@
 
   // Map moved by hand → the profile shows the part of the route in view.
   function viewFromMap() {
+    // Only its size changed (the bar, full screen, turning the phone): the
+    // profile keeps its zoom and place.
+    const at = S.map.getCenter(), z = S.map.getZoom(), was = S.mapAt;
+    S.mapAt = { lng: at.lng, lat: at.lat, z };
+    if (S.barMoving || (was && Math.abs(was.lng - at.lng) < 1e-7 && Math.abs(was.lat - at.lat) < 1e-7 && Math.abs(was.z - z) < 1e-6)) return;
     if (S.holdMap && Date.now() - S.holdMap < 2000) { S.holdMap = 0; return; }
     const r = S.routes[S.routeIdx];
     const bounds = S.map.getBounds?.();
@@ -775,6 +789,7 @@
     const r = S.routes[S.routeIdx];
     if (!r) return;
     const [v0, v1] = viewOf(r);
+    S.fitted = null;
     fitPoints([pointAt(r, v0), ...r.pts.filter((p) => p.m > v0 && p.m < v1), pointAt(r, v1)], true);
   }
 
@@ -1633,7 +1648,7 @@
       update();
     });
     $("btn-fit").addEventListener("click", fitSelection);
-    $("btn-whole").addEventListener("click", () => { S.view = null; S.holdMap = Date.now(); drawProfile(); fitPoints(S.routes[S.routeIdx]?.pts || [], true); });
+    $("btn-whole").addEventListener("click", () => { S.view = S.fitted = null; S.holdMap = Date.now(); drawProfile(); fitPoints(S.routes[S.routeIdx]?.pts || [], true); });
     document.addEventListener("tracker:units-changed", () => { S.scale?.setUnit(Units.metric ? "metric" : "imperial"); renderRouteList(); update(); });
     // Tap the badge: switch between online and "offline view" (only saved maps).
     $("net").addEventListener("click", () => {

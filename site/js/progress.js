@@ -34,6 +34,11 @@
  */
 (function () {
   const ON_ROUTE_M = 500;        // ping within this of a main route's line counts as on it
+  // Where the route comes back to a place (a loop's start and finish, an
+  // out-and-back road), stretches this much farther away than the nearest one
+  // still count as the same place; the ride so far says which one it is.
+  const SAME_PLACE_M = 150;
+  const SAME_ROAD_M = 25;        // the same, within one stretch that turns back on itself
   // Distance along the route between two pings must be plausible:
   const MAX_SPEED_KMH = 50;      //   coverable in the time between them (fast descents included)
   const SPEED_SLACK_M = 1500;
@@ -73,7 +78,15 @@
     });
 
     const snaps = new Map();
-    pings.forEach((p) => snaps.set(p, snap(proj(p.geometry.coordinates), lines)));
+    // Each ping in turn, expected a little past the last one on the route (the
+    // first: at the route's start), so a loop's finish isn't taken for its start.
+    let from = null;
+    pings.forEach((p) => {
+      const xy = proj(p.geometry.coordinates);
+      const sn = snap(xy, lines, from ? from.m + dist(from.xy, xy) : 0);
+      snaps.set(p, sn);
+      if (sn && sn.d <= ON_ROUTE_M) from = { xy, m: lines[sn.li].offset + sn.m };
+    });
 
     // The planned-route stretch between two pings, if both sit on the route
     // and it could have been ridden in the time between them; else null.
@@ -177,7 +190,10 @@
       const metres = dist(proj(a.geometry.coordinates), proj(b.geometry.coordinates));
       const fromT = Date.parse(a.properties.timestamp), toT = Date.parse(b.properties.timestamp);
       const hours = Math.max(1e-6, (toT - fromT) / 3.6e6);
-      const off = /turned off/i.test(a.properties.event || "");
+      // Tracking off, going by the last ping before the jump: a recorded track
+      // often runs on a little after it, so a itself can be a recorded point.
+      const lastPing = pings.filter((p) => Date.parse(p.properties.timestamp) <= fromT).pop();
+      const off = /turned off/i.test(lastPing?.properties.event || "");
       if (metres >= TELEPORT_MIN_M && (off || hours > TELEPORT_GAP_H || metres / 1000 / hours > TELEPORT_KMH)) {
         days.teleports.push({
           from: a.geometry.coordinates, to: b.geometry.coordinates, meters: metres, m: rideM.get(b) ?? 0,
@@ -293,9 +309,11 @@
 
   // Nearest point on any main-route line (projection onto each segment, so
   // long straight stretches with few stored points still match).
+  // expect: about how far along the whole route it should be (see placeFinder).
   // → { li, si (segment), t (0–1 along it), d (metres away), m (metres along line), pt [lon,lat(,ele)] }
-  function snap(xy, lines) {
-    let best = null;
+  function snap(xy, lines, expect) {
+    const find = placeFinder(expect);
+    let n = 0, reach = Infinity;
     lines.forEach((l, li) => {
       const pts = l.xy;
       for (let si = 0; si < pts.length - 1; si++) {
@@ -306,15 +324,58 @@
         t = t < 0 ? 0 : t > 1 ? 1 : t;
         const ex = ax + t * dx - xy[0], ey = ay + t * dy - xy[1];
         const d2 = ex * ex + ey * ey;
-        if (!best || d2 < best.d2) best = { li, si, t, d2 };
+        n++;
+        if (d2 <= reach) reach = find.add(n, d2, l.offset + l.cum[si] + t * (l.cum[si + 1] - l.cum[si]), (ax - xy[0]) ** 2 + (ay - xy[1]) ** 2, li, si, t);
       }
     });
+    const best = find.place();
     if (!best) return null;
     const l = lines[best.li];
     best.d = Math.sqrt(best.d2);
     best.m = l.cum[best.si] + best.t * (l.cum[best.si + 1] - l.cum[best.si]);
     best.pt = lerp(l.coords[best.si], l.coords[best.si + 1], best.t);
     return best;
+  }
+
+  // Picks a spot's place on the route. add() gets the nearest point of every
+  // segment, in route order: n (its number), d2 (metres away, squared), m along the whole route,
+  // and a2 (how far the segment's start is, squared). place() is the nearest
+  // one, except where separate stretches of the route pass the same place, or
+  // the route turns back on itself: then the one closest to `expect` (metres
+  // along the route; leave it out for simply the nearest). `within`: how far
+  // from the route the spot may be.
+  function placeFinder(expect, within = ON_ROUTE_M) {
+    const passes = []; // each: the segments of one stretch that stays in range
+    const max = within * within;
+    let best = null, prev = NaN;
+    return {
+      // Returns how far away (squared) the next segment may be to matter: the
+      // callers skip the rest, which keeps this quick on long routes.
+      add(n, d2, m, a2, li, si, t) {
+        const q = { d2, m, li, si, t };
+        if (!best || d2 < best.d2) best = q;
+        const reach = Math.max(best.d2, max);
+        if (expect == null || d2 > max) return reach;
+        if (n !== prev + 1 || a2 > max) passes.push([]);
+        passes[passes.length - 1].push(q);
+        prev = n;
+        return reach;
+      },
+      place() {
+        if (!passes.length) return best;
+        const far = Math.sqrt(best.d2) + SAME_PLACE_M;
+        let pick = null;
+        passes.forEach((p) => {
+          const least = Math.sqrt(p.reduce((x, q) => Math.min(x, q.d2), Infinity));
+          if (least > far) return;
+          p.forEach((q, i) => {
+            const dip = q.d2 <= (p[i - 1]?.d2 ?? Infinity) && q.d2 <= (p[i + 1]?.d2 ?? Infinity);
+            if (dip && Math.sqrt(q.d2) <= least + SAME_ROAD_M && (!pick || Math.abs(q.m - expect) < Math.abs(pick.m - expect))) pick = q;
+          });
+        });
+        return pick || best;
+      },
+    };
   }
 
   function lerp(a, b, t) {
@@ -379,5 +440,31 @@
     return Math.hypot(a[0] - b[0], a[1] - b[1]);
   }
 
-  window.Progress = { build, DAY_COLORS };
+  // ---------- rest days ----------
+  // A day the rider marked as a rest day (Studio home, today's square). It is
+  // kept on the ride as a removed time range one millisecond long, between two
+  // whole seconds, so it never hides a ping, a recorded point or a photo, and
+  // every Worker can already store it. Its label carries the date.
+  const REST = /^Rest day (\d{4}-\d{2}-\d{2})$/;
+  // Ridden further than this: a riding day, marked or not.
+  const RIDING_DAY_M = 2000;
+  const isRestMark = (x) => REST.test(x?.label || "");
+  const restKeys = (ride) => (ride?.excluded || []).filter(isRestMark).map((x) => x.label.match(REST)[1]);
+  // The ride's removed ranges with that day marked (on) or not.
+  function withRest(ride, key, on) {
+    const list = (ride?.excluded || []).filter((x) => x.label !== `Rest day ${key}`);
+    if (on) list.push({ from: `${key}T12:00:00.500Z`, to: `${key}T12:00:00.501Z`, label: `Rest day ${key}` });
+    return list;
+  }
+  // Marked, and not ridden after all (days: from build).
+  const isRestDay = (ride, days, key) => restKeys(ride).includes(key) && !((days || []).find((d) => d.key === key)?.meters > RIDING_DAY_M);
+
+  // Where a rest day was spent: the last point of the last riding day before
+  // it ({c, t, key …}, from days.ridden), or null when there was none.
+  function restSpot(days, key) {
+    const last = days.filter((d) => d.key < key && d.meters > RIDING_DAY_M).map((d) => d.key).sort().pop();
+    return (last && (days.ridden || []).filter((p) => p.key === last).pop()) || null;
+  }
+
+  window.Progress = { build, placeFinder, DAY_COLORS, RIDING_DAY_M, isRestMark, withRest, restKeys, isRestDay, restSpot };
 })();

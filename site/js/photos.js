@@ -3,7 +3,10 @@
  *
  * Lists the ride's Google Drive folder, places each photo and video on the
  * map by its capture time (interpolated between GPS pings, or along a
- * recorded track), and shows them as markers and thumbnails.
+ * recorded track), and shows them as markers, with thumbnails for a picked day.
+ * Photos of one day whose pins would cover each other share one pin with their
+ * number on it, worked out anew at every zoom; with the whole route in view
+ * that's one pin per day.
  *
  * Photo times come from EXIF: local wall-clock time without a timezone. Each
  * candidate timezone the ride passes through is tried; the one whose matched
@@ -422,6 +425,20 @@ function cameraIconDataUrl(ring, approximate, video) {
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
 
+// Several photos under one pin, ringed in their day's colour: a small camera
+// with their number below it.
+const GROUP_PX = 42;
+function groupIconDataUrl(ring, approximate, count) {
+  const dash = approximate ? ' stroke-dasharray="4,2.5"' : "";
+  const size = count > 999 ? 11 : count > 99 ? 13 : 16;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${GROUP_PX}" height="${GROUP_PX}" viewBox="0 0 42 42">` +
+    `<circle cx="21" cy="21" r="18.5" fill="#ffffff" stroke="${ring}" stroke-width="4"${dash}/>` +
+    `<path d="M15.5 9.5h2.6l1-1.7h3.8l1 1.7h2.6a1 1 0 0 1 1 1v5.6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-5.6a1 1 0 0 1 1-1z" fill="#2a2f33"/><circle cx="21" cy="13.2" r="2" fill="#ffffff"/>` +
+    `<text x="21" y="${size > 13 ? 32 : 31}" text-anchor="middle" font-family="system-ui, -apple-system, Roboto, Arial, sans-serif" font-weight="700" font-size="${size}" fill="#14181a">${count}</text></svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
 function photoTimeLabel(photo) {
   return Geo.clockBoth(photo.utcMs, photo.tz);
 }
@@ -430,19 +447,25 @@ function dayColor(key) {
   return (window.tracker.days || []).find((d) => d.key === key)?.color || "#888888";
 }
 
-// This photo in the album (same ride, same day filter).
+// This photo in the album (same ride; its day there too, when one is picked).
 function albumUrl(photo) {
   const q = new URLSearchParams({ ride: window.tracker.ride?.id || "" });
-  if (window.tracker.currentDayKey) q.set("day", window.tracker.currentDayKey);
+  if (window.tracker.currentDayKey) q.set("day", photo.dayKey);
   q.set("photo", photo.id);
   return `album.html?${q}`;
 }
 
 // Large preview: Drive serves any size via the thumbnail's =s<px> suffix.
-// Tapping the photo opens it in the album; ‹ › sit just left and right of it.
+// Tapping the photo opens it in the album; the buttons to step through the
+// photos in time sit under it, then the photos that share its pin (fillGroup).
+// When it was taken goes in the pop-up's own top row, beside its ✕ (Google), or
+// above the photo.
 function buildInfoWindowContent(photo) {
   const wrap = document.createElement("div");
   wrap.className = "photo-infowindow";
+  const time = document.createElement("div");
+  time.className = "photo-time";
+  wrap.appendChild(time);
   const stage = document.createElement("div");
   stage.className = "photo-stage";
   const link = document.createElement("a");
@@ -487,15 +510,20 @@ function buildInfoWindowContent(photo) {
       stage.classList.add("playing");
     });
   }
-  const seq = photoSequence();
-  const i = seq.indexOf(photo);
-  stage.append(...photoSides(seq, i));
-  const time = document.createElement("div");
-  time.className = "photo-time";
-  const dur = photo.video && photo.durationMs ? ` · ${fmtDuration(photo.durationMs)}` : "";
-  const count = i >= 0 && seq.length > 1 ? `${i + 1} / ${seq.length} · ` : "";
-  time.textContent = `${count}${dayLabel(photo.dayKey)} · ${photoTimeLabel(photo)}${dur} · ${photo.video ? "tap to play (muted)" : "tap photo to open the album"}`;
-  wrap.appendChild(time);
+  // The buttons step through the whole ride.
+  const all = photosInOrder();
+  const nav = document.createElement("div");
+  nav.className = "photo-nav";
+  nav.append(...photoSides(all, all.indexOf(photo)));
+  wrap.appendChild(nav);
+  const group = document.createElement("div");
+  group.className = "photo-group";
+  group.hidden = true;
+  wrap.appendChild(group);
+  const tip = document.createElement("div");
+  tip.className = "photo-tip";
+  tip.textContent = photo.video ? "Tap to play (muted)" : "Tap photo to open the album";
+  wrap.appendChild(tip);
   if (photo.approximate) {
     const note = document.createElement("div");
     note.className = "photo-approx-note";
@@ -507,25 +535,73 @@ function buildInfoWindowContent(photo) {
   return wrap;
 }
 
-// The photos the arrows step through: the focused day's, or all, in time order.
+// The pop-up's count and row of thumbnails: the photos under the same pin
+// ("2 of 12 here", or "2 of 12" when that's the whole day), or with a pin of its
+// own its place in the picked day or the ride ("2 / 45"). Filled in once the pins are drawn, and again when a zoom
+// splits or joins them, without touching the photo or a playing video.
+function fillGroup({ photo, time, row }) {
+  const here = photo._group?.photos || [photo];
+  const focus = window.tracker.currentDayKey;
+  const seq = focus ? photosInOrder().filter((p) => p.dayKey === photo.dayKey) : photosInOrder();
+  const count = here.length > 1 ? `${here.indexOf(photo) + 1} of ${here.length}${photo._group.wholeDay ? "" : " here"} · ` : seq.length > 1 ? `${seq.indexOf(photo) + 1} / ${seq.length} · ` : "";
+  const dur = photo.video && photo.durationMs ? ` · ${fmtDuration(photo.durationMs)}` : "";
+  time.textContent = `${count}${dayLabel(photo.dayKey)} · ${photoTimeLabel(photo)}${dur}`;
+
+  const ids = here.map((p) => p.id).join(" ");
+  if (row.dataset.ids === ids) return;
+  row.dataset.ids = ids;
+  row.hidden = here.length < 2;
+  row.replaceChildren(...(here.length < 2 ? [] : here).map((p, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "photo-thumb" + (p.video ? " video" : "");
+    b.style.setProperty("--day", dayColor(p.dayKey));
+    b.setAttribute("aria-label", `${p.video ? "Video" : "Photo"} ${i + 1} of ${here.length}, ${photoTimeLabel(p)}`);
+    if (p === photo) b.setAttribute("aria-current", "true");
+    const img = document.createElement("img");
+    img.loading = "lazy";
+    img.alt = "";
+    retryWhenExpired(img, p, (q) => mediaUrl(q, 220));
+    img.src = mediaUrl(p, 220);
+    b.appendChild(img);
+    b.addEventListener("click", (e) => { e.stopPropagation(); if (p !== photo) showPhoto(p); });
+    return b;
+  }));
+  const centre = () => {
+    const on = row.querySelector("[aria-current]");
+    if (on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  };
+  centre();
+  if (row._sized) return;
+  // It only has a size once the map has put the pop-up on the page.
+  row._sized = new ResizeObserver(centre);
+  row._sized.observe(row);
+}
+
+function photosInOrder() {
+  return (window.tracker.photos || []).slice().sort((a, b) => a.utcMs - b.utcMs);
+}
+// The picked day's, or all.
 function photoSequence() {
   const focus = window.tracker.currentDayKey;
-  return (window.tracker.photos || []).filter((p) => !focus || p.dayKey === focus).sort((a, b) => a.utcMs - b.utcMs);
+  return photosInOrder().filter((p) => !focus || p.dayKey === focus);
 }
 
 // Tall ‹ › just outside the photo's left and right edges.
 function photoSides(seq, i) {
-  // Both are always there (a missing one is invisible) so the photo stays centred.
-  return [["prev", "‹", seq[i - 1], "Previous photo"], ["next", "›", seq[i + 1], "Next photo"]]
-    .map(([cls, label, target, aria]) => {
+  // Both are always there (greyed out at the first and last photo).
+  return [["prev", "‹", seq[i - 1], "Backward in time"], ["next", "›", seq[i + 1], "Forward in time"]]
+    .map(([cls, arrow, target, label]) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = `photo-side ${cls}`;
-      b.textContent = label;
-      b.setAttribute("aria-label", aria);
-      if (!target) { b.disabled = true; b.setAttribute("aria-hidden", "true"); return b; }
+      const mark = document.createElement("span");
+      mark.setAttribute("aria-hidden", "true");
+      mark.textContent = arrow;
+      b.append(...(cls === "prev" ? [mark, label] : [label, mark]));
+      if (!target) { b.disabled = true; return b; }
       // Keep the click from reaching the map, which would close the pop-up.
-      b.addEventListener("click", (e) => { e.stopPropagation(); showPhoto(target); });
+      b.addEventListener("click", (e) => { e.stopPropagation(); showPhoto(target, true); });
       return b;
     });
 }
@@ -535,77 +611,290 @@ function fmtDuration(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-function clearPhotoMarkers() {
-  (window.tracker.photoMarkers || []).forEach((m) => m.setMap(null));
-  window.tracker.photoMarkers = [];
+// "Hide photos" on the live map: takes every icon off (photos, tents, teleport ends, the bike) so the route shows, until
+// it's tapped again, a photo is opened, or the page is opened anew.
+let photosHidden = false;
+function hidePhotos(hide) {
+  photosHidden = window.tracker.iconsHidden = hide;
+  if (hide) {
+    showPhoto.token = (showPhoto.token || 0) + 1; // one still loading stays closed
+    closePhotoWindow();
+    window.tracker.closeIconWindows?.();
+  }
+  const { latestMarker, campObjs = [], teleportObjs = [], photoMarkers = [], map } = window.tracker;
+  [latestMarker, ...campObjs.map((o) => o.marker), ...teleportObjs.filter((o) => o.end).map((o) => o.obj), ...photoMarkers]
+    .forEach((m) => m?.setMap(hide ? null : map));
+  photosButton();
+}
+function photosButton() {
+  const b = document.getElementById("btn-photos");
+  if (!b) return;
+  if (photosHidden && !window.tracker.photos?.length) return hidePhotos(false); // no button left to bring the icons back
+  b.hidden = !window.tracker.photos?.length;
+  b.textContent = photosHidden ? "Show photos" : "Hide photos";
 }
 
-function showPhoto(photo) {
+// With a day picked, a photo of another day picks that day; `fit` (stepping
+// there) also moves the map to it.
+function showPhoto(photo, fit) {
+  photo = samePhoto(photo) || photo;
+  if (photosHidden) hidePhotos(false); // the pop-up hangs on the photo's pin
   if (!photoInfoWindow) {
-    const w = Math.min(420, Math.round(window.innerWidth * 0.86));
-    photoInfoWindow = new google.maps.InfoWindow({ maxWidth: w });
+    photoInfoWindow = new google.maps.InfoWindow({ maxWidth: 420 });
+    photoInfoWindow.addListener("closeclick", () => (openPhoto = null));
   }
   const content = buildInfoWindowContent(photo);
-  // Fit the photo inside the map so the pop-up never needs a scroll bar.
-  const mapH = document.getElementById("map")?.clientHeight || window.innerHeight;
-  content.style.setProperty("--ph", `${Math.max(140, Math.min(520, mapH - 200))}px`);
   // Open once the photo has loaded, so the map pans to fit its real size.
   const im = content.querySelector("img");
   const token = (showPhoto.token = (showPhoto.token || 0) + 1);
-  if (im && !im.complete) {
+  const open = () => {
+    const other = window.tracker.currentDayKey && photo.dayKey !== window.tracker.currentDayKey;
+    if (other) selectDay(photo.dayKey, !!fit); // draws the photo's pin anew
+    if (!other || !fit) return openPhotoWindow(photo, content);
+    // Once the map is there, or the pop-up would be fitted to the old view.
+    closePhotoWindow();
     let done = false;
     const go = () => { if (!done && token === showPhoto.token) { done = true; openPhotoWindow(photo, content); } };
+    google.maps.event.addListenerOnce(window.tracker.map, "idle", go);
+    setTimeout(go, 800);
+  };
+  if (im && !im.complete) {
+    let done = false;
+    const go = () => { if (!done && token === showPhoto.token) { done = true; open(); } };
     im.addEventListener("load", go, { once: true });
     im.addEventListener("error", go, { once: true });
     setTimeout(go, 1500);
     return;
   }
-  openPhotoWindow(photo, content);
+  open();
+}
+
+// Sizes follow the map on the screen, not the phone's model: the photo keeps
+// its shape and is made as big as fits, up to 400 px wide and 520 px tall.
+// Google keeps a pop-up 126 px narrower than the map (12 px of that its left
+// margin, so 12 more for the right) and leaves its content 216 px less
+// than the map's height; anything bigger is cut off.
+let openPhoto = null; // what the pop-up shows: { photo, content, time, row }
+function closePhotoWindow() {
+  openPhoto = null;
+  photoInfoWindow?.close();
+}
+// The photos are listed anew with each new position: the one with the same id now.
+function samePhoto(photo) {
+  return (window.tracker.photos || []).find((p) => p.id === photo.id);
+}
+// The pop-up hangs on an unseen pin of its own, which moves to whichever pin
+// the photo is under: a pin that a zoom takes away would take the pop-up along.
+let photoAnchor = null;
+function hangPhotoWindow(photo) {
+  const { lat, lng } = photo._group || photo, px = photo._group ? pinPx(photo._group) : 32;
+  const icon = { url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}"/>`), scaledSize: new google.maps.Size(px, px), anchor: new google.maps.Point(px / 2, px / 2) };
+  if (!photoAnchor) photoAnchor = new google.maps.Marker({ clickable: false, zIndex: 0, position: { lat, lng }, map: window.tracker.map, icon });
+  else photoAnchor.setOptions({ position: { lat, lng }, icon });
 }
 
 function openPhotoWindow(photo, content) {
-  // Shrink the pop-up to the photo's width, so a tall photo isn't framed by
-  // white space (the ‹ › buttons and gaps take 68 px; text needs 240 px).
-  const im = content.querySelector(".photo-stage img");
-  if (im && im.naturalWidth && im.naturalHeight) {
-    const maxW = Math.min(400, window.innerWidth * 0.8);
-    const ph = parseFloat(content.style.getPropertyValue("--ph")) || 500;
-    const shown = im.naturalWidth * Math.min(1, ph / im.naturalHeight, (maxW - 68) / im.naturalWidth);
-    content.style.width = `${Math.round(Math.max(240, shown + 68))}px`;
+  photo = samePhoto(photo) || photo; // a new position may have come in since
+  const row = content.querySelector(".photo-group");
+  openPhoto = { photo, content, row, time: content.querySelector(".photo-time") };
+  fillGroup(openPhoto);
+  const map = document.getElementById("map");
+  const mapW = map?.clientWidth || window.innerWidth, mapH = map?.clientHeight || window.innerHeight;
+  const maxW = Math.min(400, mapW - 150);
+  const inHeader = typeof photoInfoWindow.setHeaderContent === "function";
+  if (inHeader) {
+    photoInfoWindow.setHeaderContent(openPhoto.time);
   }
+  const im = content.querySelector(".photo-stage img");
+  // A tall photo on a phone, or any on a very small map, gets the hint line's room too.
+  const tight = !!im && im.naturalHeight > im.naturalWidth && mapH < 600 || mapH < (row.hidden ? 430 : 600);
+  content.querySelector(".photo-tip").hidden = tight;
+  const rows = 60 + (tight ? 0 : 24) + (photo.approximate ? 36 : 0) + (inHeader ? 0 : 24) + (row.hidden ? 0 : 58); // buttons, hint, note, time, thumbnails
+  const maxH = Math.max(90, Math.min(520, mapH - 216 - rows));
+  content.style.setProperty("--ph", `${maxH}px`);
+  // Shrink the pop-up to the photo's width, so a tall photo isn't framed by
+  // white space (the two buttons need 262 px).
+  const shown = im && im.naturalWidth && im.naturalHeight ? im.naturalWidth * Math.min(1, maxH / im.naturalHeight, maxW / im.naturalWidth) : maxW;
+  content.style.width = `${Math.round(Math.min(maxW, Math.max(262, shown)))}px`;
   photoInfoWindow.setContent(content);
-  photoInfoWindow.open({ map: window.tracker.map, anchor: photo._marker });
+  hangPhotoWindow(photo);
+  photoInfoWindow.open({ map: window.tracker.map, anchor: photoAnchor });
+}
+
+// ---------- pins ----------
+// Days never share a pin. With the whole route in view, or while a day is
+// smaller than this on the screen, each day has one pin, in the middle of what
+// was ridden that day (a rest day's: at camp).
+const DAY_WITHIN_PX = 90;
+// Further in, a day's photos closer together on the screen than this share a pin…
+const GROUP_WITHIN_PX = 38;
+// …and so do photos taken this close together however far the map is zoomed in:
+// one spot (camp on a rest day), where a phone's GPS is a few metres off each time.
+const SAME_SPOT_M = 25;
+const EARTH_M = 40075017;
+
+// A spot as a share of the whole (Mercator) map, 0 to 1 each way, and back.
+function toWorld(lng, lat) {
+  const s = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
+  return { x: lng / 360 + 0.5, y: 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI) };
+}
+function fromWorld({ x, y }) {
+  return { lat: (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI, lng: (x - 0.5) * 360 };
+}
+function extent(points) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  points.forEach(({ x, y }) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+  return { w: x1 - x0, h: y1 - y0 };
+}
+
+// The closest zoom that has the whole route and ride in view.
+function wholeRouteZoom() {
+  const { routeData, trackData } = window.tracker, pts = [];
+  const walk = (c) => (typeof c[0] === "number" ? pts.push(toWorld(c[0], c[1])) : c.forEach(walk));
+  [routeData, trackData].forEach((d) => (d?.features || []).forEach((f) => walk(f.geometry.coordinates)));
+  if (!pts.length) return -Infinity;
+  const { w, h } = extent(pts), el = document.getElementById("map");
+  return Math.log2(Math.min(el.clientWidth / (w || 1e-9), el.clientHeight / (h || 1e-9)) / 256);
+}
+
+// One day's photos (in time order) → its pins at this zoom, places in pixels.
+function groupDay(photos, zoom, whole) {
+  const world = 256 * 2 ** zoom, key = photos[0].dayKey;
+  const ridden = (window.tracker.days?.ridden || []).filter((p) => p.key <= key);
+  const today = ridden.filter((p) => p.key === key);
+  let middle = null;
+  if (today.length) {
+    const half = (today[0].m + today[today.length - 1].m) / 2;
+    middle = today.find((p) => p.m >= half);
+  } else middle = ridden[ridden.length - 1]; // where the riding before it stopped
+  const at = photos.map((p) => ({ p, ...toWorld(p.lng, p.lat) }));
+  const day = extent([...at, ...(today.length ? today : middle ? [middle] : []).map((p) => toWorld(p.c[0], p.c[1]))]);
+  if (whole || Math.max(day.w, day.h) * world < DAY_WITHIN_PX) {
+    const c = photos.length > 1 && middle ? toWorld(middle.c[0], middle.c[1]) : at[0]; // a lone photo stays where it was taken
+    return [{ photos, x: c.x * world, y: c.y * world, wholeDay: true }];
+  }
+  // A pin sits on its first photo; every other photo goes to the nearest pin.
+  const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) * world;
+  const pins = [];
+  at.forEach((a) => {
+    const near = Math.max(GROUP_WITHIN_PX, (SAME_SPOT_M * world) / (EARTH_M * Math.cos((a.p.lat * Math.PI) / 180)));
+    if (!pins.some((g) => apart(a, g.at) < near)) pins.push({ at: a, photos: [] });
+  });
+  at.forEach((a) => {
+    let best = null, d = Infinity;
+    pins.forEach((g) => { const e = g.at === a ? -1 : apart(a, g.at); if (e < d) { d = e; best = g; } });
+    best.photos.push(a.p);
+  });
+  return pins.map((g) => ({ photos: g.photos, x: g.at.x * world, y: g.at.y * world, wholeDay: g.photos.length === photos.length }));
+}
+
+const pinPx = (group) => (group.photos.length > 1 ? GROUP_PX : 32);
+
+// Pins of different days at the same spot (rest days at one camp) move just far
+// enough apart to tap each one.
+function spreadPins(pins) {
+  for (let round = 0; round < 60; round++) {
+    let moved = false;
+    for (let i = 0; i < pins.length; i++) for (let j = i + 1; j < pins.length; j++) {
+      const a = pins[i], b = pins[j], need = 0.4 * (pinPx(a) + pinPx(b));
+      let dx = b.x - a.x, dy = b.y - a.y;
+      if (Math.abs(dx) >= need || Math.abs(dy) >= need) continue;
+      let d = Math.hypot(dx, dy);
+      if (d >= need - 0.5) continue;
+      if (d < 0.5) { const t = 2.4 * j; dx = Math.cos(t); dy = Math.sin(t); d = 1; } // on top of each other: any way, but always the same
+      const push = (need - Math.hypot(b.x - a.x, b.y - a.y)) / 2 / d;
+      a.x -= dx * push; a.y -= dy * push; b.x += dx * push; b.y += dy * push;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  return pins;
+}
+
+// All photos (in time order) → [{ photos, lat, lng, wholeDay }] at this zoom.
+function groupPhotos(photos, zoom) {
+  const days = new Map(), world = 256 * 2 ** zoom, whole = zoom <= wholeRouteZoom();
+  photos.forEach((p) => days.set(p.dayKey, [...(days.get(p.dayKey) || []), p]));
+  const pins = [...days.values()].flatMap((list) => groupDay(list, zoom, whole));
+  return spreadPins(pins).map((g) => ({ photos: g.photos, wholeDay: g.wholeDay, ...fromWorld({ x: g.x / world, y: g.y / world }) }));
 }
 
 // Every photo of the ride stays on the map; a focused day just fades the rest.
+// A pin that stays through a zoom keeps its marker, so nothing flickers.
+let pinsZoom = null;
+const photoPins = new Map(); // first photo's id → marker
 function renderPhotoMarkers() {
-  clearPhotoMarkers();
-  const focus = window.tracker.currentDayKey;
-  window.tracker.photoMarkers = (window.tracker.photos || []).map((photo) => {
-    const marker = new google.maps.Marker({
-      position: { lat: photo.lat, lng: photo.lng },
-      map: window.tracker.map,
-      title: `${dayLabel(photo.dayKey)} ${photoTimeLabel(photo)}`,
-      zIndex: 20,
-      opacity: !focus || photo.dayKey === focus ? 1 : 0.45,
-      icon: { url: cameraIconDataUrl(dayColor(photo.dayKey), photo.approximate, photo.video), scaledSize: new google.maps.Size(32, 32), anchor: new google.maps.Point(16, 16) },
-    });
-    marker.addListener("click", () => showPhoto(photo));
-    photo._marker = marker;
+  const map = window.tracker.map, focus = window.tracker.currentDayKey, all = photosInOrder();
+  pinsZoom = map.getZoom();
+  const mine = (p) => !focus || p.dayKey === focus;
+  const groups = groupPhotos(all, pinsZoom);
+  const keep = new Set();
+  window.tracker.photoMarkers = groups.map((group) => {
+    const { photos, lat, lng } = group, first = photos[0], n = photos.length;
+    photos.forEach((p) => (p._group = group));
+    keep.add(first.id);
+    const approximate = photos.every((p) => p.approximate);
+    const px = pinPx(group);
+    const url = n > 1
+      ? groupIconDataUrl(dayColor(first.dayKey), approximate, n)
+      : cameraIconDataUrl(dayColor(first.dayKey), approximate, first.video);
+    const look = {
+      position: { lat, lng },
+      title: n > 1 ? `${n} photos, ${dayLabel(first.dayKey)}` : `${dayLabel(first.dayKey)} ${photoTimeLabel(first)}`,
+      zIndex: mine(first) ? 21 : 20,
+      opacity: mine(first) ? 1 : 0.45,
+      icon: { url, scaledSize: new google.maps.Size(px, px), anchor: new google.maps.Point(px / 2, px / 2) },
+    };
+    const sig = JSON.stringify([look.position, look.title, look.opacity, url]);
+    let marker = photoPins.get(first.id);
+    if (!marker) {
+      marker = new google.maps.Marker({ ...look, map: photosHidden ? null : map });
+      marker.addListener("click", () => showPhoto(marker._group.photos[0]));
+      photoPins.set(first.id, marker);
+    } else if (marker._sig !== sig) marker.setOptions(look);
+    marker._sig = sig;
+    marker._group = group;
     return marker;
   });
+  photoPins.forEach((marker, id) => { if (!keep.has(id)) { marker.setMap(null); photoPins.delete(id); } });
+
+  // The open pop-up goes along to the pin its photo is under now.
+  if (!openPhoto) return;
+  const photo = samePhoto(openPhoto.photo);
+  if (!photo) return closePhotoWindow();
+  openPhoto.photo = photo;
+  hangPhotoWindow(photo);
+  fillGroup(openPhoto);
+  if (google.maps.__free) photoInfoWindow.open({ map, anchor: photoAnchor }); // Google's follows by itself
 }
 
-function renderPhotoList(photos, emptyText) {
+// Zooming in splits the numbered pins, zooming out joins them again.
+function watchZoom() {
+  const { map } = window.tracker;
+  if (!map || watchZoom.on) return;
+  watchZoom.on = true;
+  const regroup = () => { if (window.tracker.photos && map.getZoom() !== pinsZoom) renderPhotoMarkers(); };
+  map.addListener("zoom_changed", regroup); // as it happens (Google)
+  map.addListener("idle", regroup);
+}
+
+// The line under the calendar: how many photos, and the way to the album.
+function photoNote(text, withAlbum) {
+  const el = document.getElementById("photo-note");
+  el.textContent = text;
+  if (!withAlbum) return;
+  const a = document.createElement("a");
+  const q = new URLSearchParams({ ride: window.tracker.ride?.id || "" });
+  if (window.tracker.currentDayKey) q.set("day", window.tracker.currentDayKey);
+  a.href = `album.html?${q}`;
+  a.textContent = "Open the photo album";
+  el.append(" ", a);
+}
+
+// A picked day's photos as thumbnails to scroll through; none without a day.
+function renderPhotoList(photos) {
   const container = document.getElementById("photo-list");
   container.innerHTML = "";
-  if (!photos.length) {
-    const p = document.createElement("p");
-    p.className = "muted";
-    p.textContent = emptyText || "No photos for this day.";
-    container.appendChild(p);
-    return;
-  }
   photos
     .slice()
     .sort((a, b) => a.utcMs - b.utcMs)
@@ -624,7 +913,7 @@ function renderPhotoList(photos, emptyText) {
       meta.className = "photo-item-meta";
       const time = document.createElement("div");
       time.className = "photo-item-time";
-      time.textContent = window.tracker.currentDayKey ? photoTimeLabel(photo) : `${dayLabel(photo.dayKey).replace(/^\w+, /, "")} ${Geo.clock(photo.utcMs, photo.tz)}`;
+      time.textContent = photoTimeLabel(photo);
       meta.appendChild(time);
       if (photo.approximate) {
         const approx = document.createElement("div");
@@ -642,13 +931,17 @@ function renderPhotoList(photos, emptyText) {
     });
 }
 
-// No day focused: all of the ride's photos. A focused day: just that day's.
 function renderPhotos() {
   if (!window.tracker.photos) return;
-  const focus = window.tracker.currentDayKey;
-  const list = focus ? window.tracker.photos.filter((p) => p.dayKey === focus) : window.tracker.photos;
+  watchZoom();
   renderPhotoMarkers();
-  renderPhotoList(list, focus ? "No photos for this day." : "No photos yet.");
+  photosButton();
+  const focus = window.tracker.currentDayKey, seq = photoSequence(), n = seq.length, all = window.tracker.photos.length;
+  renderPhotoList(focus ? seq : []);
+  if (!all) return photoNote(window.tracker.photoError || (ridePhotoFolderId() ? "No photos yet." : ""));
+  const count = `${n} photo${n === 1 ? "" : "s"}`;
+  if (focus) photoNote(n ? `${count} on ${dayLabel(focus)}.` : `No photos on ${dayLabel(focus)}.`, true);
+  else photoNote(`${count} on the map. Tap a camera or a number to see them.`, true);
 }
 
 async function initPhotos() {
@@ -657,10 +950,10 @@ async function initPhotos() {
   const folderId = ridePhotoFolderId();
   if (!folderId) {
     window.tracker.photos = [];
-    renderPhotoList([], "No photo folder linked to this ride.");
+    renderPhotos();
     return;
   }
-  renderPhotoList([], "Loading photos…");
+  if (!window.tracker.photos) photoNote("Loading photos…");
 
   try {
     const files = await fetchAllPhotoFiles(folderId);
@@ -687,6 +980,7 @@ async function initPhotos() {
     });
 
     window.tracker.photos = photos;
+    window.tracker.photoError = "";
     const counts = {};
     photos.forEach((p) => (counts[p.dayKey] = (counts[p.dayKey] || 0) + 1));
     window.tracker.setPhotoDays(counts);
@@ -694,10 +988,21 @@ async function initPhotos() {
   } catch (err) {
     console.error(err);
     window.tracker.photos = [];
-    renderPhotoList([], err.message);
+    window.tracker.photoError = err.message;
+    renderPhotos();
   }
 }
 
 document.addEventListener("tracker:data-loaded", initPhotos);
 document.addEventListener("tracker:track-updated", initPhotos); // new pings may place new photos
-document.addEventListener("tracker:day-selected", renderPhotos);
+document.addEventListener("tracker:day-selected", () => { closePhotoWindow(); renderPhotos(); });
+document.getElementById("btn-photos")?.addEventListener("click", () => hidePhotos(!photosHidden));
+{
+  // The installed app comes back as it was left: after half an hour that
+  // counts as opening the map again.
+  let left = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) left = Date.now();
+    else if (photosHidden && left && Date.now() - left > 30 * 60 * 1000) hidePhotos(false);
+  });
+}
