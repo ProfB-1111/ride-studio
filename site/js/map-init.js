@@ -377,7 +377,7 @@ function watchForTouch() {
   const stop = () => { followRider = false; };
   document.querySelectorAll(".map-wrap, #profile").forEach((el) =>
     ["pointerdown", "wheel", "keydown"].forEach((ev) => el.addEventListener(ev, stop, { capture: true, passive: true })));
-  document.querySelectorAll("#day-list, #photo-list").forEach((el) => el.addEventListener("click", stop, true));
+  document.getElementById("glance").addEventListener("click", stop, true);
   // The installed app often comes back as it was left, hours ago.
   let left = 0;
   document.addEventListener("visibilitychange", () => {
@@ -407,8 +407,13 @@ function statusText(ride, trackData) {
 //   riding  – pings arriving on schedule
 //   stopped – "Tracking turned off from device" (done for the day)
 //   quiet   – pings overdue with no "off" event (no sky view, battery…)
+//   rest    – the rider marked today as a rest day, and hasn't ridden after all
 function liveState(ride, trackData) {
   const last = sortedTrackFeatures(trackData.features).at(-1);
+  if (Progress.isRestDay(ride, window.tracker.days, Geo.dateKey(Date.now(), last?.properties.tz || routeTimezone(ride)))) {
+    const min = last && Math.round((Date.now() - Date.parse(last.properties.timestamp)) / 60000);
+    return { state: "rest", text: `Rest day today${last ? ` · last update ${min < 60 ? `${min} min` : min < 2880 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} days`} ago` : ""}` };
+  }
   if (!last) return { state: "waiting", text: "Live · waiting for the first ping" };
   const t = Date.parse(last.properties.timestamp);
   const tz = last.properties.tz;
@@ -447,6 +452,8 @@ function renderRidePicker(rides, current) {
   select.onchange = () => {
     const params = new URLSearchParams(location.search);
     params.delete("trip");
+    params.delete("day");
+    params.delete("rest");
     params.set("ride", select.value);
     location.search = params.toString();
   };
@@ -496,7 +503,12 @@ async function initMap() {
     updateStatus();
 
     document.dispatchEvent(new CustomEvent("tracker:data-loaded"));
-    fitToRider(); // needs the days drawn by the event above
+    updateStatus(); // a rest day depends on what was ridden
+    // Opened on one day (a square in Studio's calendar), else on the rider;
+    // both need the days drawn by the event above.
+    const asked = new URLSearchParams(location.search);
+    if (openDay(asked.get("day")) || openRestDay(asked.get("rest"))) followRider = false;
+    else fitToRider();
     if (ride.status === "live") startLiveUpdates();
   } catch (err) {
     console.error(err);
@@ -581,7 +593,7 @@ async function refreshLive() {
     if (newPings || newTrail) {
       document.dispatchEvent(new CustomEvent("tracker:track-updated"));
       if (followRider) fitToRider();
-    }
+    } else renderGlance(); // a new day, or a rest day, moves the card on too
   } catch (err) {
     console.error(err);
   }

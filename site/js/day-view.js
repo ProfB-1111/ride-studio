@@ -2,7 +2,7 @@
  * day-view.js
  *
  * Draws the ride's progress over the planned route, one colour per day
- * (see progress.js). Tap a coloured line or a day in the list to focus on
+ * (see progress.js). Tap a coloured line or a day in the calendar to focus on
  * that day: its GPS pings show as dots, other days fade, the map zooms in.
  * "Whole route" (zoom-controls.js) clears the focus.
  */
@@ -41,9 +41,15 @@ function mainRouteFeatures() {
 function buildDays() {
   const pings = sortedTrackFeatures(window.tracker.trackData.features);
   const days = Progress.build(pings, mainRouteFeatures(), splitIntoTrackSegments, window.tracker.trail, rideStart());
-  // Days that only have photos (tracker off) still get a list entry.
+  // Days that only have photos (tracker off) can still be picked.
   (window.tracker.photoDayKeys || []).forEach((k) => {
     if (!days.some((d) => d.key === k)) days.push({ key: k, color: "#888888", pings: [], paths: [], meters: 0 });
+  });
+  // Days marked as rest days, unless they were ridden after all.
+  Progress.restKeys(window.tracker.ride).filter((k) => Progress.isRestDay(window.tracker.ride, days, k)).forEach((k) => {
+    const day = days.find((d) => d.key === k);
+    if (day) day.rest = true;
+    else days.push({ key: k, color: "#5b82c9", pings: [], paths: [], meters: 0, rest: true });
   });
   days.sort((a, b) => a.key.localeCompare(b.key));
   window.tracker.days = days;
@@ -273,64 +279,65 @@ function applyFocus() {
   });
 }
 
-// ---------- list ----------
+// ---------- Ride at a glance ----------
+// The same card as on the Studio home (ride-glance.js), for everyone: its
+// calendar wears the days' colours and picks a day on this map.
 
-function renderDayList() {
-  const container = document.getElementById("day-list");
-  container.innerHTML = "";
-  const days = window.tracker.days || [];
-  const total = document.getElementById("days-total");
+const glanceState = {};
+const glance = RideGlance(glanceState, {
+  map: {
+    photos: (key) => window.tracker.photoCountsByDay?.[key] || 0,
+    selected: () => window.tracker.currentDayKey,
+  },
+});
 
-  if (!days.length) {
-    if (total) total.textContent = "";
-    const p = document.createElement("p");
-    p.className = "muted";
-    p.textContent = window.tracker.ride?.status === "planned" ? "Days appear once the ride starts." : "No GPS points for this ride.";
-    container.appendChild(p);
-    return;
-  }
-
-  // Riding days = days with GPS pings (photo-only days don't count).
-  const totalMeters = days.reduce((s, d) => s + d.meters, 0);
-  const ridingDays = days.filter((d) => d.pings.length || d.trailPoints).length;
-  const parts = [];
-  if (ridingDays) parts.push(`${ridingDays} day${ridingDays === 1 ? "" : "s"}`);
-  if (totalMeters) parts.push(`≈ ${fmtDist(totalMeters)}`);
-  if (total) total.textContent = parts.length ? ` · ${parts.join(" · ")}` : "";
-  const photoCounts = window.tracker.photoCountsByDay || {};
-
-  days.forEach((day) => {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "day-item" + (day.key === window.tracker.currentDayKey ? " active" : "");
-    item.dataset.dayKey = day.key;
-    item.style.setProperty("--day", day.color);
-
-    const name = document.createElement("span");
-    name.className = "day-name";
-    name.textContent = dayLabel(day.key);
-    const meta = document.createElement("span");
-    meta.className = "pts";
-    const n = photoCounts[day.key] || 0;
-    const parts = [];
-    if (day.meters) parts.push(`≈ ${fmtDist(day.meters)}`);
-    if (n) parts.push(`${n} photo${n === 1 ? "" : "s"}`);
-    meta.textContent = parts.join(" · ") || (day.pings.length ? "short stop" : "no GPS");
-    item.append(name, meta);
-    item.addEventListener("click", () => selectDay(day.key === window.tracker.currentDayKey ? null : day.key, true));
-    container.appendChild(item);
+function renderGlance() {
+  const { ride, days, trackData } = window.tracker;
+  const box = document.getElementById("glance");
+  if (!ride || !days) return;
+  const S = glanceState;
+  if (S.days !== days) S.R = days.route.lines.length ? glance.routeModel(days.route) : null;
+  const last = sortedTrackFeatures(trackData.features).at(-1) || null;
+  const tz = last?.properties.tz || routeTimezone(ride);
+  const todayKey = Geo.dateKey(Date.now(), tz);
+  Object.assign(S, {
+    ride, days, last, tz, todayKey,
+    startKey: ride.startDate || (ride.startUtc ? Geo.dateKey(Date.parse(ride.startUtc), tz) : todayKey),
+    pos: S.R ? glance.position(S.R, days, last) : null,
   });
+  // The photos live under the calendar: out of the way while the card is redrawn.
+  const photos = document.getElementById("day-photos"), row = document.getElementById("photo-list");
+  const at = [row.scrollLeft, row.scrollTop];
+  box.after(photos);
+  if (ride.status === "live") {
+    const { now, next } = S.R ? glance.liveDay() : { now: 0, next: null };
+    box.innerHTML = glance.rideCard(now, glance.keyDiff(todayKey, S.startKey) + 1, next);
+  } else if (ride.status === "planned") {
+    box.innerHTML = S.R ? glance.rideCard(0, 1, null) : "";
+  } else {
+    box.innerHTML = days.length ? glance.finishedCard() : '<p class="muted">No GPS points for this ride.</p>';
+  }
+  box.querySelector(".day-photos-here")?.append(photos);
+  [row.scrollLeft, row.scrollTop] = at;
 }
+
+document.getElementById("glance").addEventListener("click", (e) => {
+  const square = e.target.closest(".strip [data-day-key]");
+  if (!square) return;
+  const key = square.dataset.dayKey;
+  if (key === window.tracker.currentDayKey) selectDay(null, true);
+  // A rest day: its photos, and the spot where the riding before it stopped.
+  else if (!("rest" in square.dataset) || !openRestDay(key)) selectDay(key, true);
+  // On a phone the calendar sits below the map: bring the map back.
+  const map = document.querySelector(".map-wrap"), r = map.getBoundingClientRect();
+  if (Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0) < r.height * 0.6) map.scrollIntoView({ behavior: "smooth", block: "start" });
+});
 
 // key = null shows the whole ride again.
 function selectDay(key, fit) {
   window.tracker.currentDayKey = key;
-  document.querySelectorAll(".day-item").forEach((el) => el.classList.toggle("active", el.dataset.dayKey === key));
-  const item = key && document.querySelector(`.day-item[data-day-key="${key}"]`);
-  if (item) {
-    const row = item.parentElement;
-    if (row.scrollWidth > row.clientWidth) row.scrollLeft = item.offsetLeft - row.offsetLeft - 12;
-  }
+  restWindow?.close();
+  document.querySelectorAll("#glance [data-day-key]").forEach((el) => el.setAttribute("aria-pressed", String(el.dataset.dayKey === key)));
   applyFocus();
 
   if (fit && key) {
@@ -345,13 +352,47 @@ function selectDay(key, fit) {
   document.dispatchEvent(new CustomEvent("tracker:day-selected", { detail: { dayKey: key, fit } }));
 }
 
+// ?day=YYYY-MM-DD: open the map on that whole day. False when the ride has no such day.
+function openDay(key) {
+  if (!key || !window.tracker.days.some((d) => d.key === key && (d.pings.length || d.paths.length))) return false;
+  selectDay(key, true);
+  return true;
+}
+
+// ?rest=YYYY-MM-DD, a rest day: open the map close in on where the riding
+// before it stopped, with a note there. False when there was none.
+let restWindow = null;
+function openRestDay(key) {
+  const spot = key && Progress.restSpot(window.tracker.days, key);
+  if (!spot) return false;
+  selectDay(key, false); // its square, and any photos taken that day
+  const map = window.tracker.map, at = { lat: spot.c[1], lng: spot.c[0] };
+  const near = new google.maps.LatLngBounds(), up = 0.01, side = up / Math.cos((at.lat * Math.PI) / 180); // about 1 km each way
+  near.extend({ lat: at.lat - up, lng: at.lng - side });
+  near.extend({ lat: at.lat + up, lng: at.lng + side });
+  fitBoundsClamped(map, near, 15);
+  const box = document.createElement("div");
+  box.className = "teleport-info";
+  const h = document.createElement("div");
+  h.className = "teleport-title";
+  h.textContent = "Rest day";
+  const p = document.createElement("div");
+  p.textContent = `${dayLabel(key)} · where ${dayLabel(spot.key)}'s ride ended`;
+  box.append(h, p);
+  if (!restWindow) restWindow = new google.maps.InfoWindow({ maxWidth: 260 });
+  restWindow.setContent(box);
+  restWindow.setPosition(at);
+  restWindow.open({ map });
+  return true;
+}
+
 function rebuildDays() {
   buildDays();
   if (window.tracker.currentDayKey && !window.tracker.days.some((d) => d.key === window.tracker.currentDayKey)) {
     window.tracker.currentDayKey = null;
   }
   drawDays();
-  renderDayList();
+  renderGlance();
   document.dispatchEvent(new CustomEvent("tracker:days-drawn"));
 }
 
@@ -367,7 +408,7 @@ window.tracker.setPhotoDays = function (countsByDay) {
   const missing = keys.some((k) => !(window.tracker.days || []).some((d) => d.key === k));
   window.tracker.photoDayKeys = keys;
   if (missing) rebuildDays();
-  else renderDayList();
+  else renderGlance();
 };
 
-document.addEventListener("tracker:units-changed", () => window.tracker.days && renderDayList());
+document.addEventListener("tracker:units-changed", () => window.tracker.days && renderGlance());

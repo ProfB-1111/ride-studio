@@ -139,6 +139,20 @@
     details().forEach(([k, v]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; dl.append(dt, dd); });
     d.querySelector(".msg").textContent = "";
     d.showModal ? d.showModal() : d.setAttribute("open", "");
+    loadH2c().catch(() => {}); // ready by the time Screenshot this page is tapped
+  }
+
+  // The screenshot tool, fetched once (tried again if there was no signal).
+  let h2c = null;
+  function loadH2c() {
+    if (typeof html2canvas === "function") return Promise.resolve();
+    return (h2c = h2c || new Promise((ok, no) => {
+      const s = document.createElement("script");
+      s.src = H2C; s.integrity = H2C_HASH; s.crossOrigin = "anonymous";
+      s.onload = ok;
+      s.onerror = () => { h2c = null; s.remove(); no(new Error("needs signal the first time")); };
+      document.head.appendChild(s);
+    }));
   }
 
   function build() {
@@ -176,16 +190,18 @@
       b.disabled = true;
       say("Taking the screenshot…");
       try {
-        if (typeof html2canvas !== "function") await new Promise((ok, no) => { const s = document.createElement("script"); s.src = H2C; s.integrity = H2C_HASH; s.crossOrigin = "anonymous"; s.onload = ok; s.onerror = () => no(new Error("needs signal the first time")); document.head.appendChild(s); });
-        d.close();
-        await new Promise((r) => setTimeout(r, 150));
-        const canvas = await html2canvas(document.body, { backgroundColor: getComputedStyle(document.body).backgroundColor || "#111", useCORS: true, logging: false, x: scrollX, y: scrollY, width: innerWidth, height: innerHeight, scale: Math.min(2, devicePixelRatio || 1), ignoreElements: (el) => el.classList?.contains("rs-fb"), onclone: sizeSvgs });
-        const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+        await loadH2c();
+        await new Promise((r) => setTimeout(r, 50)); // let the line above show; the form itself is left out of the picture
+        const off = offScreen();
+        let drawing;
+        // html2canvas copies the page before it first waits, so the stand-ins are only needed for this call.
+        try { drawing = html2canvas(document.body, { backgroundColor: getComputedStyle(document.body).backgroundColor || "#111", useCORS: true, logging: false, imageTimeout: 6000, x: scrollX, y: scrollY, width: innerWidth, height: innerHeight, scale: Math.min(2, devicePixelRatio || 1), ignoreElements: (el) => el.classList?.contains("rs-fb") || off.skip.has(el), onclone: sizeSvgs }); }
+        finally { off.done(); }
+        const canvas = await drawing;
+        const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.92)); // much quicker than PNG on a phone
         setShot(blob);
-        d.showModal();
         say("Maps can come out blank in this kind of screenshot; if so, use your phone's own screenshot and Choose a picture.");
       } catch (err) {
-        if (!d.open) d.showModal();
         say(`Couldn't take it (${err.message}). Use your phone's own screenshot and Choose a picture.`);
       }
       b.disabled = false;
@@ -260,6 +276,53 @@
       window.open(`https://github.com/${KIT}/issues/new?${q}`, "_blank", "noopener");
     }
     return d;
+  }
+
+  // html2canvas copies the whole page and downloads every picture on it again,
+  // also the ones far below the screen (a ride's hundred photos). So anything
+  // that doesn't show is copied as an empty box of the same size: what does show
+  // stays exactly where it is. The page itself isn't touched.
+  function offScreen() {
+    const skip = new Set(), boxed = [];
+    const EDGE = 60; // shadows reach a little further than their box
+    const screenBox = { l: -EDGE, t: -EDGE, r: innerWidth + EDGE, b: innerHeight + EDGE };
+    const WHOLE = /^(select|svg|canvas|video|textarea|input|iframe|style|link|script|br)$/i; // never taken apart
+    // Does it, or anything in it, show within clip (the screen, less what scrolling boxes hide)?
+    // "out" collects the outermost boxes inside it that don't.
+    function shows(el, clip, out) {
+      const cs = getComputedStyle(el);
+      if (cs.display === "none") { out.push([el, null]); return false; }
+      if (cs.position === "fixed") clip = screenBox;
+      const r = el.getBoundingClientRect();
+      const sized = r.width > 0 && r.height > 0;
+      const inside = sized && r.right > clip.l && r.left < clip.r && r.bottom > clip.t && r.top < clip.b;
+      if (WHOLE.test(el.tagName) || el.shadowRoot) { if (sized && !inside) out.push([el, cs]); return inside; }
+      // Only a positioned box surely hides what sticks out of it.
+      if (cs.position !== "static" && cs.overflowX !== "visible" && cs.overflowY !== "visible") clip = { l: Math.max(clip.l, r.left), t: Math.max(clip.t, r.top), r: Math.min(clip.r, r.right), b: Math.min(clip.b, r.bottom) };
+      const inner = [];
+      let any = inside;
+      for (const c of el.children) if (shows(c, clip, inner)) any = true;
+      // Text runs and boxes without a size (the map's layers) have no room to keep: go through what's in them.
+      if (any || !sized || cs.display === "inline") out.push(...inner);
+      else out.push([el, cs]);
+      return any;
+    }
+    const found = [];
+    for (const c of document.body.children) shows(c, screenBox, found);
+    for (const [el, cs] of found) {
+      for (const c of [...el.children, ...(el.shadowRoot ? el.shadowRoot.children : [])]) skip.add(c);
+      const img = el.tagName === "IMG";
+      if (!img && !cs) continue; // not displayed: nothing to keep room for
+      const w = cs && cs.width, h = cs && cs.height;
+      el.cloneNode = function (deep) { // only this element's own copy; removed again in done()
+        const c = Node.prototype.cloneNode.call(this, deep);
+        if (img) { c.removeAttribute("src"); c.removeAttribute("srcset"); }
+        if (cs) c.style.cssText += `;width:${w}!important;height:${h}!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;flex:none!important;background-image:none!important`;
+        return c;
+      };
+      boxed.push(el);
+    }
+    return { skip, done: () => boxed.forEach((el) => delete el.cloneNode) };
   }
 
   // Google's map buttons and logo are SVG pictures with a viewBox but no width

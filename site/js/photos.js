@@ -3,7 +3,7 @@
  *
  * Lists the ride's Google Drive folder, places each photo and video on the
  * map by its capture time (interpolated between GPS pings, or along a
- * recorded track), and shows them as markers and thumbnails.
+ * recorded track), and shows them as markers, with thumbnails for a picked day.
  *
  * Photo times come from EXIF: local wall-clock time without a timezone. Each
  * candidate timezone the ride passes through is tried; the one whose matched
@@ -439,10 +439,15 @@ function albumUrl(photo) {
 }
 
 // Large preview: Drive serves any size via the thumbnail's =s<px> suffix.
-// Tapping the photo opens it in the album; ‹ › sit just left and right of it.
+// Tapping the photo opens it in the album; the buttons to step through the
+// photos in time sit under it. When it was taken goes in the pop-up's own top
+// row, beside its ✕ (Google), or above the photo.
 function buildInfoWindowContent(photo) {
   const wrap = document.createElement("div");
   wrap.className = "photo-infowindow";
+  const time = document.createElement("div");
+  time.className = "photo-time";
+  wrap.appendChild(time);
   const stage = document.createElement("div");
   stage.className = "photo-stage";
   const link = document.createElement("a");
@@ -489,13 +494,17 @@ function buildInfoWindowContent(photo) {
   }
   const seq = photoSequence();
   const i = seq.indexOf(photo);
-  stage.append(...photoSides(seq, i));
-  const time = document.createElement("div");
-  time.className = "photo-time";
+  const nav = document.createElement("div");
+  nav.className = "photo-nav";
+  nav.append(...photoSides(seq, i));
+  wrap.appendChild(nav);
   const dur = photo.video && photo.durationMs ? ` · ${fmtDuration(photo.durationMs)}` : "";
   const count = i >= 0 && seq.length > 1 ? `${i + 1} / ${seq.length} · ` : "";
-  time.textContent = `${count}${dayLabel(photo.dayKey)} · ${photoTimeLabel(photo)}${dur} · ${photo.video ? "tap to play (muted)" : "tap photo to open the album"}`;
-  wrap.appendChild(time);
+  time.textContent = `${count}${dayLabel(photo.dayKey)} · ${photoTimeLabel(photo)}${dur}`;
+  const tip = document.createElement("div");
+  tip.className = "photo-tip";
+  tip.textContent = photo.video ? "Tap to play (muted)" : "Tap photo to open the album";
+  wrap.appendChild(tip);
   if (photo.approximate) {
     const note = document.createElement("div");
     note.className = "photo-approx-note";
@@ -515,15 +524,17 @@ function photoSequence() {
 
 // Tall ‹ › just outside the photo's left and right edges.
 function photoSides(seq, i) {
-  // Both are always there (a missing one is invisible) so the photo stays centred.
-  return [["prev", "‹", seq[i - 1], "Previous photo"], ["next", "›", seq[i + 1], "Next photo"]]
-    .map(([cls, label, target, aria]) => {
+  // Both are always there (greyed out at the first and last photo).
+  return [["prev", "‹", seq[i - 1], "Backward in time"], ["next", "›", seq[i + 1], "Forward in time"]]
+    .map(([cls, arrow, target, label]) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = `photo-side ${cls}`;
-      b.textContent = label;
-      b.setAttribute("aria-label", aria);
-      if (!target) { b.disabled = true; b.setAttribute("aria-hidden", "true"); return b; }
+      const mark = document.createElement("span");
+      mark.setAttribute("aria-hidden", "true");
+      mark.textContent = arrow;
+      b.append(...(cls === "prev" ? [mark, label] : [label, mark]));
+      if (!target) { b.disabled = true; return b; }
       // Keep the click from reaching the map, which would close the pop-up.
       b.addEventListener("click", (e) => { e.stopPropagation(); showPhoto(target); });
       return b;
@@ -542,13 +553,9 @@ function clearPhotoMarkers() {
 
 function showPhoto(photo) {
   if (!photoInfoWindow) {
-    const w = Math.min(420, Math.round(window.innerWidth * 0.86));
-    photoInfoWindow = new google.maps.InfoWindow({ maxWidth: w });
+    photoInfoWindow = new google.maps.InfoWindow({ maxWidth: 420 });
   }
   const content = buildInfoWindowContent(photo);
-  // Fit the photo inside the map so the pop-up never needs a scroll bar.
-  const mapH = document.getElementById("map")?.clientHeight || window.innerHeight;
-  content.style.setProperty("--ph", `${Math.max(140, Math.min(520, mapH - 200))}px`);
   // Open once the photo has loaded, so the map pans to fit its real size.
   const im = content.querySelector("img");
   const token = (showPhoto.token = (showPhoto.token || 0) + 1);
@@ -563,16 +570,31 @@ function showPhoto(photo) {
   openPhotoWindow(photo, content);
 }
 
+// Sizes follow the map on the screen, not the phone's model: the photo keeps
+// its shape and is made as big as fits, up to 400 px wide and 520 px tall.
+// Google keeps a pop-up 126 px narrower than the map (12 px of that its left
+// margin, so 12 more for the right) and leaves its content 216 px less
+// than the map's height; anything bigger is cut off.
 function openPhotoWindow(photo, content) {
-  // Shrink the pop-up to the photo's width, so a tall photo isn't framed by
-  // white space (the ‹ › buttons and gaps take 68 px; text needs 240 px).
-  const im = content.querySelector(".photo-stage img");
-  if (im && im.naturalWidth && im.naturalHeight) {
-    const maxW = Math.min(400, window.innerWidth * 0.8);
-    const ph = parseFloat(content.style.getPropertyValue("--ph")) || 500;
-    const shown = im.naturalWidth * Math.min(1, ph / im.naturalHeight, (maxW - 68) / im.naturalWidth);
-    content.style.width = `${Math.round(Math.max(240, shown + 68))}px`;
+  const map = document.getElementById("map");
+  const mapW = map?.clientWidth || window.innerWidth, mapH = map?.clientHeight || window.innerHeight;
+  const maxW = Math.min(400, mapW - 150);
+  const inHeader = typeof photoInfoWindow.setHeaderContent === "function";
+  if (inHeader) {
+    const time = content.querySelector(".photo-time");
+    if (time) photoInfoWindow.setHeaderContent(time);
   }
+  const im = content.querySelector(".photo-stage img");
+  // A tall photo on a phone, or any on a very small map, gets the hint line's room too.
+  const tight = !!im && im.naturalHeight > im.naturalWidth && mapH < 600 || mapH < 430;
+  content.querySelector(".photo-tip").hidden = tight;
+  const rows = 60 + (tight ? 0 : 24) + (photo.approximate ? 36 : 0) + (inHeader ? 0 : 24); // buttons, hint, note, time
+  const maxH = Math.max(90, Math.min(520, mapH - 216 - rows));
+  content.style.setProperty("--ph", `${maxH}px`);
+  // Shrink the pop-up to the photo's width, so a tall photo isn't framed by
+  // white space (the two buttons need 262 px).
+  const shown = im && im.naturalWidth && im.naturalHeight ? im.naturalWidth * Math.min(1, maxH / im.naturalHeight, maxW / im.naturalWidth) : maxW;
+  content.style.width = `${Math.round(Math.min(maxW, Math.max(262, shown)))}px`;
   photoInfoWindow.setContent(content);
   photoInfoWindow.open({ map: window.tracker.map, anchor: photo._marker });
 }
@@ -596,16 +618,23 @@ function renderPhotoMarkers() {
   });
 }
 
-function renderPhotoList(photos, emptyText) {
+// The line under the calendar: how many photos, and the way to the album.
+function photoNote(text, withAlbum) {
+  const el = document.getElementById("photo-note");
+  el.textContent = text;
+  if (!withAlbum) return;
+  const a = document.createElement("a");
+  const q = new URLSearchParams({ ride: window.tracker.ride?.id || "" });
+  if (window.tracker.currentDayKey) q.set("day", window.tracker.currentDayKey);
+  a.href = `album.html?${q}`;
+  a.textContent = "Open the photo album";
+  el.append(" ", a);
+}
+
+// A picked day's photos as thumbnails to scroll through; none without a day.
+function renderPhotoList(photos) {
   const container = document.getElementById("photo-list");
   container.innerHTML = "";
-  if (!photos.length) {
-    const p = document.createElement("p");
-    p.className = "muted";
-    p.textContent = emptyText || "No photos for this day.";
-    container.appendChild(p);
-    return;
-  }
   photos
     .slice()
     .sort((a, b) => a.utcMs - b.utcMs)
@@ -624,7 +653,7 @@ function renderPhotoList(photos, emptyText) {
       meta.className = "photo-item-meta";
       const time = document.createElement("div");
       time.className = "photo-item-time";
-      time.textContent = window.tracker.currentDayKey ? photoTimeLabel(photo) : `${dayLabel(photo.dayKey).replace(/^\w+, /, "")} ${Geo.clock(photo.utcMs, photo.tz)}`;
+      time.textContent = photoTimeLabel(photo);
       meta.appendChild(time);
       if (photo.approximate) {
         const approx = document.createElement("div");
@@ -642,13 +671,15 @@ function renderPhotoList(photos, emptyText) {
     });
 }
 
-// No day focused: all of the ride's photos. A focused day: just that day's.
 function renderPhotos() {
   if (!window.tracker.photos) return;
-  const focus = window.tracker.currentDayKey;
-  const list = focus ? window.tracker.photos.filter((p) => p.dayKey === focus) : window.tracker.photos;
   renderPhotoMarkers();
-  renderPhotoList(list, focus ? "No photos for this day." : "No photos yet.");
+  const focus = window.tracker.currentDayKey, seq = photoSequence(), n = seq.length, all = window.tracker.photos.length;
+  renderPhotoList(focus ? seq : []);
+  if (!all) return photoNote(window.tracker.photoError || (ridePhotoFolderId() ? "No photos yet." : ""));
+  const count = `${n} photo${n === 1 ? "" : "s"}`;
+  if (focus) photoNote(n ? `${count} on ${dayLabel(focus)}.` : `No photos on ${dayLabel(focus)}.`, true);
+  else photoNote(`${count} on the map. Tap a camera to see one.`, true);
 }
 
 async function initPhotos() {
@@ -657,10 +688,10 @@ async function initPhotos() {
   const folderId = ridePhotoFolderId();
   if (!folderId) {
     window.tracker.photos = [];
-    renderPhotoList([], "No photo folder linked to this ride.");
+    renderPhotos();
     return;
   }
-  renderPhotoList([], "Loading photos…");
+  if (!window.tracker.photos) photoNote("Loading photos…");
 
   try {
     const files = await fetchAllPhotoFiles(folderId);
@@ -687,6 +718,7 @@ async function initPhotos() {
     });
 
     window.tracker.photos = photos;
+    window.tracker.photoError = "";
     const counts = {};
     photos.forEach((p) => (counts[p.dayKey] = (counts[p.dayKey] || 0) + 1));
     window.tracker.setPhotoDays(counts);
@@ -694,7 +726,8 @@ async function initPhotos() {
   } catch (err) {
     console.error(err);
     window.tracker.photos = [];
-    renderPhotoList([], err.message);
+    window.tracker.photoError = err.message;
+    renderPhotos();
   }
 }
 

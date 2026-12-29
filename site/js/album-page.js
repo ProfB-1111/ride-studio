@@ -148,7 +148,9 @@ window.tracker = { ride: null, trail: [], trackData: null };
   function setSequence(keep) {
     const day = $("day-select").value;
     A.seq = A.photos.filter((p) => !day || p.dayKey === day);
-    A.i = Math.max(0, keep ? A.seq.indexOf(keep) : 0);
+    // All days: the newest photo first (‹ goes back in time). One day: from its start.
+    const at = keep ? A.seq.indexOf(keep) : -1;
+    A.i = at >= 0 ? at : day ? 0 : Math.max(0, A.seq.length - 1);
     show();
   }
 

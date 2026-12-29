@@ -34,11 +34,14 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* full or blocked */ } },
   };
   const U = window.Units;
-  const fmtD = (m, dec) => { const v = U.dist(m); return `${dec && v < 1000 ? v.toFixed(1) : Math.round(v).toLocaleString("en-US")} ${U.distUnit()}`; };
-  const numD = (m) => Math.round(U.dist(m)).toLocaleString("en-US");
-  const fmtE = (m) => `${Math.round(U.elev(m)).toLocaleString("en-US")} ${U.elevUnit()}`;
-  const fmtE10 = (m) => `${(Math.round(U.elev(m) / 10) * 10).toLocaleString("en-US")} ${U.elevUnit()}`; // plan numbers
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  // The ride on screen, and everything worked out from it. The Ride at a
+  // glance card and its sums are shared with the live map (ride-glance.js).
+  const S = {};
+  const {
+    fmtD, numD, fmtE, fmtE10, esc, routeModel, pointAt, climbBetween, snap, dayEnd, hasPlan, planText,
+    keyAdd, keyDiff, keyLabel, position, restToday, liveDay, dayStats,
+    mapLink, dayLink, tracked, rideCard, finishedDays, finishedCard,
+  } = window.RideGlance(S, { picture, offline: () => net.offline });
 
   // ---------- data: network first, saved copy when there's no signal ----------
   const net = { offline: false, savedAt: 0 };
@@ -79,95 +82,6 @@
     }
   }
 
-  // ---------- route geometry ----------
-  // pts: [{m, lon, lat, e}] along the chained main route; up/down: cumulative
-  // climb and descent at each point (smoothed, 4 m band, like everywhere else).
-  function routeModel(route) {
-    const pts = [];
-    route.lines.forEach((l) => l.coords.forEach((c, i) => pts.push({ m: l.offset + l.cum[i], lon: c[0], lat: c[1], e: Number.isFinite(c[2]) ? c[2] : null })));
-    const sm = Geo.smoothElevations(pts.map((p) => ({ d: p.m, e: p.e })));
-    pts.forEach((p, i) => (p.es = sm[i]));
-    const up = [0], down = [0];
-    let ref = null, u = 0, d = 0;
-    pts.forEach((p, i) => {
-      if (i && p.es != null) {
-        if (ref == null) ref = p.es;
-        const k = p.es - ref;
-        if (k >= 4) { u += k; ref = p.es; } else if (k <= -4) { d -= k; ref = p.es; }
-      } else if (p.es != null && ref == null) ref = p.es;
-      if (i) { up.push(u); down.push(d); }
-    });
-    // Totals the same way as the map's elevation profile (Geo.climbStats on the
-    // route's own elevations), so both pages show the same numbers.
-    const tot = Geo.climbStats(pts.map((p) => ({ d: p.m, e: p.e })));
-    return { lines: route.lines, totalM: route.totalM, pts, up, down, totUp: tot.up, totDown: tot.down, hasEle: pts.some((p) => p.e != null) };
-  }
-
-  // Index of the last point at or before m (binary search).
-  function idxAt(R, m) {
-    let lo = 0, hi = R.pts.length - 1;
-    if (m <= R.pts[0].m) return 0;
-    while (lo < hi - 1) { const mid = (lo + hi) >> 1; if (R.pts[mid].m <= m) lo = mid; else hi = mid; }
-    return R.pts[hi].m <= m ? hi : lo;
-  }
-  function pointAt(R, m) {
-    m = Math.max(0, Math.min(R.totalM, m));
-    const i = idxAt(R, m), a = R.pts[i], b = R.pts[Math.min(i + 1, R.pts.length - 1)];
-    const t = b.m > a.m ? (m - a.m) / (b.m - a.m) : 0;
-    const e = a.es != null && b.es != null ? a.es + (b.es - a.es) * t : a.es ?? b.es;
-    return { m, lon: a.lon + (b.lon - a.lon) * t, lat: a.lat + (b.lat - a.lat) * t, e };
-  }
-  const upAt = (R, m) => R.up[idxAt(R, m)];
-  const downAt = (R, m) => R.down[idxAt(R, m)];
-  function climbBetween(R, m0, m1) {
-    const pts = R.pts.filter((p) => p.m >= m0 && p.m <= m1).map((p) => ({ d: p.m, e: p.e }));
-    return pts.length > 1 ? Geo.climbStats(pts) : { up: Math.max(0, upAt(R, m1) - upAt(R, m0)), down: Math.max(0, downAt(R, m1) - downAt(R, m0)) };
-  }
-
-  // Nearest point on the route to (lon, lat): {m, d (metres away)}.
-  function snap(R, lon, lat) {
-    const kx = 111320 * Math.cos((lat * Math.PI) / 180), ky = 110540;
-    let best = null;
-    for (let i = 0; i < R.pts.length - 1; i++) {
-      const a = R.pts[i], b = R.pts[i + 1];
-      if (b.m === a.m) continue;
-      const ax = (a.lon - lon) * kx, ay = (a.lat - lat) * ky, dx = (b.lon - a.lon) * kx, dy = (b.lat - a.lat) * ky;
-      const len2 = dx * dx + dy * dy;
-      let t = len2 ? -(ax * dx + ay * dy) / len2 : 0;
-      t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const ex = ax + t * dx, ey = ay + t * dy, d2 = ex * ex + ey * ey;
-      if (!best || d2 < best.d2) best = { d2, m: a.m + t * (b.m - a.m) };
-    }
-    return best && { m: best.m, d: Math.sqrt(best.d2) };
-  }
-
-  // ---------- the daily plan ----------
-  // Where a day that starts at m0 ends: the top distance or the top climbing,
-  // whichever comes first (or the finish).
-  function dayEnd(R, plan, m0) {
-    let end = R.totalM, by = "finish";
-    const dHi = plan?.dist?.[1], cHi = plan?.climb?.[1];
-    if (dHi && m0 + dHi < end) { end = m0 + dHi; by = "dist"; }
-    if (cHi && R.hasEle) {
-      const target = upAt(R, m0) + cHi;
-      const i = R.up.findIndex((u, k) => R.pts[k].m > m0 && u >= target);
-      if (i > 0 && R.pts[i].m < end) { end = R.pts[i].m; by = "climb"; }
-    }
-    return { m: end, by };
-  }
-  // Riding days from m0 to the finish, following the plan.
-  function daysFrom(R, plan, m0) {
-    let n = 0, m = m0;
-    while (m < R.totalM - 200 && n < 400) { const e = dayEnd(R, plan, m).m; if (e <= m + 1) break; m = e; n++; }
-    return n;
-  }
-  const hasPlan = (p) => !!(p && (p.dist?.[1] || p.climb?.[1]));
-  function planText(p) {
-    const r = (x, f, unit) => (x ? `${x[0] ? f(x[0]) + "–" : "up to "}${f(x[1])} ${unit}` : "");
-    const parts = [r(p.dist, (m) => numD(m), U.distUnit()), r(p.climb, (m) => (Math.round(U.elev(m) / 10) * 10).toLocaleString("en-US"), U.elevUnit())].filter(Boolean);
-    return `Your plan: ${parts.join(" or ")} a day.`;
-  }
-
   // ---------- sun ----------
   // Sunrise and sunset for a date at a place (NOAA's simplified formula,
   // good to a minute or two): {rise, set} in UTC ms, or null (midnight sun).
@@ -190,18 +104,7 @@
   }
 
   // ---------- dates ----------
-  const dayMs = 86400000;
-  const keyAdd = (key, n) => new Date(Date.parse(key + "T12:00:00Z") + n * dayMs).toISOString().slice(0, 10);
-  const keyDiff = (a, b) => Math.round((Date.parse(a + "T12:00:00Z") - Date.parse(b + "T12:00:00Z")) / dayMs);
-  const keyLabel = (key) => new Date(key + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).replace(",", "");
   const clock = (ms, tz) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz });
-  function ago(ms) {
-    const min = Math.max(0, Math.round((Date.now() - ms) / 60000));
-    if (min < 2) return "just now";
-    if (min < 60) return `${min} min ago`;
-    const h = Math.round(min / 60);
-    return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
-  }
 
   // ---------- weather (Open-Meteo, free, no key) ----------
   const WMO = { 0: ["Clear", "☀️"], 1: ["Mostly clear", "🌤️"], 2: ["Partly cloudy", "⛅"], 3: ["Overcast", "☁️"], 45: ["Fog", "🌫️"], 48: ["Freezing fog", "🌫️"], 51: ["Light drizzle", "🌦️"], 53: ["Drizzle", "🌦️"], 55: ["Heavy drizzle", "🌧️"], 56: ["Freezing drizzle", "🌧️"], 57: ["Freezing drizzle", "🌧️"], 61: ["Light rain", "🌦️"], 63: ["Rain", "🌧️"], 65: ["Heavy rain", "🌧️"], 66: ["Freezing rain", "🌧️"], 67: ["Freezing rain", "🌧️"], 71: ["Light snow", "🌨️"], 73: ["Snow", "🌨️"], 75: ["Heavy snow", "❄️"], 77: ["Snow grains", "🌨️"], 80: ["Showers", "🌦️"], 81: ["Showers", "🌧️"], 82: ["Violent showers", "⛈️"], 85: ["Snow showers", "🌨️"], 86: ["Snow showers", "🌨️"], 95: ["Thunderstorm", "⛈️"], 96: ["Thunderstorm, hail", "⛈️"], 99: ["Thunderstorm, hail", "⛈️"] };
@@ -336,6 +239,23 @@
     return s + "</svg>";
   }
 
+  // The picture on top of the ride's card: opens the live map.
+  function picture(kind, now) {
+    const { R } = S;
+    const ends = [[0, "start"], [R.totalM, "end"]];
+    const spec = { fit: [0, R.totalM], parts: [], dots: ends, tall: true };
+    if (kind === "live") {
+      if (now > 0) spec.parts = [[0, now, "ridden"]];
+      spec.dots = [...ends, [now, "now"]];
+    } else if (kind === "finished") {
+      const days = S.days.filter((d) => d.ranges?.length);
+      spec.parts = days.flatMap((d, i) => d.ranges.map((r) => [r.from, r.to, `day${i}`]));
+      spec.days = days.map((d) => d.color);
+    }
+    const drawing = ridePicture(R, kind === "live" ? now : null, kind === "finished" ? S.days : undefined);
+    return `<a class="pic" href="${mapLink()}" aria-label="Open the live map">${miniBox(drawing, spec)}</a>`;
+  }
+
   // ---------- mini maps (real map tiles) ----------
   // The same map the planner uses: each route's map extract (.pmtiles), from
   // the copy the planner saved on this phone when there is one (so it works
@@ -457,43 +377,7 @@
   // A drawing that a real map replaces once its tiles load.
   const miniBox = (svg, spec) => `<div class="minimap${spec.tall ? " tall" : ""}" data-minimap='${esc(JSON.stringify(spec))}'>${svg}</div>`;
 
-  function ring(pct) {
-    const r = 30, c = 2 * Math.PI * r, on = Math.max(0, Math.min(1, pct)) * c;
-    return `<svg viewBox="0 0 76 76" role="img" aria-label="${Math.round(pct * 100)} percent of the ride's distance done"><circle cx="38" cy="38" r="${r}" fill="none" stroke="#26352f" stroke-width="8"/>${on > 0.5 ? `<circle cx="38" cy="38" r="${r}" fill="none" stroke="#ff6a2b" stroke-width="8" stroke-linecap="${pct >= 0.02 ? "round" : "butt"}" stroke-dasharray="${on.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 38 38)"/>` : ""}<text x="38" y="44" text-anchor="middle" fill="#eef0ea" font-size="17" font-weight="700" font-family="system-ui,sans-serif">${Math.round(pct * 100)}%</text></svg>`;
-  }
-
-  // Days as a calendar: a week per row, starting on the week start chosen in
-  // Base Camp (or this phone's usual one), weekday letters on top, the first
-  // ride day under its weekday. Past rest days, today, and the days still to
-  // come (rest days at the end). Very long rides show the weeks around now.
-  function weekStartDay() {
-    const w = S.ride?.dayPlan?.weekStart;
-    return Number.isInteger(w) ? w : U.weekStartAuto ? U.weekStartAuto() : 1;
-  }
-  function strip(tiles, todayIdx, firstKey) {
-    const ws = weekStartDay();
-    const dow = firstKey ? new Date(firstKey + "T12:00:00Z").getUTCDay() : ws;
-    const lead = (dow - ws + 7) % 7;
-    const cells = Array(lead).fill(null).concat(tiles);
-    const weeks = Math.ceil(cells.length / 7);
-    let first = 0, last = weeks - 1, note = "";
-    if (weeks > 6) {
-      const w = Math.floor((lead + Math.max(0, todayIdx)) / 7);
-      first = Math.max(0, w - 1); last = Math.min(weeks - 1, first + 2);
-      const hidden = weeks - (last - first + 1);
-      note = `<div class="more-weeks">Weeks ${first + 1}–${last + 1} of ${weeks} shown (${hidden} more week${hidden === 1 ? "" : "s"})</div>`;
-    }
-    const lang = navigator.language || "en-US";
-    const names = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 0, 4 + ((ws + i) % 7))).toLocaleDateString(lang, { weekday: "narrow", timeZone: "UTC" }));
-    const head = `<div class="strip-head" aria-hidden="true">${names.map((n) => `<span>${esc(n)}</span>`).join("")}</div>`;
-    const row = cells.slice(first * 7, (last + 1) * 7);
-    while (row.length % 7) row.push(null);
-    const html = row.map((t) => (t ? `<div class="${t.cls}"${t.title ? ` title="${esc(t.title)}"` : ""}><span>${t.label}</span>${t.sub ? `<small>${t.sub}</small>` : ""}</div>` : `<div class="blank"></div>`)).join("");
-    return `${head}<div class="strip" role="img" aria-label="${esc(tiles.map((t) => t.title).join(", "))}">${html}</div>${note}`;
-  }
-
   // ---------- load ----------
-  const S = {};
   let loadedAt = 0;
 
   async function load() {
@@ -565,78 +449,9 @@
     if (haveTz && tz) ls.set(`studio.tz.${ride.id}`, tz);
     const todayKey = Geo.dateKey(Date.now(), tz);
     const startKey = ride.startDate || (ride.startUtc ? Geo.dateKey(Date.parse(ride.startUtc), tz) : todayKey);
-    // Position along the route: the latest ping or recorded point on it.
-    let pos = R ? placeOn(R, days.ridden) : null;
-    if (pos == null && last && R) { const sn = snap(R, ...last.geometry.coordinates.slice(0, 2)); if (sn && sn.d < 3000) pos = sn.m; }
-    Object.assign(S, { pings, days, R, last, tz, todayKey, startKey, pos, phone: S.phone || null });
+    Object.assign(S, { pings, days, R, last, tz, todayKey, startKey, pos: R ? position(R, days, last) : null, phone: S.phone || null });
   }
 
-  // Where a list of ridden points (pings and recorded points, in time order)
-  // got to along the route: the last ping on the route, or the last recorded
-  // point if that is newer and on the route. Null when neither is.
-  function placeOn(R, ridden) {
-    let ping = null, rec = null;
-    for (let i = ridden.length - 1; i >= 0 && !ping; i--) {
-      const p = ridden[i];
-      if (!p.f) rec = rec || p;
-      else if (p.f.properties.routeMeters != null) ping = p;
-    }
-    if (rec && (!ping || rec.t > ping.t)) { const sn = snap(R, rec.c[0], rec.c[1]); if (sn && sn.d <= 500) return sn.m; }
-    return ping ? ping.f.properties.routeMeters : null;
-  }
-
-  // Is today's riding over? {t: when it stopped}, or null. Garmin says so in
-  // two ways: "Tracking turned off", or the finished ride's recorded track
-  // arriving. Tracking turned on again, or a later ping away from that spot,
-  // means riding again (the same idea as the live map's camp tents).
-  function dayOver() {
-    const pts = S.days.ridden.filter((p) => p.key === S.todayKey);
-    let i = pts.length - 1;
-    while (i >= 0 && pts[i].f && !/turned off/i.test(pts[i].f.properties.event || "")) i--;
-    if (i < 0 || dayStats(S.todayKey).meters < 1000) return null; // nothing ridden yet, or just a test
-    const stop = pts[i], near = stop.f ? 300 : 1000; // a recording often stops a little before camp
-    const kx = 111320 * Math.cos((stop.c[1] * Math.PI) / 180);
-    const again = pts.slice(i + 1).some((p) => /turned on/i.test(p.f.properties.event || "")
-      || Math.hypot((p.c[0] - stop.c[0]) * kx, (p.c[1] - stop.c[1]) * 110540) > near);
-    if (again) return null;
-    // Offline, the phone's own GPS can show the rider has moved on.
-    if (S.phone && S.phone.m != null && S.pos != null && Math.abs(S.phone.m - S.pos) > 2000) return null;
-    return { t: stop.t };
-  }
-
-  // A live ride's day along the route, for the cards and their weather:
-  // now, m0 (where today started), end (of today's card, null without a plan),
-  // next (where tomorrow starts, null without a plan), over (see dayOver).
-  function liveDay() {
-    const { R, ride, todayKey, startKey } = S;
-    const over = dayOver();
-    const now = (over ? S.pos : where()) ?? 0;
-    // Today starts where the riding before today ended.
-    let m0 = placeOn(R, S.days.ridden.filter((p) => p.key < todayKey));
-    if (m0 == null) m0 = keyDiff(todayKey, startKey) <= 0 ? 0 : now;
-    m0 = Math.min(m0, now);
-    if (!hasPlan(ride.dayPlan)) return { now, m0, end: null, next: null, over };
-    let end = dayEnd(R, ride.dayPlan, m0);
-    // Over with no place on the route: nothing better than the plan to go by.
-    const stopped = over && S.pos != null;
-    // Hardly any headway along the route (a day off it): keep the plan's stretch on the map.
-    if (stopped && now - m0 > 500) end = { m: now, by: "stopped" };
-    return { now, m0, end, next: stopped ? now : end.m, over };
-  }
-
-  // Ridden today (or on a day key): distance, climb, descent, moving time.
-  function dayStats(key) {
-    const d = S.days.find((x) => x.key === key);
-    const pts = S.days.ridden.filter((p) => p.key === key);
-    const cl = Geo.climbStats(pts.map((p) => ({ d: p.m, e: p.e })));
-    let moving = 0;
-    for (let i = 1; i < pts.length; i++) {
-      if (pts[i].brk) continue;
-      const dt = (pts[i].t - pts[i - 1].t) / 1000, dm = pts[i].m - pts[i - 1].m;
-      if (dt > 0 && dt < 1800 && dm / dt > 0.8 && dm / dt < 25) moving += dt;
-    }
-    return { meters: d ? d.meters : 0, up: cl.up, down: cl.down, moving, color: d?.color };
-  }
   const hm = (s) => `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, "0")} m`;
 
   // ---------- render ----------
@@ -679,8 +494,6 @@
     const a = pointAt(S.R, m0), b = pointAt(S.R, m1);
     return `plan/?ride=${encodeURIComponent(S.ride.id)}&a=${a.lat.toFixed(5)},${a.lon.toFixed(5)}&b=${b.lat.toFixed(5)},${b.lon.toFixed(5)}`;
   };
-  const mapLink = () => `./?ride=${encodeURIComponent(S.ride.id)}`;
-
   function pill(text, cls) {
     const p = $("ride-pill");
     p.textContent = text;
@@ -688,15 +501,12 @@
     p.hidden = false;
   }
 
-  // Current position: the phone's GPS (offline, when on the route) or the last ping.
-  const where = () => (S.phone && S.phone.m != null ? S.phone.m : S.pos);
-
   function renderLive() {
     const { R, ride, todayKey, startKey } = S;
     const plan = ride.dayPlan;
     const dayNum = keyDiff(todayKey, startKey) + 1;
-    const { now, m0, end, next, over } = liveDay();
-    pill(over ? `Day ${dayNum} · Done for today` : `Live · Day ${dayNum}`);
+    const { now, m0, end, next, over, rest } = liveDay();
+    pill(rest ? `Day ${dayNum} · Rest day` : over ? `Day ${dayNum} · Done for today` : `Live · Day ${dayNum}`);
     const today = dayStats(todayKey);
     const out = [];
 
@@ -709,7 +519,7 @@
       const over = plan.dist?.[1] && today.meters > plan.dist[1] ? `That's ${fmtD(today.meters - plan.dist[1], true)} beyond your ${numD(plan.dist[1])} ${U.distUnit()} day.` : `That's ${fmtE(today.up - plan.climb[1])} more climbing than your ${fmtE10(plan.climb[1])} day.`;
       t += `<div class="fanfare"><svg class="star" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l4.6 10.2 11.1 1.2-8.3 7.5 2.4 10.9L20 27.2l-9.8 5.6 2.4-10.9-8.3-7.5 11.1-1.2z" fill="#ffb347" stroke="#ff6a2b" stroke-width="1.5" stroke-linejoin="round"/></svg><b>Past your plan! ${fmtD(today.meters, true)} today</b><span>${over} Huge effort!</span></div>`;
     }
-    t += `<div class="stats"><div><div class="k">Ridden</div><div class="v">${fmtD(today.meters, true)}</div></div><div><div class="k">Climbed</div><div class="v">${fmtE(today.up)}</div></div><div><div class="k">Moving</div><div class="v">${today.moving ? hm(today.moving) : "—"}</div></div></div>`;
+    if (!rest) t += `<div class="stats"><div><div class="k">Ridden</div><div class="v">${fmtD(today.meters, true)}</div></div><div><div class="k">Climbed</div><div class="v">${fmtE(today.up)}</div></div><div><div class="k">Moving</div><div class="v">${today.moving ? hm(today.moving) : "—"}</div></div></div>`;
     t += `<div class="wx wx-now"><div id="wx-today"><div class="wx-row"><span class="wx-ic">🌡️</span><div><b>Weather</b><small>${net.offline ? "Needs signal" : "Loading…"}</small></div></div></div>`
       + `<button type="button" class="wx-go${wxBusy ? " busy" : ""}" id="btn-wx" aria-label="Get the weather where I am now" title="Get the weather where I am now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 3v5h-5"/></svg></button></div>`;
     if (sun) t += `<div class="sun"><span>Sunset <b>${clock(sun.set, S.tz)}</b></span></div>`;
@@ -719,7 +529,9 @@
       t += dayProfile(R, m0, end.m, now, { fill: "#203a31", stroke: "#ffb347" });
     }
     const more = next != null && next < R.totalM - 200;
-    if (over) {
+    if (rest) {
+      t += `<div class="note"><b>Rest day.</b>${more ? " Tomorrow starts from here." : ""} Your map shows it too. If you ride more than ${fmtD(window.Progress.RIDING_DAY_M, true)}, today counts as a riding day again.</div>`;
+    } else if (over) {
       t += `<div class="note">Done for today, stopped at ${clock(over.t, S.tz)}.${more && next === now ? " Tomorrow starts from here." : ""}${end ? "" : " Set a daily plan in Base Camp to see where tomorrow ends, and a finish date."}</div>`;
     } else if (end) {
       const left = end.m - now;
@@ -765,73 +577,6 @@
     return c + `<div class="note">${why}</div></a>`;
   }
 
-  // next: where tomorrow starts (live, with a plan), else null.
-  function rideCard(now, dayNum, next) {
-    const { R, ride, todayKey, startKey } = S;
-    const plan = ride.dayPlan;
-    const live = ride.status === "live";
-    const pct = R.totalM ? Math.min(1, now / R.totalM) : 0;
-    const toGo = Math.max(0, R.totalM - now);
-    const climbLeft = now > 0 ? climbBetween(R, now, R.totalM).up : R.totUp;
-    // Totals ridden so far.
-    const ridden = S.days.reduce((s, d) => s + (d.meters || 0), 0);
-    const cl = Geo.climbStats(S.days.ridden.map((p) => ({ d: p.m, e: p.e })));
-    let c = `<a class="card ride" href="${mapLink()}"><div class="pic">${miniBox(ridePicture(R, live ? now : null), { fit: [0, R.totalM], parts: live && now > 0 ? [[0, now, "ridden"]] : [], dots: live ? [[0, "start"], [R.totalM, "end"], [now, "now"]] : [[0, "start"], [R.totalM, "end"]], tall: true })}</div><div class="body">`;
-    c += `<div class="card-h"><h2>Ride at a glance</h2><span class="when"></span></div>`;
-    if (live) c += `<div class="tally"><b>${U.dist(ridden).toFixed(1)}</b><span> of ${fmtD(R.totalM)} ridden</span></div><div class="pair"><div><div class="k">Climbed</div><div class="v">↑ ${fmtE(cl.up)}</div></div><div><div class="k">Descended</div><div class="v">↓ ${fmtE(cl.down)}</div></div></div>`;
-    else {
-      const tot = { up: R.totUp, down: R.totDown };
-      c += `<div class="tally"><b>${numD(R.totalM)}</b><span> ${U.distUnit()} planned${ride.startDate ? ` · ${keyLabel(ride.startDate)}` : ""}</span></div><div class="pair"><div><div class="k">Climb</div><div class="v">↑ ${fmtE(tot.up)}</div></div><div><div class="k">Descent</div><div class="v">↓ ${fmtE(tot.down)}</div></div></div>`;
-      if (hasPlan(plan)) c += `<div class="note">${planText(plan)}</div>`;
-    }
-    // Days: done, rest days taken, today, and what's left by the plan.
-    let whenTxt = "";
-    if (hasPlan(plan)) {
-      const restPerWeek = plan.rest || 0;
-      const done = [];
-      if (live) for (let k = startKey; k < todayKey; k = keyAdd(k, 1)) { const s = S.days.find((d) => d.key === k); done.push(s && s.meters > 2000 ? "ride" : "rest"); }
-      const leftAfterToday = live ? (next != null ? daysFrom(R, plan, next) : 0) : 0;
-      const ridingTotal = live ? done.filter((x) => x === "ride").length + 1 + leftAfterToday : daysFrom(R, plan, 0);
-      const restPlanned = Math.round((ridingTotal * restPerWeek) / 7);
-      const restTaken = done.filter((x) => x === "rest").length;
-      const restLeft = Math.max(0, restPlanned - restTaken);
-      const totalDays = live ? done.length + 1 + leftAfterToday + restLeft : ridingTotal + restLeft;
-      const finishKey = live ? keyAdd(todayKey, leftAfterToday + restLeft) : keyAdd(ride.startDate || todayKey, totalDays - 1);
-      whenTxt = `about ${totalDays} day${totalDays === 1 ? "" : "s"}`;
-      const head = live ? `Day ${dayNum} of about ${totalDays}` : `About ${totalDays} day${totalDays === 1 ? "" : "s"}`;
-      const sub = live
-        ? [`${fmtD(toGo)} and ${fmtE(climbLeft)} of climbing to go`, leftAfterToday ? `About ${leftAfterToday} more riding day${leftAfterToday === 1 ? "" : "s"} after today${restLeft ? `, plus ${restLeft} rest day${restLeft === 1 ? "" : "s"}` : ""}` : restLeft ? `Plus ${restLeft} rest day${restLeft === 1 ? "" : "s"}` : "Today is the last day!", `Finish around ${keyLabel(finishKey)}`]
-        : [`${ridingTotal} riding day${ridingTotal === 1 ? "" : "s"}${restLeft ? ` + ${restLeft} rest day${restLeft === 1 ? "" : "s"}` : ""}`, ride.startDate ? `Finish around ${keyLabel(finishKey)}` : ""];
-      c += `<div class="ringrow">${ring(pct)}<div><b>${head}</b>${sub.filter(Boolean).map((x) => `<small>${x}</small>`).join("")}</div></div>`;
-      const tiles = [];
-      done.forEach((x, i) => tiles.push(x === "ride" ? { cls: "done", label: i + 1, title: `Day ${i + 1}: ridden` } : { cls: "rest past", label: "R", sub: "rest", title: `Day ${i + 1}: rest day` }));
-      if (live) tiles.push({ cls: "today", label: dayNum, sub: "today", title: `Day ${dayNum}: today` });
-      // The calendar grows a day at a time: days so far and today, no future tiles.
-      const firstKey = live ? startKey : ride.startDate || null;
-      if (firstKey) tiles.forEach((t, i) => (t.title = `${t.title}, ${keyLabel(keyAdd(firstKey, i))}`));
-      if (live) c += strip(tiles, done.length, firstKey);
-      if (live) c += `<div class="note">From your plan and ${restPerWeek} rest day${restPerWeek === 1 ? "" : "s"} a week. Take a rest day whenever you like; the finish date moves with it.</div>`;
-      else {
-        const dOnly = plan.dist?.[1] ? Math.ceil(R.totalM / plan.dist[1]) : 0, cOnly = plan.climb?.[1] && R.hasEle ? Math.ceil(R.totUp / plan.climb[1]) : 0;
-        if (dOnly && cOnly) c += `<div class="note">${dOnly >= cOnly ? "Distance" : "Climbing"} sets the pace on this route: ${fmtD(R.totalM)} at up to ${fmtD(plan.dist[1])} a day takes ${dOnly} day${dOnly === 1 ? "" : "s"}, while ${fmtE(R.totUp)} at up to ${fmtE10(plan.climb[1])} a day would take ${cOnly}.</div>`;
-      }
-    } else {
-      c += `<div class="ringrow">${ring(pct)}<div><b>${live ? `Day ${dayNum}` : "Not started"}</b><small>${fmtD(toGo)} and ${fmtE(climbLeft)} of climbing to go</small><small>Set a daily plan in Base Camp for a finish date</small></div></div>`;
-    }
-    if (live) {
-      const lp = S.last ? Date.parse(S.last.properties.timestamp) : null;
-      const posTxt = (m) => `near ${U.distUnit() === "mi" ? "mile" : "km"} ${numD(m)}${pointAt(R, m).e != null ? ` · ${fmtE(pointAt(R, m).e)}` : ""}`;
-      let line = "";
-      if (S.phone && S.phone.m != null) line = `Your phone: ${posTxt(S.phone.m)}${lp ? ` (last ping ${ago(lp)})` : ""}`;
-      else if (lp) line = `Last ping ${ago(lp)}${S.pos != null ? ` · ${posTxt(S.pos)}` : " · off the planned route"}`;
-      if (net.offline && !S.phone) line += ` · <button type="button" class="gps" id="btn-gps">Use my phone's GPS</button>`;
-      if (S.phone && S.phone.m == null) line += " · your phone is more than 2 km from the route";
-      c += `<div class="note">${line}</div>`;
-    }
-    c += "</div></a>";
-    return c.replace('<span class="when"></span>', `<span class="when">${whenTxt}</span>`);
-  }
-
   function renderPlanned() {
     const { R, ride } = S;
     const plan = ride.dayPlan;
@@ -846,31 +591,13 @@
   }
 
   function renderFinished() {
-    const { R, ride } = S;
-    const rideDays = S.days.filter((d) => d.meters > 500);
-    // Days numbered by date from the start, so a rest day leaves its gap.
-    const k0 = S.startKey && rideDays[0] && S.startKey <= rideDays[0].key ? S.startKey : rideDays[0]?.key;
-    const stats = rideDays.map((d) => ({ d, n: keyDiff(d.key, k0) + 1, ...dayStats(d.key) }));
-    const span = stats.length ? stats[stats.length - 1].n : 0;
+    const { stats, span } = finishedDays();
     const maxM = Math.max(1, ...stats.map((s) => s.meters));
     pill(`Finished · ${span} day${span === 1 ? "" : "s"}`, "done");
     let list = `<section class="card days"><h2>Day by day</h2>`;
     stats.forEach((s) => (list += `<div class="dayrow"><i style="background:${s.color}"></i><b>Day ${s.n}</b><span class="bar" style="background:${s.color};width:${Math.max(4, (s.meters / maxM) * 100).toFixed(0)}%"></span><span class="d">${fmtD(s.meters, true)}</span><span class="c">↑ ${fmtE(s.up)}</span></div>`));
     list += "</section>";
-    const ridden = stats.reduce((x, s) => x + s.meters, 0);
-    const cl = Geo.climbStats(S.days.ridden.map((p) => ({ d: p.m, e: p.e })));
-    const longest = stats.reduce((a, s) => (s.meters > (a?.meters || 0) ? s : a), null);
-    const climby = stats.reduce((a, s) => (s.up > (a?.up || 0) ? s : a), null);
-    const first = stats[0]?.d.key, last = stats[stats.length - 1]?.d.key;
-    const dayCols = S.days.filter((d) => d.ranges?.length).map((d) => d.color);
-    const dayParts = [];
-    S.days.filter((d) => d.ranges?.length).forEach((d, i) => d.ranges.forEach((r) => dayParts.push([r.from, r.to, `day${i}`])));
-    let c = `<a class="card ride" href="${mapLink()}"><div class="pic">${miniBox(ridePicture(R, null, S.days), { fit: [0, R.totalM], parts: dayParts, days: dayCols, dots: [[0, "start"], [R.totalM, "end"]], tall: true })}</div><div class="body">`;
-    c += `<div class="card-h"><h2>The whole ride</h2><span class="when">${first ? `${keyLabel(first).replace(/^\w+, /, "")}–${keyLabel(last).replace(/^\w+, /, "")}` : ""}</span></div>`;
-    c += `<div class="tally"><b>${numD(ridden)}</b><span> ${U.distUnit()} in ${stats.length} riding day${stats.length === 1 ? "" : "s"}${span > stats.length ? ` (${span - stats.length} rest)` : ""}</span></div>`;
-    c += `<div class="pair"><div><div class="k">Climbed</div><div class="v">↑ ${fmtE(cl.up)}</div></div><div><div class="k">Descended</div><div class="v">↓ ${fmtE(cl.down)}</div></div></div>`;
-    if (longest) c += `<div class="note">Longest day ${fmtD(longest.meters, true)} (Day ${longest.n})${climby ? ` · biggest climb ${fmtE(climby.up)} (Day ${climby.n})` : ""}</div>`;
-    c += "</div></a>";
+    const c = finishedCard();
     $("cards").innerHTML = list + c + `<div id="needs"></div>`;
   }
 
@@ -961,9 +688,11 @@
       get(`${API}/admin/autotrack`, auth), get("version.json"), get(KIT_RELEASE), get(`${API}/admin/build-maps?repo=${encodeURIComponent(repo)}`, auth),
     ]);
     const items = [];
+    // Straight to the ride's "Days and recorded tracks" in Base Camp, which adds them.
+    const addTo = (list) => { const id = list.find((x) => x.ride)?.ride || S.ride?.id; return id ? `admin.html?to=tracks#ride=${encodeURIComponent(id)}` : "admin.html"; };
     if (at) Object.values(at).forEach((s) => {
       const n = (s.pending || []).length;
-      if (n) items.push([`${n} recorded ${n === 1 ? "ride" : "rides"} from ${s.label} waiting to be added`, "Open Base Camp ›", "admin.html"]);
+      if (n) items.push([`${n} recorded ${n === 1 ? "ride" : "rides"} from ${s.label} waiting to be added`, n === 1 ? "Add it ›" : "Add them ›", addTo(s.pending)]);
       if (s.error && s.connected !== false) items.push([`${s.label}: ${s.error}`, "How to fix ›", "guide/recorded-tracks.html"]);
     });
     const newer = (x, y) => { const a = String(x).split(".").map(Number), b = String(y).split(".").map(Number); for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); return false; };
@@ -997,7 +726,11 @@
       try { const p = await navigator.permissions?.query({ name: "geolocation" }); if (!p || p.state !== "granted") return; } catch (e) { return; }
     }
     navigator.geolocation.getCurrentPosition((p) => {
-      const lon = p.coords.longitude, lat = p.coords.latitude, sn = snap(S.R, lon, lat);
+      const lon = p.coords.longitude, lat = p.coords.latitude;
+      // On from the last place known, for a route that passes here twice.
+      const c = S.last?.geometry.coordinates;
+      const on = S.pos != null && c ? S.pos + Math.hypot((lon - c[0]) * 111320 * Math.cos((lat * Math.PI) / 180), (lat - c[1]) * 110540) : S.pos;
+      const sn = snap(S.R, lon, lat, on, 2000);
       S.phone = { lon, lat, m: sn && sn.d <= 2000 ? sn.m : null };
       render(); loadWeather(); needsYou();
     }, () => {}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 });
@@ -1025,6 +758,57 @@
   }
   // Capture phase: the circle sits inside a card that's a link.
   document.addEventListener("click", (e) => { if (e.target.closest("#btn-wx")) { e.preventDefault(); e.stopPropagation(); refreshWeather(); } }, true);
+
+  // ---------- today's square: rest day or riding day ----------
+  let restDlg = null;
+  async function askRest() {
+    // Left open past midnight: today is another day now.
+    if (Geo.dateKey(Date.now(), S.tz) !== S.todayKey) { try { await load(); } catch (e) { /* asks about the day on screen */ } }
+    if (!restDlg) {
+      restDlg = document.createElement("dialog");
+      restDlg.className = "rest-dlg";
+      restDlg.setAttribute("aria-labelledby", "rest-h");
+      restDlg.addEventListener("click", (e) => { if (e.target === restDlg || e.target.closest("[data-close]")) restDlg.close(); });
+      document.body.appendChild(restDlg);
+    }
+    const key = S.todayKey, rest = restToday();
+    let text, act = "";
+    if (!ls.get("admin.pw")) text = 'To mark rest days, sign in on <a href="admin.html">Base Camp</a> on this device first.';
+    else if (rest) { text = "Today is marked as a rest day, here and on your map."; act = "Riding today after all"; }
+    else { text = "Take today off? Everyone who opens your map will see it's a rest day, and tomorrow's plan starts from where you are."; act = "Make today a rest day"; }
+    restDlg.innerHTML = `<h2 id="rest-h">Today, ${keyLabel(key)}</h2><p>${text}</p>${tracked(key) ? `<p><a href="${esc(dayLink(key))}">See today on the map</a></p>` : ""}<p class="err" role="alert" hidden></p><div class="btns">${act ? `<button type="button" class="go">${act}</button>` : ""}<button type="button" data-close>${act ? "Cancel" : "Close"}</button></div>`;
+    const go = restDlg.querySelector(".go");
+    if (go) go.addEventListener("click", async () => {
+      go.disabled = true;
+      go.textContent = "Saving…";
+      try { await saveRest(key, !rest); restDlg.close(); } catch (e) {
+        const err = restDlg.querySelector(".err");
+        err.innerHTML = e.html || "Couldn't save it. Check your signal and try again.";
+        err.hidden = false;
+        go.disabled = false;
+        go.textContent = act;
+      }
+    });
+    if (!restDlg.open) restDlg.showModal();
+  }
+  async function saveRest(key, on) {
+    const id = encodeURIComponent(S.ride.id);
+    const call = async (url, opts) => {
+      const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout?.(20000), ...opts });
+      if (res.status === 401) throw Object.assign(new Error("password"), { html: 'Sign in on <a href="admin.html">Base Camp</a> again, then try once more.' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    };
+    // The ride as it is now: another device may have changed it.
+    const fresh = await call(`${API}/rides/${id}`);
+    const ride = await call(`${API}/admin/rides/${id}`, { method: "PUT", headers: { Authorization: `Bearer ${ls.get("admin.pw")}`, "Content-Type": "application/json" }, body: JSON.stringify({ excluded: window.Progress.withRest(fresh, key, on) }) });
+    if (window.Progress.restKeys(ride).includes(key) !== on) throw new Error("not kept");
+    S.ride = { ...ride, status: S.ride.status };
+    // The copy kept for no signal.
+    try { (await caches.open(DATA)).put(`${API}/rides/${id}`, new Response(JSON.stringify(ride), { headers: { "Content-Type": "application/json", "x-saved-at": String(Date.now()) } })); } catch (e) { /* no Cache Storage */ }
+    render(); loadWeather(); needsYou();
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest("#btn-today")) { e.preventDefault(); e.stopPropagation(); askRest(); } }, true);
 
   // ---------- go ----------
   async function start() {
