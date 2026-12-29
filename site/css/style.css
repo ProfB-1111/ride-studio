@@ -122,8 +122,11 @@ html, body {
   left: 10px;
   bottom: 22px;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  max-width: calc(100% - 62px); /* clear of Google's own button on the right */
 }
+.map-buttons .btn[hidden] { display: none; }
 
 .btn {
   background: var(--panel);
@@ -138,6 +141,7 @@ html, body {
 }
 
 .btn:hover { border-color: var(--accent); }
+@media (max-width: 480px) { .map-buttons { gap: 6px; } .map-buttons .btn { padding: 10px 7px; } } /* three in a row */
 
 .sidebar {
   padding: 14px max(12px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
@@ -281,6 +285,14 @@ html, body {
 .photo-infowindow .photo-side:disabled { opacity: 0.4; cursor: default; }
 .photo-time { font: 0.8rem/1.3 var(--font-mono); color: #14181a; }
 .photo-infowindow .photo-time { margin-bottom: 6px; padding-right: 28px; }
+/* The other photos under the same pin: a row to swipe */
+.photo-infowindow .photo-group { display: flex; gap: 5px; margin-top: 7px; padding: 2px 2px 5px; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: thin; position: relative; }
+.photo-infowindow .photo-group[hidden] { display: none; }
+.photo-infowindow .photo-thumb { position: relative; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 5px; background: #eef0ee; cursor: pointer; }
+.photo-infowindow .photo-thumb img { width: 44px; height: 44px; max-width: none; max-height: none; object-fit: cover; border-radius: 5px; border-bottom: 3px solid var(--day, transparent); box-sizing: border-box; }
+.photo-infowindow .photo-thumb[aria-current] { outline: 2px solid #14181a; }
+.photo-infowindow .photo-thumb:focus-visible { outline: 2px solid #1e4fb4; }
+.photo-infowindow .photo-thumb.video::after { content: "▶"; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 8px; line-height: 16px; text-align: center; }
 .photo-infowindow .photo-tip { font-size: 0.75rem; color: #6b7478; margin-top: 6px; text-align: center; }
 .photo-infowindow .photo-approx-note { font-size: 0.75rem; font-style: italic; color: #6b7478; margin-top: 4px; }
 

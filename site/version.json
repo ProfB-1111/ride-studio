@@ -8,7 +8,9 @@
     "Live map: Ride at a glance replaces the day list, for everyone who follows you. Tap a day to see its track, photos and elevation profile.",
     "Live map: Latest position closes in on your last three dots and works after you've stopped for the day. A ferry, car, bus or train is spotted more often.",
     "Routes that finish where they started now show the right progress, and the miles and percentage always agree, even after a ferry or a detour.",
-    "Photos: the pop-up on the map always fits, the album opens on the newest photo, and the buttons say Backward in time and Forward in time.",
+    "Live map: a Hide photos button clears the photos and other icons so you can see the route.",
+    "Photos: ones that stack up on the live map share a numbered pin, one per day when you see the whole route. The pop-up always fits, and Backward in time and Forward in time step through the whole ride.",
+    "Photo album: opens on the newest photo, and a bar you can drag makes the photo bigger.",
     "Planner: moving the bar between the map and the profile keeps your view as it was.",
     "Tabs light up as soon as you tap them, Screenshot this page is much quicker, and a ride waiting for its recorded track links straight to where you add it."
   ],

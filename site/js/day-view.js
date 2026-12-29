@@ -96,6 +96,7 @@ const CAMP_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"
 const CAMP_URL = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(CAMP_SVG)}`;
 const CAMP_STAY_M = 300; // later pings this close still count as "at camp"
 let campWindow = null;
+window.tracker.closeIconWindows = () => { campWindow?.close(); teleportWindow?.close(); };
 
 function campsOf(days) {
   const out = [];
@@ -144,7 +145,7 @@ function drawCamps(map) {
     const [lon, lat] = c.ping.geometry.coordinates;
     const marker = new google.maps.Marker({
       position: { lat, lng: lon },
-      map,
+      map: window.tracker.iconsHidden ? null : map, // "Hide photos" (photos.js)
       zIndex: 17,
       title: `Camp, night ${c.night}`,
       icon: { url: CAMP_URL, scaledSize: new google.maps.Size(30, 30), anchor: new google.maps.Point(15, 15) },
@@ -205,12 +206,13 @@ function drawTeleports(map) {
     const open = (anchor) => {
       if (!teleportWindow) teleportWindow = new google.maps.InfoWindow({ maxWidth: 280 });
       teleportWindow.setContent(teleportContent(t));
-      teleportWindow.open({ map, anchor });
+      if (window.tracker.iconsHidden) teleportWindow.setPosition(ll(t.to)); // no portal to hang on
+      teleportWindow.open(window.tracker.iconsHidden ? { map } : { map, anchor });
     };
     const ends = [t.from, t.to].map((c, i) => {
       const m = new google.maps.Marker({
         position: ll(c),
-        map,
+        map: window.tracker.iconsHidden ? null : map,
         zIndex: 18,
         title: i ? "Teleport arrival" : "Teleport departure",
         icon: { url: PORTAL_URL, scaledSize: new google.maps.Size(30, 30), anchor: new google.maps.Point(15, 15) },
@@ -219,7 +221,7 @@ function drawTeleports(map) {
       return m;
     });
     line.addListener("click", () => open(ends[1]));
-    window.tracker.teleportObjs.push({ obj: line, t }, { obj: ends[0], t }, { obj: ends[1], t });
+    window.tracker.teleportObjs.push({ obj: line, t }, { obj: ends[0], t, end: true }, { obj: ends[1], t, end: true });
   });
 }
 
