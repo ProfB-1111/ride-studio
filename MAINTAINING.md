@@ -26,4 +26,6 @@ Riders' Base Camps then show "Update available" with a **Web Update** button
 (the workerNotes). Choosing Web Update alone leaves a short "Worker Update
 available" note in Base Camp until they do it; the version line says so too. Changes under `.github/` can't be copied by the
 update (GitHub doesn't let workflows change workflows); avoid them, or say in
-the notes what to copy by hand.
+the notes what to copy by hand. `.github/workflows/update-worker.yml` and its
+copy `site/guide/update-worker.yml.txt` (older copies add it from setup step 7)
+must stay the same; put changes in `scripts/update-worker.sh` instead.

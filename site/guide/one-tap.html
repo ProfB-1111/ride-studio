@@ -18,35 +18,72 @@
 <div class="g-shell">
   <aside class="g-side" id="g-side"></aside>
   <main class="guide g-main">
-    <p class="g-crumb">Optional</p>
-    <h1>One-tap maps and updates</h1>
+    <p class="g-crumb">Setup · step 7</p>
+    <h1><span class="n">7</span> One-tap maps and updates</h1>
     <section class="step">
+      <p>With this, <b>Base Camp</b> updates everything with one tap, and the planner's <b>Build maps now</b> starts by itself. Allow about 15 minutes, once; a phone works too.</p>
+      <p>You can <a href="first-ride.html">skip it for now</a> and come back any time. Until then those buttons send you to GitHub, and you paste new Worker code into Cloudflare yourself.</p>
+      <p class="aside"><b>Paste each thing before you copy the next one.</b> A new copy replaces the last, and both keys below are shown only once. The steps are in the order that keeps them safe.</p>
 
-          <p>Without this, the planner's <b>Build maps now</b> and Base Camp's <b>Web Update</b> send you to GitHub's own <b>Run workflow</b> page. With it, they start the job themselves and tell you when it's done.</p>
-          <ol>
-            <li>On GitHub: your profile photo → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
-            <li>Name it <code>Ride Studio</code>. Expiration: up to a year (Base Camp reminds you 30 days before it runs out, with the steps to renew it). Repository access: <b>Only select repositories</b> → your Ride Studio copy.</li>
-            <li><b>Permissions</b> → <b>Repository permissions</b> → <b>Actions</b>: <b>Read and write</b>. Nothing else.</li>
-            <li><b>Generate token</b>, then copy it (GitHub shows it only once).</li>
-            <li>In Cloudflare: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>, with <b>Secret</b> ticked (<a href="worker.html#secret-pic">picture</a>), named <span class="copyline"><code>GITHUB_TOKEN</code><button class="copy" data-copy="GITHUB_TOKEN">Copy</button></span>, paste the token, then <b>Deploy</b>.</li>
-          </ol>
-          <p>The planner asks for your admin password once on each phone before it builds.</p>
-          <h2>Check my GitHub token</h2>
-          <p>Asks your Worker whether GitHub accepts the token for this copy of Ride Studio. Nothing is built or changed.</p>
-          <p class="inline">Your admin password (only used for this check; not saved): <input id="token-pw" type="password" autocomplete="off" /></p>
-          <button id="check-token" class="primary" type="button">Check my GitHub token</button>
-          <ul id="checks-token" class="checks"></ul>
-        
+      <h2>Part A: a GitHub token</h2>
+      <p>Lets your Worker start jobs in your copy on GitHub.</p>
+      <ol>
+        <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener"><b>New fine-grained token</b></a> on GitHub.</li>
+        <li><b>Token name:</b> <span class="copyline"><code>Ride Studio</code><button class="copy" data-copy="Ride Studio">Copy</button></span><br /><b>Expiration:</b> up to a year (Base Camp reminds you 30 days before). <b>Repository access:</b> <b>Only select repositories</b> → your Ride Studio copy.</li>
+        <li><b>Permissions</b> → <b>Repository permissions</b> → <b>Actions</b>: <b>Read and write</b>. Nothing else.</li>
+        <li><b>Generate token</b>, then copy it.</li>
+        <li>In <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Cloudflare</a>: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>. <b>Paste the token into the Value box first</b>, and tick <b>Secret</b> (<a href="worker.html#secret-pic">picture</a>).</li>
+        <li>Now copy the name, and paste it into the Variable name box: <span class="copyline"><code>GITHUB_TOKEN</code><button class="copy" data-copy="GITHUB_TOKEN">Copy</button></span>. Then <b>Deploy</b>.</li>
+      </ol>
+
+      <h2>Part B: a Cloudflare key</h2>
+      <p>Lets your copy on GitHub put new code into your Worker. It can only change that one Worker.</p>
+      <ol>
+        <li>Open <a href="https://dash.cloudflare.com/?to=/:account/settings/api-tokens" target="_blank" rel="noopener"><b>Account API tokens</b></a> in Cloudflare → <b>Create token</b>.</li>
+        <li><b>Token name:</b> <span class="copyline"><code>Update Worker</code><button class="copy" data-copy="Update Worker">Copy</button></span>. Under <b>Permission policies</b>, choose <b>Start from scratch</b>.</li>
+        <li>Under <b>Edit policy</b>, open the menu that says <b>Entire Account</b> and choose <b>Specified Workers</b>, then pick your Worker<span id="ot-worker"></span>.</li>
+        <li>In the list below it, find <b>Individual Workers</b> and choose <b>Editor</b>.</li>
+        <li><b>Token expiration:</b> <b>1 year</b>. Leave <b>Client IP address filtering</b> empty.</li>
+        <li><b>Review token</b> → <b>Create token</b>, then copy the key. Leave that page open until the key is saved in the next step.</li>
+        <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a> in your copy on GitHub. <b>Paste the key into the Secret box first.</b></li>
+        <li>Now copy the name, paste it into the Name box, and tap <b>Add secret</b>: <span class="copyline"><code>CLOUDFLARE_API_TOKEN</code><button class="copy" data-copy="CLOUDFLARE_API_TOKEN">Copy</button></span></li>
+        <li>In Cloudflare, open <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>Workers &amp; Pages</b></a> and copy the <b>Account ID</b> (under Account Details).</li>
+        <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a> again. Paste the ID into the Secret box first.</li>
+        <li>Then copy the name, paste it into the Name box, and tap <b>Add secret</b>: <span class="copyline"><code>CLOUDFLARE_ACCOUNT_ID</code><button class="copy" data-copy="CLOUDFLARE_ACCOUNT_ID">Copy</button></span></li>
+      </ol>
+
+      <details id="older-copy" style="margin-bottom:20px"><summary>Only if you set up Ride Studio before this step existed: add one file</summary>
+        <p>New copies already have it, and <b>Check this step</b> says if yours doesn't. GitHub doesn't let an update add this kind of file, so you add it once.</p>
+        <ol>
+          <li>In Base Camp, do the <b>Web Update</b> first if one is waiting.</li>
+          <li>Copy the file: <button class="copy big" id="copy-uw">Copy the Update Worker file</button></li>
+          <li>Open <a data-gh="new/main?filename=.github/workflows/update-worker.yml" href="https://github.com/" target="_blank" rel="noopener"><b>New file</b></a> in your copy on GitHub. Its name should already say <code>.github/workflows/update-worker.yml</code>. If not, type it: <span class="copyline"><code>.github/workflows/update-worker.yml</code><button class="copy" data-copy=".github/workflows/update-worker.yml">Copy</button></span>, then copy the file again.</li>
+          <li>Tap in the big empty box and paste. Then <b>Commit changes…</b> → <b>Commit changes</b>.</li>
+          <li>The first time, start it on GitHub: open <a data-gh="actions/workflows/update-worker.yml" href="https://github.com/" target="_blank" rel="noopener"><b>Update Worker</b></a> → <b>Run workflow</b>. Look at the <b>What to do</b> menu: it should say <b>Update the Worker</b>. Tap the green <b>Run workflow</b> and wait for the green check mark. After that, Base Camp does it.</li>
+        </ol>
+      </details>
+
+      <h2>Check this step</h2>
+      <p>Asks your Worker whether GitHub accepts the token, then tries the Cloudflare key. Nothing is changed. Takes about a minute.</p>
+      <p class="inline">Your admin password (only used for this check; not saved): <input id="token-pw" type="password" autocomplete="off" /></p>
+      <div class="step-check">
+        <button id="check-token" class="primary" type="button">Check this step</button>
+        <ul id="checks-token" class="checks"></ul>
+        <p class="ok g-done" id="done-s7" hidden>✓ One-tap updates are ready. Next: <a href="first-ride.html">your first ride</a>.</p>
+      </div>
+      <h2>Once a year</h2>
+      <p>Both run out after a year; your map and rides carry on as normal. For the GitHub token, Base Camp reminds you. For the Cloudflare key, put a reminder in your calendar: when it runs out, the Worker Update stops with a message and changes nothing. Make a new key (Part B, steps 1 to 6), then in your copy on GitHub: <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → the pencil beside <b>CLOUDFLARE_API_TOKEN</b>, paste it and save.</p>
+
     <button class="ai" data-step="9">Ask an AI</button>
     </section>
     <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
-    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud), and Check my GitHub token on this page, which asks your Worker. Your admin password is never stored here.</p></footer>
+    <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud), and Check this step on this page, which asks your Worker and starts a check on GitHub. Your admin password is never stored here.</p></footer>
   </main>
 </div>
 <div id="toast" class="toast" hidden></div>
 <script src="../settings.js"></script>
-<script src="../js/guide.js?v=202612210400"></script>
-<script src="../js/setup.js?v=202612210505"></script>
+<script src="../js/guide.js?v=202612302359"></script>
+<script src="../js/setup.js?v=202612302359"></script>
 <script src="../js/feedback.js?v=202612200946"></script>
 <script src="../js/app.js?v=202612292000"></script>
 <script src="../js/feedback-button.js?v=202612292000"></script>

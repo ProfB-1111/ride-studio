@@ -161,6 +161,9 @@
   .tool-list a:hover { background: #232b2e; }
   .tools-sub { margin: 20px 0 2px; font-size: 1rem; }
   .tools-hint { margin: 0; }
+  .worker-update .hint { margin: 0; }
+  .worker-update .row, .worker-update #wu-msg { margin: 10px 0 0; }
+  .worker-update #wu-msg { font-size: 0.95rem; color: var(--text); }
   @media (max-width: 420px) { .tools .follow { grid-template-columns: 1fr; justify-items: start; } .next-ride .nr-grid { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); } }
   .at-switch { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 6px 0 8px; }
   .at-sw { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
@@ -248,6 +251,15 @@
         <a href="guide/change.html"><span>Switch a device or service</span><small>New GPS device (Garmin inReach or SPOT), a different map (free or Google), photos from Google Drive or iCloud, or finished rides from Garmin Connect or Ride with GPS. Shows only the steps to switch; your rides stay.</small></a>
         <a href="guide/"><span>Help and setup guide</span><small>Every setup step, optional extras, updating, and what each page does, with Check my setup to test everything again</small></a>
       </nav>
+      <h3 class="tools-sub">Worker update</h3>
+      <div id="worker-update" class="banner worker-update">
+        <p class="hint">Puts your copy's Worker code into Cloudflare. Your rides, passwords and settings stay as they are.</p>
+        <div class="row" hidden>
+          <button id="wu-go" type="button">Update Worker</button>
+          <button id="wu-undo" type="button">Undo last update</button>
+        </div>
+        <p id="wu-msg" class="hint" aria-live="polite" hidden></p>
+      </div>
       <h3 class="tools-sub">Your accounts</h3>
       <p class="hint tools-hint">Where Ride Studio's parts live. Each opens on its own site.</p>
       <nav class="tool-list" aria-label="Your accounts">
@@ -351,7 +363,7 @@
 <script src="js/geo.js?v=202612142344"></script>
 <script src="js/progress.js?v=202612292000"></script>
 <script src="js/fit.js?v=202612191016"></script>
-<script src="js/admin.js?v=202612292000"></script>
+<script src="js/admin.js?v=202612302359"></script>
 <script src="js/feedback.js?v=202612200946"></script>
 <script src="js/units.js?v=202612191340"></script>
 <script src="js/vendor/qrcode.js?v=202612190440"></script>

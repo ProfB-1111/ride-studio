@@ -60,6 +60,9 @@
  *                                             Actions read & write) {repo?}
  *   GET/PUT /admin/rides/:id/notes            private notes for the planner {notes, sources, clear?}
  *   POST/GET /admin/update                    same, for the "Get Ride Studio updates" workflow
+ *   POST   /admin/update-worker {what: "update"|"undo"|"check", repo?}   start the "Update Worker" workflow
+ *   GET    /admin/update-worker               its latest run, plus {id, title}; status "off" (no GITHUB_TOKEN)
+ *                                             or "missing" (this copy has no such workflow yet)
  *   GET    /admin/build-maps                  latest run of that workflow {status, conclusion, created, url,
  *                                             tokenExpires (ISO or null), tokenProblem?}
  *   POST   /admin/rides                       create  {name, startDate, startUtc, intervalMin, photosFolderId, note}
@@ -235,6 +238,7 @@ async function handleAdmin(request, env, url, p) {
   if (p[0] === "build-maps" && p.length === 1) return json(await buildMaps(request, env, url, m), 200, { "Cache-Control": "no-store" });
   // Same, for the "Get Ride Studio updates" workflow (Base Camp's Update button).
   if (p[0] === "update" && p.length === 1) return json(await buildMaps(request, env, url, m, "update.yml"), 200, { "Cache-Control": "no-store" });
+  if (p[0] === "update-worker" && p.length === 1) return json(await updateWorker(request, env, url, m), 200, { "Cache-Control": "no-store" });
   // Viewer password: GET → { private }, PUT { password } turns it on (or
   // changes it), PUT { password: null } turns it off.
   if (p[0] === "viewer" && p.length === 1) {
@@ -2107,31 +2111,64 @@ const DEFAULT_GITHUB_REPO = "";
 const WORKER_VERSION = 3;
 async function buildMaps(request, env, url, method, workflow = "offline-map.yml") {
   const asked = method === "POST" ? (await readJson(request).catch(() => ({}))).repo : url.searchParams.get("repo");
+  const repo = githubRepo(env, asked);
+  if (method === "POST") return startWorkflow(env, repo, workflow);
+  if (method !== "GET") throw httpError(405, "GET or POST");
+  return latestRun(env, repo, workflow);
+}
+
+// Starts (POST) or reports on (GET) the "Update Worker" workflow, which puts
+// this copy's worker.js into Cloudflare. "missing": this copy doesn't have
+// that workflow yet, or the token can't see it.
+const UPDATE_WORKER = { update: "Update the Worker", undo: "Undo the last update", check: "Only check, change nothing" };
+async function updateWorker(request, env, url, method) {
+  const body = method === "POST" ? await readJson(request) : {};
+  if (method === "GET" && !env.GITHUB_TOKEN) return { status: "off" };
+  const repo = githubRepo(env, method === "POST" ? body.repo : url.searchParams.get("repo"));
+  if (method !== "GET" && method !== "POST") throw httpError(405, "GET or POST");
+  if (method === "POST" && !Object.hasOwn(UPDATE_WORKER, body.what)) throw httpError(400, "Unknown choice");
+  const last = await latestRun(env, repo, "update-worker.yml", true);
+  if (method === "GET") return last;
+  if (last.tokenProblem) throw httpError(502, last.tokenProblem);
+  if (last.status === "missing") throw httpError(502, "GitHub has no Update Worker file in your copy yet");
+  if (last.status !== "none" && last.status !== "completed") throw httpError(409, "An update is already running");
+  return { ...(await startWorkflow(env, repo, "update-worker.yml", { what: UPDATE_WORKER[body.what] })), after: last.id || 0 };
+}
+
+function githubRepo(env, asked) {
   const repo = String(env.GITHUB_REPO || DEFAULT_GITHUB_REPO || asked || "");
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw httpError(400, "Unknown GitHub repository");
   if (!env.GITHUB_TOKEN) throw httpError(501, "One-tap GitHub actions aren't set up (no GITHUB_TOKEN secret on the Worker)");
-  const gh = (path, init = {}) => fetch(`https://api.github.com/repos/${repo}/actions/workflows/${workflow}${path}`, {
+  return repo;
+}
+
+function github(env, repo, workflow, path, init = {}) {
+  return fetch(`https://api.github.com/repos/${repo}/actions/workflows/${workflow}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "ride-tracker-worker", ...(init.body ? { "Content-Type": "application/json" } : {}) },
   });
-  if (method === "POST") {
-    const res = await gh("/dispatches", { method: "POST", body: JSON.stringify({ ref: String(env.GITHUB_BRANCH || "main") }) });
-    if (res.status !== 204) {
-      const why = res.status === 401 ? "GitHub didn't accept the token (expired or mistyped?)" : res.status === 403 || res.status === 404 ? "the token can't run this repo's workflows (it needs Actions: read and write on this repo)" : `GitHub answered ${res.status}`;
-      throw httpError(502, why);
-    }
-    return { ok: true, started: new Date().toISOString() };
+}
+
+async function startWorkflow(env, repo, workflow, inputs) {
+  const res = await github(env, repo, workflow, "/dispatches", { method: "POST", body: JSON.stringify({ ref: String(env.GITHUB_BRANCH || "main"), ...(inputs ? { inputs } : {}) }) });
+  if (res.status !== 204) {
+    const why = res.status === 401 ? "GitHub didn't accept the token (expired or mistyped?)" : res.status === 403 || res.status === 404 ? "the token can't run this repo's workflows (it needs Actions: read and write on this repo)" : `GitHub answered ${res.status}`;
+    throw httpError(502, why);
   }
-  if (method !== "GET") throw httpError(405, "GET or POST");
-  const res = await gh("/runs?per_page=1");
+  return { ok: true, started: new Date().toISOString() };
+}
+
+async function latestRun(env, repo, workflow, missingOk) {
+  const res = await github(env, repo, workflow, "/runs?per_page=1");
   if (res.status === 401) return { status: "token", tokenProblem: "GitHub didn't accept the token (expired or revoked?)" };
+  if (res.status === 404 && missingOk) return { status: "missing" };
   if (!res.ok) throw httpError(502, `GitHub answered ${res.status}`);
   // GitHub says when a fine-grained token expires, e.g. "2027-12-15 09:00:00 +0900" (absent: never).
   const exp = (res.headers.get("github-authentication-token-expiration") || "").trim()
     .replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) ?(?:UTC|([+-]\d\d)(\d\d))$/, (_, d, t, h, m) => `${d}T${t}${h ? `${h}:${m}` : "Z"}`);
   const tokenExpires = exp && !Number.isNaN(Date.parse(exp)) ? new Date(exp).toISOString() : null;
   const run = ((await res.json()).workflow_runs || [])[0];
-  return { tokenExpires, ...(run ? { status: run.status, conclusion: run.conclusion, created: run.created_at, url: run.html_url } : { status: "none" }) };
+  return { tokenExpires, ...(run ? { status: run.status, conclusion: run.conclusion, created: run.created_at, url: run.html_url, id: run.id, title: run.display_title } : { status: "none" }) };
 }
 
 function cleanNotes(list) {
