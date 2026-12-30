@@ -26,14 +26,14 @@
       <p>If you skip it, come back any time. Until then those buttons send you to GitHub, and you paste new Worker code into Cloudflare yourself.</p>
       <p class="aside"><b>Paste each thing before you copy the next one.</b> A new copy replaces the last, and both keys below are shown only once. The steps are in the order that keeps them safe.</p>
 
-      <details id="update" style="margin:14px 0 20px"><summary><b>Already using Ride Studio?</b> Your order for this Worker Update</summary>
+      <details id="update" style="margin:14px 0 20px"><summary><b>Already using Ride Studio?</b> Your order to finish this update</summary>
         <ol>
-          <li>In <b class="bc">Base Camp</b>, the <b>Web Update</b> comes first. If Base Camp sent you here, it's done.</li>
+          <li>In <b class="bc">Base Camp</b>, <b>Update</b> comes first. If Base Camp sent you here, it's done.</li>
           <li><a href="#part-a">Part A</a>: the GitHub token. <span id="token-short">This page checks if you already have one.</span></li>
           <li><a href="#part-b">Part B</a>: the Cloudflare key.</li>
-          <li><a href="#older-copy">Part C</a>: add one file, then start it once on GitHub. <b>That does your Worker Update</b>, with nothing to paste into Cloudflare's code page.</li>
+          <li><a href="#older-copy">Part C</a>: add one file, then start it once on GitHub. <b>That finishes the update</b>, with nothing to paste into Cloudflare's code page.</li>
           <li><a href="#check">Check this step</a>.</li>
-          <li>Open <a class="bc" href="../admin.html">Base Camp</a> again. The Worker Update note is gone, and the next one is a single tap.</li>
+          <li>Open <a class="bc" href="../admin.html">Base Camp</a> again. Under <b>Tools and settings</b> it says <b>✅ Up to date</b>, and the next update is a single tap.</li>
         </ol>
       </details>
 
@@ -73,7 +73,7 @@
       <details id="older-copy" style="margin-bottom:20px"><summary><b>Part C: only if you were already using Ride Studio.</b> Add one file and do the update</summary>
         <p>New copies already have it, and <b>Check this step</b> says if yours doesn't. GitHub doesn't let an update add this kind of file, so you add it once.</p>
         <ol>
-          <li>In <b class="bc">Base Camp</b>, do the <b>Web Update</b> first if one is waiting.</li>
+          <li>In <b class="bc">Base Camp</b>, tap <b>Update</b> first if one is waiting.</li>
           <li>Copy the file: <button class="copy big" id="copy-uw">Copy the Update Worker file</button></li>
           <li>Open <a data-gh="new/main?filename=.github/workflows/update-worker.yml" href="https://github.com/" target="_blank" rel="noopener"><b>New file</b></a> in your copy on GitHub. Its name should already say <code>.github/workflows/update-worker.yml</code>. If not, type it: <span class="copyline"><code>.github/workflows/update-worker.yml</code><button class="copy" data-copy=".github/workflows/update-worker.yml">Copy</button></span>, then copy the file again.</li>
           <li>Tap in the big empty box and paste. Then <b>Commit changes…</b> → <b>Commit changes</b>.</li>
@@ -90,7 +90,7 @@
         <p class="ok g-done" id="done-s7" hidden>✓ One-tap updates are ready. Next: <a href="first-ride.html">your first ride</a>. Already riding? Back to <a class="bc" href="../admin.html">Base Camp</a>.</p>
       </div>
       <h2>Once a year</h2>
-      <p>Both run out after a year; your map and rides carry on as normal. For the GitHub token, Base Camp reminds you. For the Cloudflare key, put a reminder in your calendar: when it runs out, the Worker Update stops with a message and changes nothing. Make a new key (Part B, steps 1 to 6), then in your copy on GitHub: <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → the pencil beside <b>CLOUDFLARE_API_TOKEN</b>, paste it and save.</p>
+      <p>Both run out after a year; your map and rides carry on as normal. For the GitHub token, Base Camp reminds you. For the Cloudflare key, put a reminder in your calendar: when it runs out, an update stops with a message and changes nothing. Make a new key (Part B, steps 1 to 6), then in your copy on GitHub: <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → the pencil beside <b>CLOUDFLARE_API_TOKEN</b>, paste it and save.</p>
 
     <button class="ai" data-step="9">Ask an AI</button>
     </section>
@@ -101,9 +101,9 @@
 <div id="toast" class="toast" hidden></div>
 <script src="../settings.js"></script>
 <script src="../js/guide.js?v=202612310300"></script>
-<script src="../js/setup.js?v=202612310500"></script>
+<script src="../js/setup.js?v=202612310600"></script>
 <script src="../js/feedback.js?v=202612200946"></script>
-<script src="../js/app.js?v=202612310300"></script>
+<script src="../js/app.js?v=202612310600"></script>
 <script src="../js/feedback-button.js?v=202612310300"></script>
 </body>
 </html>

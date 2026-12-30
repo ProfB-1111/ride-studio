@@ -17,14 +17,15 @@ never reaches anyone.
    `worker` in `site/version.json` to the same number, and list what only the
    new Worker makes work in `workerNotes`. The website must keep working with
    the previous Worker: features that need the new one say so where they are
-   ("needs the latest Worker") instead of failing. Riders choose when to paste
-   it in, or tap Later.
+   ("needs the latest Worker") instead of failing. Riders without the
+   one-tap setup may take a while to finish that part.
 4. Push `main`, then publish: `git push origin main:release`.
 
-Riders' Base Camps then show "Update available" with a **Web Update** button
-(the notes) and, when the Worker changed, a **Web and Worker Update** button
-(the workerNotes). Choosing Web Update alone leaves a short "Worker Update
-available" note in Base Camp until they do it; the version line says so too. Changes under `.github/` can't be copied by the
+Riders' Base Camps then show "Update available" with one **Update** button and
+the notes (plus the workerNotes when the Worker changed). It does the website
+part and then the Worker's. Riders without the one-tap setup get the website
+part, then "One more step to finish the update". Never make riders tell the
+two parts apart: call both "update" everywhere they read. Changes under `.github/` can't be copied by the
 update (GitHub doesn't let workflows change workflows); avoid them, or say in
 the notes what to copy by hand. `.github/workflows/update-worker.yml` and its
 copy `site/guide/update-worker.yml.txt` (older copies add it from setup step 7)

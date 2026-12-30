@@ -1,8 +1,9 @@
 {
-  "version": "1.3.13",
+  "version": "1.3.14",
   "date": "2026-12-30",
   "worker": 4,
   "notes": [
+    "Updates are now one thing: one Update button that does everything needed, and a green Up to date when nothing is waiting.",
     "The gear on Studio now says Base Camp under it, and the setup guide shows the gear beside each step that opens it.",
     "The one-tap setup checks by itself whether you already have a GitHub token, and says if you can skip that part.",
     "Past rides: a page with a card for every finished ride, with its route, distance and dates. The Past rides button beside the ride's name replaces the drop-down menu.",
@@ -10,7 +11,7 @@
     "Setup guide: every step is now in an order where nothing you copied gets lost before you paste it."
   ],
   "workerNotes": [
-    "One-tap updates: a one-time setup of about 15 minutes, and you never paste code again. Tap Web and Worker Update, reload, and Base Camp takes you to the steps.",
+    "One-tap updates: a one-time setup of about 15 minutes, and you never paste code again. Base Camp takes you to the steps.",
     "Messages: family and friends can write to you and each other on the live map, no account needed. You can write to everyone, and delete any message in Base Camp.",
     "Kudos: a button for followers, counted for each day.",
     "Your thoughts on the day: write them on Ride Studio's home, under today's card. Followers read them among the messages.",

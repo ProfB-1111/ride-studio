@@ -223,18 +223,12 @@
   // ---------- Update waiting: a small badge on every page ----------
   // Only for the rider (signed in to Base Camp on this device), never in the
   // followers' app, and not on Base Camp itself (it shows the full card).
-  // One colour per kind: Web Update (blue), Worker Update (amber), Web and
-  // Worker Update (purple). Tapping it opens Base Camp at that card.
+  // Tapping it opens Base Camp, where the card does whatever is waiting.
   const KIT_RELEASE = "https://raw.githubusercontent.com/ProfB-1111/ride-studio/release/site/version.json";
   const newer = (x, y) => {
     const a = String(x).split(".").map(Number), b = String(y).split(".").map(Number);
     for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
     return false;
-  };
-  const BADGES = {
-    web: "Web Update available",
-    worker: "Worker Update waiting",
-    both: "Web and Worker Update available",
   };
   function updateBadge() {
     const ls = { get: (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
@@ -250,16 +244,14 @@
       ["1 week", () => Date.now() + 7 * 86400e3],
     ];
     const show = (which, worker, tag) => {
-      if (!BADGES[which]) return;
+      if (!which) return;
       const id = `${which}:${tag}`, [hidId, until] = ls.get(HIDE_KEY).split("|");
       if (hidId === id && Date.now() < Number(until)) return;
       const bar = document.createElement("div");
-      bar.className = `rs-update-badge ${which}`;
-      bar.innerHTML = `<a class="rs-ub-open" href="${base}admin.html"><span aria-hidden="true">●</span> ${BADGES[which]} <b>Open ›</b></a>
+      bar.className = "rs-update-badge";
+      bar.innerHTML = `<a class="rs-ub-open" href="${base}admin.html"><span aria-hidden="true">●</span> Update available <b>Open ›</b></a>
         <button type="button" class="rs-ub-hide" aria-haspopup="true" aria-expanded="false">Hide ▾</button>
         <div class="rs-ub-menu" role="menu" hidden><p>Hide this for</p>${HIDES.map(([t], i) => `<button type="button" role="menuitem" data-i="${i}">${t}</button>`).join("")}</div>`;
-      // The Worker Update alone opens straight at its steps.
-      if (which === "worker") bar.querySelector(".rs-ub-open").addEventListener("click", () => ls.set("rs.wantWorker", String(worker)));
       const btn = bar.querySelector(".rs-ub-hide"), menu = bar.querySelector(".rs-ub-menu");
       const toggle = (open) => { menu.hidden = !open; btn.setAttribute("aria-expanded", String(open)); };
       btn.addEventListener("click", (e) => { e.stopPropagation(); toggle(menu.hidden); });
@@ -303,9 +295,7 @@
     .rs-update-badge .rs-ub-menu p { margin: 2px 8px 4px; color: #a9b8b1; font: 500 12px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; }
     .rs-update-badge .rs-ub-menu button { margin: 0; padding: 9px 10px; border: 0; border-radius: 7px; background: transparent; color: #e6e9e7; text-align: left; font: 500 14px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; cursor: pointer; }
     .rs-update-badge .rs-ub-menu button:hover { background: rgba(255,255,255,.08); }
-    .rs-update-badge.web { --rs-ub-dot: #4a7be0; background: #14213d; color: #9dbcff; border-color: #4a7be0; }
-    .rs-update-badge.worker { --rs-ub-dot: #e0a43a; background: #2a2110; color: #f3c56b; border-color: #e0a43a; }
-    .rs-update-badge.both { --rs-ub-dot: #9a6ee6; background: #261a3a; color: #cdb2ff; border-color: #9a6ee6; }
+    .rs-update-badge { --rs-ub-dot: #4a7be0; background: #14213d; color: #9dbcff; border-color: #4a7be0; }
     html.rs-update-waiting:not(.rs-tabbed) body { padding-bottom: 30px !important; }
     html.rs-tabbed.rs-update-waiting { --rs-tabs-h: calc(86px + env(safe-area-inset-bottom, 0px)); }
     html.rs-tabbed.rs-update-waiting .rs-tabs { padding-top: 30px; }
