@@ -265,7 +265,7 @@
       if (album.length > 40 && !/[-_]/.test(album)) {
         try {
           const c = (await getJson(`${worker}/config`)).body || {};
-          if ((Number(c.workerVersion) || 0) < 3) return say("warn", "! Your Worker needs the latest Worker Update", 'This kind of iCloud link is new to Ride Studio 1.2.6, and your Worker doesn\'t know it yet. In Base Camp, do the <b>Worker Update</b> (<a href="updating.html">Updating Ride Studio</a>), then check again.');
+          if ((Number(c.workerVersion) || 0) < 3) return say("warn", "! Your Worker needs the latest Worker Update", 'This kind of iCloud link is new to Ride Studio 1.2.6, and your Worker doesn\'t know it yet. In <b class="bc">Base Camp</b>, do the <b>Worker Update</b> (<a href="updating.html">Updating Ride Studio</a>), then check again.');
         } catch (e) { /* the album check below says what's wrong */ }
       }
       let b;
@@ -344,6 +344,67 @@
     const when = b.tokenExpires ? new Date(b.tokenExpires).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
     c.ok(`GitHub accepts the token for this copy.${when ? ` It expires ${when}; Base Camp reminds you 30 days before.` : ""}`);
     if (await checkCloudflareKey(worker, pw, repo) && done) done.hidden = false;
+  }
+
+  // Part A, by itself when the page opens: is a working token already there?
+  // Works with every Worker since 1.0. Asking GitHub for the last map build
+  // shows a missing or expired token, but any valid token may read a public
+  // copy. Only starting a job shows that it may do that: "Get Ride Studio
+  // updates", which stops at once when the copy already has the latest version
+  // (so it's only started then).
+  const KIT_RELEASE = "https://raw.githubusercontent.com/ProfB-1111/ride-studio/release/site/version.json";
+  let tokenCheck = 0;
+  async function autoToken(again) {
+    const w = where(), box = $("token-auto");
+    if (!box || !w.own) return;
+    const mine = ++tokenCheck, LINK = '<a class="bc" href="../admin.html">Base Camp</a>';
+    const show = (cls, short, title, text = "") => {
+      if (mine !== tokenCheck) return;
+      box.hidden = false;
+      const li = box.querySelector("li");
+      li.className = cls;
+      li.querySelector(".t").textContent = title;
+      li.querySelector(".fix").innerHTML = text;
+      $("token-short").innerHTML = short;
+      $("token-again").hidden = !cls || cls === "ok";
+      $("part-a-steps").open = cls !== "ok";
+    };
+    const needed = (why, text) => show("warn", `<b>You need this part:</b> ${why}.`, `Part A is needed: ${why}.`, text);
+    const unsure = (text) => show("warn", `Couldn't check yet: <a href="#part-a">see why</a>.`, "Couldn't check yet whether you already have a token", text);
+    let pw = "", api = "";
+    try { pw = localStorage.getItem("admin.pw") || ""; api = localStorage.getItem("admin.api") || ""; } catch (e) { /* fine */ }
+    const worker = (window.TRACKER_SETTINGS?.workerUrl || api || workerUrl() || "").replace(/\/+$/, "");
+    if (!pw || !worker) return unsure(`Sign in on ${LINK} on this device, then open this page again.`);
+    show("", "Checking if you already have one…", "Checking if you already have a token…");
+    const repo = `${w.user}/${w.repo}`, auth = { Authorization: `Bearer ${pw}` };
+    const offline = () => unsure("Couldn't reach your Worker. Check your signal, then tap Check again.");
+    const expired = () => needed("your old token has expired or was deleted", "Follow the steps below. In step 5, <code>GITHUB_TOKEN</code> is already in the list: edit it and paste the new token as its value, then <b>Deploy</b>.");
+    const noPermission = () => needed("your token can't start jobs in this copy", `You can fix the one you have. On GitHub, open <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener"><b>your tokens</b></a> → your Ride Studio token → <b>Edit</b>. Check <b>Repository access</b> (step 2) and <b>Actions: Read and write</b> (step 3), then save. Nothing changes in Cloudflare. Then tap Check again.`);
+    let r;
+    try { r = await getJson(`${worker}/admin/build-maps?repo=${encodeURIComponent(repo)}`, { headers: auth }); } catch (e) { return offline(); }
+    const b = r.body || {}, err = String(b.error || "");
+    if (r.status === 401) return unsure(`Your Worker didn't accept the password saved on this device. Sign in on ${LINK} again, then open this page again.`);
+    if (r.status === 501) return needed("you don't have a token yet", "Follow the steps below.");
+    if (b.tokenProblem) return expired();
+    if (!r.ok && /40[34]/.test(err)) return noPermission();
+    if (!r.ok) return unsure("Your Worker couldn't ask GitHub just now. Tap Check again in a minute.");
+    const when = b.tokenExpires ? new Date(b.tokenExpires).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+    const done = () => show("ok", '✓ <b>Done already.</b> Go to <a href="#part-b">Part B</a>.', "✓ Part A is done: your token works", `${when ? `It expires ${when}. ` : ""}Go to <a href="#part-b">Part B</a>.`);
+    const KEY = "guide.tokenOk", id = `${repo} ${b.tokenExpires || ""}`; // once a day is enough
+    try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); if (!again && s.id === id && Date.now() - s.t < 864e5) return done(); } catch (e) { /* fine */ }
+    let have, latest;
+    try { [have, latest] = (await Promise.all([getJson(`${SITE}version.json?t=${Date.now()}`), getJson(`${KIT_RELEASE}?t=${Date.now()}`)])).map((x) => x.body?.version); } catch (e) { /* below */ }
+    if (!have || !latest) return unsure("You have a token, but the last part of the check needs a better signal. Tap Check again.");
+    if (have !== latest) return unsure(`You have a token. Do the <b>Web Update</b> in ${LINK} first, then open this page again: it checks the rest.`);
+    try { r = await getJson(`${worker}/admin/update`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ repo }) }); } catch (e) { return offline(); }
+    if (r.ok) {
+      try { localStorage.setItem(KEY, JSON.stringify({ id, t: Date.now() })); } catch (e) { /* private mode */ }
+      return done();
+    }
+    const why = String(r.body?.error || "");
+    if (/didn't accept the token/.test(why)) return expired();
+    if (/can't run|40[34]/.test(why)) return noPermission();
+    unsure("Your Worker couldn't ask GitHub just now. Tap Check again in a minute.");
   }
 
   // Part B: starts the copy's "Update Worker" workflow with "Only check, change
@@ -685,21 +746,21 @@ I'll attach a screenshot of what I see. What exactly should I click or type next
     if (ph === "drive") out.push(`<h3>Photos → Google Drive folder</h3><ol>
       ${c.googleMapsKey || c.googleDriveKey ? "" : `<li>Make a Google key for Drive (no card needed): <a href="map.html" data-go="s3" data-maps="free">step 3</a>. Then ${CF}: add ${v("GOOGLE_DRIVE_KEY", "Text")} and <b>Deploy</b>.</li>`}
       <li>Make a Google Drive folder shared with <b>Anyone with the link</b> (<a href="first-ride.html" data-go="s7">step 8</a>).</li>
-      <li>Base Camp → the ride → <b>Photo folder</b>: paste the folder's link, <b>Save</b>. Each ride can have its own.</li></ol>`);
+      <li><b class="bc">Base Camp</b> → the ride → <b>Photo folder</b>: paste the folder's link, <b>Save</b>. Each ride can have its own.</li></ol>`);
     if (ph === "icloud") out.push(`<h3>Photos → iCloud Shared Album (beta)</h3><ol>
       <li>In Photos: the album → <b>⋯</b> → <b>Manage Shared Album</b> → <b>Sharing Options</b> → <b>Anyone with the link</b> → <b>Copy Album Link</b> (older iPhones: People → Public Website). <a href="first-ride.html" data-go="s7">Details in step 8</a>.</li>
-      <li>Base Camp → the ride → <b>Photo folder</b>: paste the album link, <b>Save</b>. Nothing to change in Cloudflare.</li></ol>`);
+      <li><b class="bc">Base Camp</b> → the ride → <b>Photo folder</b>: paste the album link, <b>Save</b>. Nothing to change in Cloudflare.</li></ol>`);
     const rw = c.rwgps && c.rwgps !== "off";
     if (at === "garmin") out.push(`<h3>Recorded tracks → Garmin Connect</h3><ol>
       <li>Garmin Connect (on a computer) → Settings → <b>Personal API</b> → <b>Create Key</b>; copy it. <a href="recorded-tracks.html" data-go="autotrack" data-autosrc="garmin">Details</a>.</li>
-      <li>${CF}: add ${v("GARMIN_CONNECT_KEY", "Secret")}. Paste the key into the Value box before copying the name.${rw ? ` To stop Ride with GPS: Base Camp → a ride → <b>Disconnect Ride with GPS</b>, then <span class="remove">delete</span> ${v("RWGPS_API_KEY")}, ${v("RWGPS_CLIENT_ID")}, ${v("RWGPS_CLIENT_SECRET")}, ${v("RWGPS_API_SECRET")}. (Keeping both is fine too: the same ride just arrives twice and replaces itself.)` : ""}</li>
-      <li><b>Deploy</b>, then open Base Camp: it checks Garmin and adds rides from the last 30 days.</li></ol>`);
+      <li>${CF}: add ${v("GARMIN_CONNECT_KEY", "Secret")}. Paste the key into the Value box before copying the name.${rw ? ` To stop Ride with GPS: <b class="bc">Base Camp</b> → a ride → <b>Disconnect Ride with GPS</b>, then <span class="remove">delete</span> ${v("RWGPS_API_KEY")}, ${v("RWGPS_CLIENT_ID")}, ${v("RWGPS_CLIENT_SECRET")}, ${v("RWGPS_API_SECRET")}. (Keeping both is fine too: the same ride just arrives twice and replaces itself.)` : ""}</li>
+      <li><b>Deploy</b>, then open <b class="bc">Base Camp</b>: it checks Garmin and adds rides from the last 30 days.</li></ol>`);
     if (at === "rwgps") out.push(`<h3>Recorded tracks → Ride with GPS</h3><ol>
       <li>Ride with GPS account, Garmin Connect → Connected Apps → Ride with GPS, and your own API client: <a href="recorded-tracks.html" data-go="autotrack" data-autosrc="rwgps">the Ride with GPS steps</a> (four values into Cloudflare).</li>
       ${c.garminConnect ? `<li>${CF}: <span class="remove">delete</span> ${v("GARMIN_CONNECT_KEY")} (or keep it; the same ride just arrives twice and replaces itself).</li>` : ""}
-      <li><b>Deploy</b>, then Base Camp → a ride → <b>Connect Ride with GPS</b>.</li></ol>`);
+      <li><b>Deploy</b>, then <b class="bc">Base Camp</b> → a ride → <b>Connect Ride with GPS</b>.</li></ol>`);
     if (at === "off") out.push(`<h3>Recorded tracks → off</h3><ol>
-      ${rw ? `<li>Base Camp → a ride → <b>Disconnect Ride with GPS</b>.</li>` : ""}
+      ${rw ? `<li><b class="bc">Base Camp</b> → a ride → <b>Disconnect Ride with GPS</b>.</li>` : ""}
       <li>${CF}: <span class="remove">delete</span> ${[c.garminConnect && v("GARMIN_CONNECT_KEY"), rw && `${v("RWGPS_API_KEY")}, ${v("RWGPS_CLIENT_ID")}, ${v("RWGPS_CLIENT_SECRET")}, ${v("RWGPS_API_SECRET")}`].filter(Boolean).join(", ") || "nothing: it's already off"}, then <b>Deploy</b>. Tracks already added stay.</li></ol>`);
     const box = $("ch-recipe");
     box.innerHTML = out.length ? out.join("") + `<p><button id="ch-check" type="button" class="primary">Check everything</button> <span class="hint">runs the setup checks on your Ride Studio (step 6)</span></p>` : (chCfg ? `<p class="hint">Pick what to change in the right-hand column.</p>` : "");
@@ -779,6 +840,8 @@ I'll attach a screenshot of what I see. What exactly should I click or type next
     $("check-s4")?.addEventListener("click", () => runChecks(4));
     $("check-s5")?.addEventListener("click", () => runChecks(5));
     $("check-token")?.addEventListener("click", () => checkToken());
+    $("token-again")?.addEventListener("click", () => autoToken(true));
+    autoToken();
     document.querySelectorAll('input[name="albumhow"]').forEach((r) => r.addEventListener("change", () => albumHow(r.value)));
     $("check-album")?.addEventListener("click", () => checkAlbum());
     refresh();
