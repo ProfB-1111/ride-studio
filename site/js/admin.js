@@ -280,7 +280,7 @@
 
   function showWorkerLater(el, mine) {
     el.classList.add("worker", "slim");
-    el.innerHTML = `<p class="hint" style="margin:0 0 6px"><b>Worker Update available</b> for version ${esc(mine.version)}: whenever suits you, about 2 minutes.</p>${workerList(mine) ? `<div class="hint">${workerList(mine)}</div>` : ""}<div class="row"><button id="btn-worker-show" type="button">Worker Update</button></div>`;
+    el.innerHTML = `<p class="hint" style="margin:0 0 6px"><b>Worker Update available</b> for version ${esc(mine.version)}: whenever suits you. ${needsSetup ? "The first time has a one-time setup (about 15 minutes); after that it's one tap" : oneTap ? "One tap, about a minute" : "About 2 minutes"}.</p>${workerList(mine) ? `<div class="hint">${workerList(mine)}</div>` : ""}<div class="row"><button id="btn-worker-show" type="button">Worker Update</button></div>`;
     el.hidden = false;
     $("btn-worker-show").addEventListener("click", () => { store.set("rs.wantWorker", String(mine.worker)); showWorkerStep(el, mine); });
   }
@@ -304,9 +304,9 @@
         <div class="row"><button id="btn-update" class="primary" type="button" data-kind="web">Web Update</button></div>
       </div>
       ${needsWorker ? `<div class="upd-part">
-        <h4>Worker Update <span class="tag two">${oneTap ? "by itself · about 1 more minute" : "plus a paste into Cloudflare · about 2 more minutes"}</span></h4>
+        <h4>Worker Update <span class="tag two">${oneTap ? "by itself · about 1 more minute" : needsSetup ? "plus a one-time setup · about 15 minutes" : "plus a paste into Cloudflare · about 2 more minutes"}</span></h4>
         ${wnotes.length ? `<b>Needs the Worker Update</b>${list(wnotes)}` : ""}
-        <p class="hint" style="margin:4px 0 0">Does the Web Update first, then ${oneTap ? "the Worker Update, with nothing to paste" : "shows the steps to paste the new Worker code"}. Skip it for now and everything else still works; it waits here for you.</p>
+        <p class="hint" style="margin:4px 0 0">Does the Web Update first, then ${oneTap ? "the Worker Update, with nothing to paste" : needsSetup ? "shows the one-time setup that makes every Worker Update after it one tap (or paste the code yourself, about 2 minutes)" : "shows the steps to paste the new Worker code"}. Skip it for now and everything else still works; it waits here for you.</p>
         <div class="row"><button id="btn-update-both" type="button" data-kind="both">Web and Worker Update</button></div>
       </div>` : workerBehind ? `<p class="hint">Your Worker Update from before is still waiting; it shows again after this.</p>` : ""}
       <p class="hint" id="update-msg" aria-live="polite"></p>
@@ -366,18 +366,21 @@
     const cf = name ? `https://dash.cloudflare.com/?to=/:account/workers/services/view/${encodeURIComponent(name)}/production` : "https://dash.cloudflare.com/";
     el.classList.add("worker");
     el.innerHTML = `<h3>Worker Update</h3>
-      <p class="hint" style="margin:0">Version ${esc(mine.version)} has new Worker code. Everything keeps working as before until you ${oneTap ? "update it (about a minute)" : "paste it in (about 2 minutes)"}.</p>
+      <p class="hint" style="margin:0">Version ${esc(mine.version)} has new Worker code. Everything keeps working as before until you ${oneTap ? "update it (about a minute)" : needsSetup ? "update it" : "paste it in (about 2 minutes)"}.</p>
       ${workerList(mine) ? `<b>What it adds</b>${workerList(mine)}` : ""}
-      ${oneTap ? `<div class="row" style="margin-top:8px"><button id="btn-worker-auto" class="primary" type="button">Update Worker</button> <span id="auto-msg" class="hint" aria-live="polite"></span></div><details><summary>Or paste it yourself</summary>` : ""}
+      ${oneTap ? `<div class="row" style="margin-top:8px"><button id="btn-worker-auto" class="primary" type="button">Update Worker</button> <span id="auto-msg" class="hint" aria-live="polite"></span></div><details><summary>Or paste it yourself</summary>` : needsSetup ? `<p style="margin:10px 0 0"><b>Set up one-tap updates now.</b> It takes about 15 minutes, once. It does this Worker Update too, and every one after it is a single tap, even on the road.</p>
+        <div class="row" style="margin-top:8px"><button id="btn-setup-tap" class="primary" type="button">Set up one-tap updates</button></div>
+        <details><summary>Or just paste the code this time (about 2 minutes)</summary>` : ""}
       <ol>
         <li><button id="btn-copy-worker" type="button">Copy the new Worker code</button> <span id="copy-msg" class="hint"></span><br>
           <span class="hint small">If copying doesn't work: ${MY_REPO ? `<a href="https://github.com/${MY_REPO}/blob/main/worker/worker.js" target="_blank" rel="noopener">open it on GitHub</a>, then the copy button above the code.` : "open worker/worker.js in your GitHub copy."}</span></li>
         <li><a href="${cf}" target="_blank" rel="noopener">Open your Worker in Cloudflare</a> → <b>Edit code</b>. Select all the old code (Ctrl+A, or long-press → Select all), paste, then <b>Deploy</b>.</li>
         <li><button id="btn-check-worker" type="button">Check</button> <span id="check-msg" class="hint"></span></li>
-      </ol>${oneTap ? "</details>" : ""}
+      </ol>${oneTap || needsSetup ? "</details>" : ""}
       <div class="row"><button id="btn-worker-later" type="button" class="small">Later</button></div>`;
     el.hidden = false;
     $("btn-worker-later").addEventListener("click", () => { store.del("rs.wantWorker"); showWorkerLater(el, mine); });
+    $("btn-setup-tap")?.addEventListener("click", () => location.assign("guide/one-tap.html#update"));
     $("btn-worker-auto")?.addEventListener("click", () => {
       $("btn-worker-auto").disabled = true;
       $("auto-msg").textContent = "Updating… about a minute.";
@@ -424,7 +427,7 @@
   // itself: it starts the copy's "Update Worker" GitHub workflow through the
   // Worker and shows how it went. The buttons show once that has worked
   // (step 7's check counts); until then the paste steps are used.
-  let oneTap = false, wuTimer = null, wuWait = null; // wuWait: {after, since, undo, done} a run we asked for
+  let oneTap = false, needsSetup = false, wuTimer = null, wuWait = null; // wuWait: {after, since, undo, done} a run we asked for
   const wuUndo = (run) => /^undo/i.test(run?.title || "");
   const wuLink = () => ghLink("update-worker.yml", "Open it on GitHub");
   const WU_SETUP = 'One tap instead of pasting code: <a href="guide/one-tap.html">set it up</a> (about 15 minutes, once).';
@@ -441,17 +444,18 @@
   async function checkWorkerRun() {
     clearTimeout(wuTimer);
     if (!state.pw) return;
+    needsSetup = false;
     let run;
     try { run = await api("GET", "/admin/update-worker", undefined, { repo: MY_REPO }); } catch (e) {
       // No signal, or Cloudflare is just switching to the new code: ask again.
       if (wuWait && e.status !== 404 && Date.now() - wuWait.since < 15 * 60000) return wuLater();
-      if (!wuWait) return wuShow(WU_SETUP, "none");
+      if (!wuWait) { needsSetup = e.status === 404; return wuShow(WU_SETUP, "none"); }
       wuShow(`${e.status === 404 ? "The older Worker is back. It can't show results here, so check that it finished." : "Couldn't see how it went."} ${wuLink()}.`, "none");
       oneTap = false;
       return wuEnd(false);
     }
     if (run.tokenProblem) { oneTap = false; wuShow(`The GitHub token has stopped working, so start it there: tap <b>Run workflow</b>. ${wuLink()}.`, "none"); return wuEnd(false); }
-    if (["off", "missing", "none"].includes(run.status) && !wuWait) { oneTap = false; return wuShow(WU_SETUP, "none"); }
+    if (["off", "missing", "none"].includes(run.status) && !wuWait) { oneTap = false; needsSetup = true; return wuShow(WU_SETUP, "none"); }
     const starting = wuWait && (run.id || 0) === wuWait.after;
     if (starting || run.status !== "completed") {
       if (Date.now() - (wuWait ? wuWait.since : Date.parse(run.created)) > 15 * 60000) { wuShow(`Not finished after 15 minutes. ${wuLink()}.`); return wuEnd(false); }

@@ -353,7 +353,7 @@
     const actions = `<a href="https://github.com/${repo}/actions/workflows/update-worker.yml" target="_blank" rel="noopener">See it on GitHub</a>`;
     const auth = { Authorization: `Bearer ${pw}` };
     const status = () => getJson(`${worker}/admin/update-worker?repo=${encodeURIComponent(repo)}`, { headers: auth });
-    const older = (text) => { c.warn(`${text} <a href="#older-copy">Add one file</a> above has the steps.`, true); const d = $("older-copy"); if (d) d.open = true; return false; };
+    const older = (text) => { c.warn(`${text} <a href="#older-copy">Part C</a> above has the steps.`, true); const d = $("older-copy"); if (d) d.open = true; return false; };
     let r;
     try { r = await status(); } catch (e) { c.warn("Couldn't reach your Worker just now. Check your signal and try again."); return false; }
     if (r.status === 404) return older("Your Worker's code is from before this step existed, so the first update starts on GitHub.");
@@ -757,6 +757,15 @@ I'll attach a screenshot of what I see. What exactly should I click or type next
         toast("Couldn't load the Worker code. Open this guide on your own copy (step 1).");
       }
     });
+    // From Base Camp's Worker Update: open the existing rider's order and Part C.
+    const openParts = () => {
+      const id = location.hash.slice(1), parts = id === "update" ? ["update", "older-copy"] : id === "older-copy" ? [id] : [];
+      if (!$("older-copy") || !parts.length) return;
+      parts.forEach((p) => { $(p).open = true; });
+      $(id).scrollIntoView();
+    };
+    openParts();
+    addEventListener("hashchange", openParts);
     $("copy-uw")?.addEventListener("click", async () => {
       try {
         const file = await (await fetch(`${SITE}guide/update-worker.yml.txt`, { cache: "no-store" })).text();

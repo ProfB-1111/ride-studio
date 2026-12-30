@@ -67,3 +67,4 @@
 dialog.zoom { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; background: rgba(5, 10, 8, .96); }
 dialog.zoom img { width: 100%; height: 100%; object-fit: contain; display: block; cursor: zoom-out; }
 @media (max-width: 760px) { .tgrid { grid-template-columns: minmax(0, 1fr); } .shots img { max-height: 60vh; } }
+.guide :is(h2, h3, details)[id] { scroll-margin-top: 72px; } /* clear of the phone menu bar */
