@@ -24,7 +24,7 @@ I'm following the setup guide on my own site (pages in `site/guide/`), with numb
    - map: `https://<username>.github.io/<repo>/site/`
    - admin (password protected): `.../site/admin.html`
    - photo album: `.../site/album.html`
-   - setup guide: `.../site/guide/` (steps 1–7, One-tap maps and updates (strongly recommended; step 5 already includes it), Optional pages, Information pages)
+   - setup guide: `.../site/guide/` (steps 1–7, One-tap maps and updates (recommended; step 5 already includes it), Optional pages, Information pages)
 4. **The website settings.** The file `site/settings.js` in my repository holds the Worker's address and my MapShare name (used only for the "Garmin MapShare" backup link on my map). "Set up Ride Studio" writes it for me.
 5. **Google (for photos, and optionally the map).** Photos come from a Google Drive folder shared as "Anyone with the link" (or from an iCloud Shared Album, beta, which needs no Google key: see below). Reading it needs a Google Cloud API key with the Google Drive API enabled, restricted to my website (`https://<username>.github.io/*`). No card is needed for this.
 6. **The map.** I choose one:

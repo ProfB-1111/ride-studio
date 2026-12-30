@@ -866,7 +866,21 @@ I'll attach a screenshot of what I see. What exactly should I click or type next
       }
     });
     // From Base Camp's "Finish the update": open the existing rider's order and Part C.
+    // One-tap maps and updates: by one tap or by hand. A link to a part of the
+    // one-tap steps always shows them.
+    const updates = (how) => {
+      const r = document.querySelector(`input[name="updhow"][value="${how}"]`);
+      if (!r) return;
+      r.checked = true;
+      document.body.classList.toggle("up-hand-on", how === "hand");
+    };
+    document.querySelectorAll('input[name="updhow"]').forEach((r) => {
+      r.addEventListener("change", () => updates(r.value));
+      r.closest(".opt").addEventListener("click", () => updates(r.value));
+    });
+    updates(document.querySelector('input[name="updhow"]:checked')?.value); // a browser may restore the last pick
     const openParts = () => {
+      if (location.hash) updates("tap");
       const id = location.hash.slice(1), parts = id === "update" ? ["update", "older-copy"] : id === "older-copy" ? [id] : [];
       if (!$("older-copy") || !parts.length) return;
       parts.forEach((p) => { $(p).open = true; });

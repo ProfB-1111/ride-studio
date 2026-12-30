@@ -20,7 +20,7 @@
       ["first-ride.html", "Your first ride", 7],
     ]],
     // Step 5 already does this; the page is for copies set up by hand or earlier.
-    ["Strongly recommended", [
+    ["Recommended", [
       ["one-tap.html", "One-tap maps and updates"],
     ]],
     ["Optional", [

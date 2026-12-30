@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>One-tap maps and updates · Ride Studio guide</title>
-<link rel="stylesheet" href="../css/setup.css?v=202612311300" />
+<link rel="stylesheet" href="../css/setup.css?v=202612311500" />
 <link rel="stylesheet" href="../css/guide.css?v=202612310500" />
 <link rel="manifest" href="../app.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
@@ -18,12 +18,48 @@
 <div class="g-shell">
   <aside class="g-side" id="g-side"></aside>
   <main class="guide g-main">
-    <p class="g-crumb">Strongly recommended</p>
+    <p class="g-crumb">Recommended</p>
     <h1>One-tap maps and updates</h1>
     <section class="step">
-      <p>With this, <b>Base Camp</b> updates everything with one tap, and the planner's <b>Build maps now</b> starts by itself. Allow about 15 minutes, once; a phone works too.</p>
-      <p><b>Did GitHub finish your setup (<a href="connect.html">step 5</a>)? Then you already have this, and there's nothing to do here.</b></p>
-      <p><b>Set up by hand, or before step 5 did it? We strongly recommend doing this now.</b> Without it, those buttons send you to GitHub, and you paste new Worker code into Cloudflare yourself, which needs a computer. With it, you can update from your phone, even in the middle of a ride.</p>
+      <p><b>Did GitHub finish your setup (<a href="connect.html">step 5</a>)? Then you already have one-tap updates, and there's nothing to do here.</b></p>
+      <p>Set up by hand, or before step 5 did it? Now and then there's a new version of Ride Studio. Here's how an update goes each way. Pick one to see its steps.</p>
+      <div class="choice">
+        <div class="opt"><input type="radio" name="updhow" value="tap" id="upd-tap" checked />
+          <div><label for="upd-tap"><b>One tap</b> (recommended)</label>
+            <ul>
+              <li>Base Camp says <b>Update available</b>. Tap <b>Update</b>.</li>
+              <li>Leave the page open for 2 or 3 minutes, then reload.</li>
+              <li><b>Basically, a little more work now, and a lot less later.</b></li>
+            </ul>
+            <p class="hint">Works from your phone, even in the middle of a ride. About 15 minutes to set up, once, and two keys to renew once a year. The planner's <b>Build maps now</b> is one tap too.</p></div></div>
+        <div class="opt"><input type="radio" name="updhow" value="hand" id="upd-hand" />
+          <div><label for="upd-hand"><b>By hand</b></label>
+            <ul>
+              <li>Base Camp says <b>Update available</b>. Tap <b>Update</b>, and it gives you a link to GitHub.</li>
+              <li>On GitHub, start the update, wait about 2 minutes, then reload Base Camp.</li>
+              <li>If the Worker's code changed too, on a computer, copy the new Worker code (from GitHub) and paste it into Cloudflare, then deploy it.</li>
+              <li>Back in Base Camp, check that it worked.</li>
+              <li><b>Basically, a little less work now, and a lot more later.</b></li>
+            </ul>
+            <p class="hint">Nothing to set up. About 5 minutes for each update, and about 5 more at a computer when the Worker's code changed. That isn't every update.</p></div></div>
+      </div>
+
+      <div class="up-hand">
+        <h2>Each time there's an update</h2>
+        <p>Nothing to do now. When Base Camp says <b>Update available</b>:</p>
+        <ol>
+          <li>In <a class="bc" href="../admin.html">Base Camp</a>, tap <b>Update</b>, then the link to GitHub. It opens <a data-gh="actions/workflows/update.yml" href="https://github.com/" target="_blank" rel="noopener"><b>Get Ride Studio updates</b></a>.</li>
+          <li>Tap <b>Run workflow</b>, then the green <b>Run workflow</b> in the box that opens. Wait for the green check mark (you may need to refresh).</li>
+          <li>Wait another minute, then reload Base Camp. If it says <b>✅ Up to date</b> under <b>Tools and settings</b>, you're done.</li>
+          <li>If it says <b>One more step to finish the update</b>, the Worker's code changed. On a computer, open <a data-gh="blob/main/worker/worker.js" href="https://github.com/" target="_blank" rel="noopener"><b>the new Worker code</b></a> in your copy on GitHub, and click the copy button above the code. (Base Camp has a <b>Copy the new Worker code</b> button too, under <b>Or just paste the code this time</b>. It's the same code.)</li>
+          <li>In <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Cloudflare</a>, open your Worker → <b>Edit code</b>. Select all the old code, paste the new code over it, then <b>Deploy</b>.</li>
+          <li>Back in Base Camp, open <b>Or just paste the code this time</b> and tap <b>Check</b>.</li>
+        </ol>
+        <p>Until you do the Worker's part, everything works as before, without the features that need it. The planner's <b>Build maps now</b> also sends you to GitHub.</p>
+        <p>You can come back and set up one-tap updates any time.</p>
+      </div>
+
+      <div class="up-tap">
       <p class="aside"><b>Paste each thing before you copy the next one.</b> A new copy replaces the last, and both keys below are shown only once. The steps are in the order that keeps them safe.</p>
 
       <details id="update" style="margin:14px 0 20px"><summary><b>Already using Ride Studio?</b> Your order to finish this update</summary>
@@ -91,6 +127,7 @@
       </div>
       <h2 id="yearly">Once a year</h2>
       <p>Both run out after a year; your map and rides carry on as normal. For the GitHub token, Base Camp reminds you: make a new one and put it on your Worker (Part A, all steps). For the Cloudflare key, put a reminder in your calendar: when it runs out, an update stops with a message and changes nothing. Make a new key (Part B, steps 1 to 6), then in your copy on GitHub: <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → the pencil beside <b>CLOUDFLARE_API_TOKEN</b>, paste it and save.</p>
+      </div>
 
     <button class="ai" data-step="9">Ask an AI</button>
     </section>
@@ -100,8 +137,8 @@
 </div>
 <div id="toast" class="toast" hidden></div>
 <script src="../settings.js"></script>
-<script src="../js/guide.js?v=202612311400"></script>
-<script src="../js/setup.js?v=202612311300"></script>
+<script src="../js/guide.js?v=202612311500"></script>
+<script src="../js/setup.js?v=202612311500"></script>
 <script src="../js/feedback.js?v=202612200946"></script>
 <script src="../js/app.js?v=202612310600"></script>
 <script src="../js/feedback-button.js?v=202612310300"></script>
