@@ -69,7 +69,7 @@ const asJson = (method, body) => ({ method, headers: { "Content-Type": "applicat
 // A Worker that already does something else must never be replaced.
 async function refuseOtherWorkers(name) {
   const code = await (await cf(name, "/content/v2")).text();
-  if (!/Hello,? World/i.test(code) && !/Ride Studio/.test(code)) throw new Stop(`The Worker "${name}" already has other code in it, so nothing was changed. Make a new one for Ride Studio (setup guide, step 4).`);
+  if (!/Hello,? World/i.test(code) && !/^ \* Ride Studio — Cloudflare Worker/m.test(code)) throw new Stop(`The Worker "${name}" already has other code in it, so nothing was changed. Make a new one for Ride Studio (setup guide, step 4).`);
 }
 
 // The settings this run brings, and the ones it replaces.
