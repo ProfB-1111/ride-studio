@@ -93,13 +93,12 @@
     return w;
   }
   // Keep the bubble on screen: open it leftwards when the ? is near the right edge.
+  // Set once, never by way of 0: a box that sticks out for a moment widens a
+  // phone's page, everything shifts, and the tap lands on a link behind the box.
   function place(w) {
-    const pop = w.querySelector(".qa-pop");
-    pop.style.left = "0px";
-    const r = w.getBoundingClientRect();
-    const width = Math.min(300, innerWidth * 0.85);
-    const over = r.left + width + 8 - innerWidth;
-    if (over > 0) pop.style.left = `${-Math.min(over, r.left - 8)}px`;
+    const page = document.documentElement.clientWidth, left = w.getBoundingClientRect().left;
+    const over = left + Math.min(300, page * 0.85) + 8 - page;
+    w.querySelector(".qa-pop").style.left = `${over > 0 ? -Math.min(over, left - 8) : 0}px`;
   }
   const own = (el) => [...el.childNodes].filter((c) => !(c.classList && c.classList.contains("qa-wrap"))).map((c) => c.textContent).join("").trim();
 
@@ -115,7 +114,29 @@
     }
   }
 
-  const close = () => document.querySelectorAll(".qa-wrap.open").forEach((x) => x.classList.remove("open"));
+  const close = (which = ".qa-wrap.open, .qwrap.open") => document.querySelectorAll(which).forEach((x) => x.classList.remove("open")); // .qwrap: the Workshop's Send buttons
+
+  // While a box is open, a tap outside it only closes it: nothing behind it (a
+  // link, the tab bar, the map) hears that tap. Scrolling and pinching the page
+  // are the browser's own and carry on. Another ? opens straight away. On
+  // window, so it comes before every other listener.
+  let eat = false, timer;
+  const eats = (e) => {
+    if (!e.isTrusted) return;
+    if (e.type === "pointerdown" && e.isPrimary) {
+      clearTimeout(timer);
+      eat = !!document.querySelector(".qa-wrap.open, .qwrap.open") && !(e.target.closest && e.target.closest(".qa-btn, .qa-pop, .qtip, .qpop"));
+    }
+    if (!eat) return;
+    e.stopImmediatePropagation();
+    // mousedown: no focus (keyboard) and no drop-down either. A press on the page's own scroll bar is left alone.
+    if (/^(mousedown|click|dblclick|contextmenu)$/.test(e.type) && e.target !== document.documentElement) e.preventDefault();
+    if (e.type === "pointerup") close(); // a scroll ends in pointercancel: the box stays
+    if (e.type === "pointerup" || e.type === "touchend") { clearTimeout(timer); timer = setTimeout(() => (eat = false), 500); } // the click comes just after
+  };
+  for (const t of ["pointerdown", "pointermove", "pointerup", "pointercancel", "touchstart", "touchmove", "touchend", "touchcancel"]) addEventListener(t, eats, { capture: true, passive: true });
+  for (const t of ["mousedown", "mouseup", "click", "dblclick", "contextmenu"]) addEventListener(t, eats, true);
+
   // Capture phase: the ? may sit inside a card link, a summary or a label; tapping it only opens the bubble.
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest(".qa-btn");
@@ -135,7 +156,7 @@
       if (a) location.href = a.href;
       return;
     }
-    close();
+    close(e.target.closest && e.target.closest(".qwrap") ? ".qa-wrap.open" : undefined); // those ? open and close by themselves
   }, true);
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") return close();
