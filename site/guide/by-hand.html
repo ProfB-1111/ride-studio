@@ -24,12 +24,12 @@
     <p>The long way round, for when <a href="connect.html">step 5</a> of the setup won't work for you. It takes about 30 minutes and does the same as steps 4 and 5, except <a href="one-tap.html">one-tap updates</a>.</p>
     <h2 id="cloudflare">In Cloudflare</h2>
     <ol>
-      <li>Make a free account at <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">dash.cloudflare.com</a>.</li>
-      <li><b>Create the Worker:</b> left menu <b>Workers &amp; Pages</b> (under Compute) → <b>Create</b> → <b>Start with Hello World</b>. Name it <code>ride-studio</code> → <b>Deploy</b>.</li>
+      <li>Make a free account at <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">dash.cloudflare.com</a>, or sign in if you have one.</li>
+      <li><b>Make a new Worker:</b> left menu <b>Workers &amp; Pages</b> (under Compute) → <b>Create</b> → <b>Start with Hello World</b> (Cloudflare's name for an empty Worker). Name it <code>ride-studio</code> → <b>Deploy</b>.</li>
       <li><b>Paste the code:</b> click <b>Edit code</b>. Click inside the code, select everything (Ctrl+A or ⌘A), delete it, and paste this instead:<br />
         <button class="copy big" id="copy-worker">Copy the Worker code</button> <span id="worker-size" class="hint"></span><br />
         Then click <b>Deploy</b> (top right).</li>
-      <li><b>Make storage:</b> left menu <b>Storage &amp; Databases</b> → <b>Workers KV</b> → <b>Create</b>. Name it <code>rides</code> → <b>Create</b>.</li>
+      <li><b>Make a new storage:</b> left menu <b>Storage &amp; Databases</b> → <b>Workers KV</b> → <b>Create</b>. Name it <code>rides</code> → <b>Create</b>.</li>
       <li><b>Connect the storage:</b> Workers &amp; Pages → your Worker → <b>Settings</b> (top row) → <b>Bindings</b> → <b>Add binding</b>. In the pop-up, pick <b>KV namespace</b> → <b>Add Binding</b>. On the next screen:
           <ul>
             <li><b>Variable name:</b> <span class="copyline"><code>RIDES</code><button class="copy" data-copy="RIDES">Copy</button></span> (exactly, in capitals)</li>
