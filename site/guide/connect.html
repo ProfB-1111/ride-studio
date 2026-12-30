@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Let GitHub finish the setup · Ride Studio guide</title>
-<link rel="stylesheet" href="../css/setup.css?v=202612210400" />
+<link rel="stylesheet" href="../css/setup.css?v=202612311200" />
 <link rel="stylesheet" href="../css/guide.css?v=202612310500" />
 <link rel="manifest" href="../app.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
@@ -21,53 +21,127 @@
     <p class="g-crumb">Setup · step 5</p>
     <h1><span class="n">5</span> Let GitHub finish the setup</h1>
     <section class="step">
-    <p>You save two keys, a password and your settings in your copy on GitHub. Then one tap puts Ride Studio's code into your Worker, connects the storage and your website, and turns on one-tap updates.</p>
-    <p class="aside"><b>Paste each thing before you copy the next one.</b> A new copy replaces the last, and both keys are shown only once. The steps are in the order that keeps them safe.</p>
+    <p>You save five things in your copy on GitHub. Then one tap puts Ride Studio's code into your Worker, connects the storage and your website, and turns on one-tap updates.</p>
+    <p>Two words you'll see:</p>
+    <ul>
+      <li>A <b>key</b> is a long password that Cloudflare or GitHub makes for you. They call it a <b>token</b>. It has an expiration date, and it's shown only once.</li>
+      <li>A <b>secret</b> is a locked box in your copy on GitHub. You put one thing in it and give the box a name. It has no expiration date.</li>
+    </ul>
+    <p>So for each key: <b>first make it, then save it in a secret.</b> The blue boxes below are the saving part.</p>
+    <p class="aside"><b>In each blue box, fill in the big Secret box first, then the Name.</b> Copying the name replaces the key you copied.</p>
 
     <h2 id="cf-key">A. The Cloudflare key</h2>
     <p>Lets your copy on GitHub change your Worker. It can only change that one Worker.</p>
+    <h3>Make the key on Cloudflare</h3>
     <ol>
       <li>Open <a href="https://dash.cloudflare.com/?to=/:account/settings/api-tokens" target="_blank" rel="noopener"><b>Account API tokens</b></a> in Cloudflare → <b>Create token</b>.</li>
-      <li><b>Token name:</b> <span class="copyline"><code>Update Worker</code><button class="copy" data-copy="Update Worker">Copy</button></span>. Under <b>Permission policies</b>, choose <b>Start from scratch</b>.</li>
+      <li><b>Token name:</b> <span class="copyline"><code>Update Worker</code><button class="copy" data-copy="Update Worker">Copy</button></span>. It's only a label for you. Under <b>Permission policies</b>, choose <b>Start from scratch</b>.</li>
       <li>Under <b>Edit policy</b>, open the menu that says <b>Entire Account</b> and choose <b>Specified Workers</b>, then pick your Worker<span id="ot-worker"></span>.</li>
       <li>In the list below it, find <b>Individual Workers</b> and choose <b>Editor</b>.</li>
       <li><b>Token expiration:</b> <b>1 year</b>. Leave <b>Client IP address filtering</b> empty.</li>
-      <li><b>Review token</b> → <b>Create token</b>, then copy the key. Leave that page open until the key is saved in the next step.</li>
-      <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a> in your copy on GitHub. On a phone, scroll to the bottom of the page for the <b>Name</b> and <b>Secret</b> boxes. <b>Paste the key into the Secret box first.</b></li>
-      <li>Now copy the name, paste it into the Name box, and tap <b>Add secret</b>: <span class="copyline"><code>CLOUDFLARE_API_TOKEN</code><button class="copy" data-copy="CLOUDFLARE_API_TOKEN">Copy</button></span></li>
-      <li>In Cloudflare, open <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>Workers &amp; Pages</b></a> and copy the <b>Account ID</b> (under Account Details).</li>
-      <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a> again. On a phone, scroll to the bottom of the page for the <b>Name</b> and <b>Secret</b> boxes. <b>Paste the ID into the Secret box first.</b></li>
-      <li>Then copy the name, paste it into the Name box, and tap <b>Add secret</b>: <span class="copyline"><code>CLOUDFLARE_ACCOUNT_ID</code><button class="copy" data-copy="CLOUDFLARE_ACCOUNT_ID">Copy</button></span></li>
+      <li><b>Review token</b> → <b>Create token</b>, then copy the key. Keep that page open until you've saved the key.</li>
     </ol>
+    <div class="save">
+      <h3>Save the key on GitHub <small>Secret 1 of 5</small></h3>
+      <ol>
+        <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a>. On a phone, scroll to the bottom of the page.</li>
+        <li><b>Secret</b> box (the big one): paste the key you just copied.</li>
+        <li><b>Name</b> box: copy this name and paste it. <span class="copyline"><code>CLOUDFLARE_API_TOKEN</code><button class="copy" data-copy="CLOUDFLARE_API_TOKEN">Copy</button></span></li>
+        <li>Tap <b>Add secret</b>.</li>
+      </ol>
+    </div>
+    <div class="save">
+      <h3>Save your Account ID on GitHub <small>Secret 2 of 5</small></h3>
+      <ol>
+        <li>In Cloudflare, open <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>Workers &amp; Pages</b></a> and copy the <b>Account ID</b> (under Account Details). It's a number for your account, not a key.</li>
+        <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a>. On a phone, scroll to the bottom of the page.</li>
+        <li><b>Secret</b> box (the big one): paste the Account ID.</li>
+        <li><b>Name</b> box: copy this name and paste it. <span class="copyline"><code>CLOUDFLARE_ACCOUNT_ID</code><button class="copy" data-copy="CLOUDFLARE_ACCOUNT_ID">Copy</button></span></li>
+        <li>Tap <b>Add secret</b>.</li>
+      </ol>
+    </div>
 
-    <h2 id="gh-token">B. The GitHub token</h2>
+    <h2 id="gh-token">B. The GitHub key</h2>
     <p>Lets <b class="bc">Base Camp</b> start updates and offline maps in your copy with one tap.</p>
+    <h3>Make the key on GitHub</h3>
+    <p>This is in your GitHub account's settings, not in your copy.</p>
     <ol>
-      <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener"><b>New fine-grained token</b></a> on GitHub.</li>
-      <li><b>Token name:</b> <span class="copyline"><code>Ride Studio</code><button class="copy" data-copy="Ride Studio">Copy</button></span><br /><b>Expiration:</b> up to a year (Base Camp reminds you 30 days before). <b>Repository access:</b> <b>Only select repositories</b> → your Ride Studio copy.</li>
+      <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener"><b>New fine-grained personal access token</b></a>.</li>
+      <li><b>Token name:</b> <span class="copyline"><code>Base Camp</code><button class="copy" data-copy="Base Camp">Copy</button></span>. It's only a label for you.</li>
+      <li><b>Expiration:</b> up to a year (Base Camp reminds you 30 days before).</li>
+      <li><b>Repository access:</b> <b>Only select repositories</b> → your Ride Studio copy.</li>
       <li><b>Permissions</b> → <b>Repository permissions</b> → <b>Actions</b>: <b>Read and write</b>. Nothing else.</li>
-      <li><b>Generate token</b>, then copy it.</li>
-      <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a>. On a phone, scroll to the bottom of the page for the <b>Name</b> and <b>Secret</b> boxes. <b>Paste the token into the Secret box first.</b></li>
-      <li>Then copy the name, paste it into the Name box, and tap <b>Add secret</b>: <span class="copyline"><code>RIDE_STUDIO_TOKEN</code><button class="copy" data-copy="RIDE_STUDIO_TOKEN">Copy</button></span></li>
+      <li><b>Generate token</b>, then copy the key. Keep that page open until you've saved the key.</li>
     </ol>
+    <div class="save">
+      <h3>Save the key on GitHub <small>Secret 3 of 5</small></h3>
+      <ol>
+        <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a>. On a phone, scroll to the bottom of the page.</li>
+        <li><b>Secret</b> box (the big one): paste the key you just copied.</li>
+        <li><b>Name</b> box: copy this name and paste it. <span class="copyline"><code>RIDE_STUDIO_TOKEN</code><button class="copy" data-copy="RIDE_STUDIO_TOKEN">Copy</button></span></li>
+        <li>Tap <b>Add secret</b>.</li>
+      </ol>
+    </div>
 
     <h2 id="password">C. Your password and settings</h2>
-    <ol>
-      <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a>. On a phone, scroll to the bottom of the page for the <b>Name</b> and <b>Secret</b> boxes. In the <b>Secret</b> box, type a password you make up for <b class="bc">Base Camp</b>, and keep it somewhere safe. It isn't shown here, or on GitHub once saved.</li>
-      <li>Copy the name, paste it into the Name box, and tap <b>Add secret</b>: <span class="copyline"><code>ADMIN_PASSWORD</code><button class="copy" data-copy="ADMIN_PASSWORD">Copy</button></span></li>
-      <li>Copy your settings, put together from steps 2 to 4:
-        <pre id="ride-settings"></pre>
-        <p id="ride-missing" class="hint bad" hidden></p>
-        <button class="copy big" id="copy-settings" data-copy-from="ride-settings">Copy my settings</button></li>
-      <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a>. On a phone, scroll to the bottom of the page for the <b>Name</b> and <b>Secret</b> boxes. <b>Paste them into the Secret box first.</b></li>
-      <li>Then copy the name, paste it into the Name box, and tap <b>Add secret</b>: <span class="copyline"><code>RIDE_STUDIO_SETTINGS</code><button class="copy" data-copy="RIDE_STUDIO_SETTINGS">Copy</button></span></li>
-    </ol>
+    <p>No keys to make here, only two more secrets.</p>
+    <div class="save">
+      <h3>Save a password on GitHub <small>Secret 4 of 5</small></h3>
+      <ol>
+        <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a>. On a phone, scroll to the bottom of the page.</li>
+        <li><b>Secret</b> box (the big one): type a password you make up for <b class="bc">Base Camp</b>. Keep it somewhere safe: GitHub never shows it again.</li>
+        <li><b>Name</b> box: copy this name and paste it. <span class="copyline"><code>ADMIN_PASSWORD</code><button class="copy" data-copy="ADMIN_PASSWORD">Copy</button></span></li>
+        <li>Tap <b>Add secret</b>.</li>
+      </ol>
+    </div>
+    <div class="save">
+      <h3>Save your settings on GitHub <small>Secret 5 of 5</small></h3>
+      <ol>
+        <li>Copy your settings, put together from steps 2 to 4:
+          <pre id="ride-settings"></pre>
+          <p id="ride-missing" class="hint bad" hidden></p>
+          <button class="copy big" id="copy-settings" data-copy-from="ride-settings">Copy my settings</button></li>
+        <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a>. On a phone, scroll to the bottom of the page.</li>
+        <li><b>Secret</b> box (the big one): paste your settings.</li>
+        <li><b>Name</b> box: copy this name and paste it. <span class="copyline"><code>RIDE_STUDIO_SETTINGS</code><button class="copy" data-copy="RIDE_STUDIO_SETTINGS">Copy</button></span></li>
+        <li>Tap <b>Add secret</b>.</li>
+      </ol>
+    </div>
     <details data-dev="garmin"><summary>Only if your MapShare page has a password</summary>
-      <p>Add one more secret: put your MapShare page's password into the <b>Secret</b> box first, then copy the name: <span class="copyline"><code>MAPSHARE_PASSWORD</code><button class="copy" data-copy="MAPSHARE_PASSWORD">Copy</button></span>. Ride Studio can then read your positions while MapShare stays private.</p>
+      <p>Ride Studio can then read your positions while MapShare stays private.</p>
+    <div class="save">
+      <h3>Save that password on GitHub <small>One extra secret</small></h3>
+      <ol>
+        <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a>. On a phone, scroll to the bottom of the page.</li>
+        <li><b>Secret</b> box (the big one): type your MapShare page's password.</li>
+        <li><b>Name</b> box: copy this name and paste it. <span class="copyline"><code>MAPSHARE_PASSWORD</code><button class="copy" data-copy="MAPSHARE_PASSWORD">Copy</button></span></li>
+        <li>Tap <b>Add secret</b>.</li>
+      </ol>
+    </div>
     </details>
     <details data-dev="spot" hidden><summary>Only if your SPOT XML Feed is private</summary>
-      <p>Add one more secret: put the feed's password into the <b>Secret</b> box first, then copy the name: <span class="copyline"><code>SPOT_FEED_PASSWORD</code><button class="copy" data-copy="SPOT_FEED_PASSWORD">Copy</button></span>.</p>
+    <div class="save">
+      <h3>Save that password on GitHub <small>One extra secret</small></h3>
+      <ol>
+        <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a>. On a phone, scroll to the bottom of the page.</li>
+        <li><b>Secret</b> box (the big one): type the feed's password.</li>
+        <li><b>Name</b> box: copy this name and paste it. <span class="copyline"><code>SPOT_FEED_PASSWORD</code><button class="copy" data-copy="SPOT_FEED_PASSWORD">Copy</button></span></li>
+        <li>Tap <b>Add secret</b>.</li>
+      </ol>
+    </div>
     </details>
+
+    <h2 id="secret-names">Check the names</h2>
+    <p>Open <a data-gh="settings/secrets/actions" href="https://github.com/" target="_blank" rel="noopener"><b>your list of secrets</b></a> (on a phone, scroll down). It should have these five, spelled exactly like this:</p>
+    <ul>
+      <li><code>ADMIN_PASSWORD</code></li>
+      <li><code>CLOUDFLARE_ACCOUNT_ID</code></li>
+      <li><code>CLOUDFLARE_API_TOKEN</code></li>
+      <li><code>RIDE_STUDIO_SETTINGS</code></li>
+      <li><code>RIDE_STUDIO_TOKEN</code></li>
+    </ul>
+    <p><b>Wrong name?</b> Nothing is broken. GitHub can't rename a secret, so save it again with the right name, then delete the wrong one with the trash can beside it. If you no longer have the key, make a new one.</p>
+    <p><b>Wrong thing inside?</b> Tap the pencil beside it and paste the right one.</p>
 
     <h2 id="run">D. Start it</h2>
     <ol>
@@ -93,7 +167,7 @@
 <div id="toast" class="toast" hidden></div>
 <script src="../settings.js"></script>
 <script src="../js/guide.js?v=202612310900"></script>
-<script src="../js/setup.js?v=202612311100"></script>
+<script src="../js/setup.js?v=202612311200"></script>
 <script src="../js/feedback.js?v=202612200946"></script>
 <script src="../js/app.js?v=202612310300"></script>
 <script src="../js/feedback-button.js?v=202612310300"></script>

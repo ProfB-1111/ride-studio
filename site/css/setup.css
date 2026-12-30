@@ -26,6 +26,11 @@ pre { background: #1c2226; color: #e7e9e5; padding: 12px; border-radius: 8px; ov
 .vars { border-collapse: collapse; margin: 8px 0; width: 100%; font-size: 15px; }
 .vars th, .vars td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
 .ok { color: var(--ok); font-weight: 600; }
+.save { border: 1px solid var(--blue); border-left-width: 4px; border-radius: 10px; padding: 10px 14px; margin: 14px 0 22px; }
+.step h3 { font-size: 17px; margin: 14px 0 4px; }
+.save h3 { margin: 0; }
+.save h3 small { color: var(--muted); font-weight: 500; font-size: 14px; margin-left: 6px; white-space: nowrap; }
+.save ol { margin: 6px 0; }
 .hint { color: var(--muted); font-size: 14px; }
 .inline input { margin: 4px 0; }
 .checks { list-style: none; padding: 0; }
