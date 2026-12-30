@@ -241,14 +241,16 @@
   }
 
   // ---------- updates ----------
-  // Compares this copy's site/version.json with the kit's latest release, and
-  // the Worker's version (from /config) with what this copy's pages expect.
-  // Two separate updates, each when the rider chooses:
-  //   website: one button (version's last digit: 1.0.1 → 1.0.2);
-  //   Worker: paste new code into Cloudflare (middle digit: 1.0.2 → 1.1.2).
-  // The website always works with the previous Worker; only the features in
-  // version.json's workerNotes wait for it. "Later" folds the Worker steps into
-  // a short Worker Update line until the rider opens them. Nothing shows when all is current.
+  // Riders see one thing: "Update". Behind it are two parts:
+  //   the website: this copy's site/version.json against the kit's latest
+  //   release (version's last digit); the "Get Ride Studio updates" workflow;
+  //   the Worker: its version (from /config) against what this copy's pages
+  //   expect (middle digit); the "Update Worker" workflow, after the website
+  //   part, because that brings the new code.
+  // One button does whatever is waiting. Riders without the one-tap setup
+  // (setup step 7) get the website part, and then a card that leads to the
+  // setup, or to pasting the code. The website always works with the previous
+  // Worker. The box under Tools and settings says Up to date, or why not.
   const KIT_RELEASE = "https://raw.githubusercontent.com/ProfB-1111/ride-studio/release/site/version.json";
   const MY_REPO = /\.github\.io$/i.test(location.hostname) ? `${location.hostname.split(".")[0]}/${location.pathname.split("/").filter(Boolean)[0] || ""}` : "";
   const newer = (a, b) => {
@@ -260,68 +262,46 @@
   const ghLink = (file, text) => (MY_REPO ? `<a href="https://github.com/${MY_REPO}/actions/workflows/${file}" target="_blank" rel="noopener">${text}</a>` : text);
   let updatesChecked = false, updateTimer = null;
 
+  let updating = false, updatesAt = 0; // an update started on this page is running
   async function checkUpdates(force) {
     if (updatesChecked && !force) return;
     updatesChecked = true;
+    updatesAt = Date.now();
     const get = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const [mine, latest, cfg] = await Promise.all([get("version.json"), get(KIT_RELEASE), get(`${state.api}/config`), force ? null : checkWorkerRun()]);
+    if (updating) return;
     const el = $("update-note");
     el.hidden = true;
-    el.classList.remove("worker", "slim");
-    if (!mine) return;
     const workerHas = Number(cfg?.workerVersion) || 0;
-    const workerBehind = !!cfg && (Number(mine.worker) || 0) > workerHas;
-    $("kit-version").textContent = `Version ${mine.version}${workerBehind ? " (Worker Update available)" : ""} ·`;
-    if (latest && newer(latest.version, mine.version)) return showUpdate(el, mine, latest, workerHas, workerBehind);
-    if (workerBehind) return store.get("rs.wantWorker") === String(mine.worker) ? showWorkerStep(el, mine) : showWorkerLater(el, mine);
+    const workerBehind = !!cfg && (Number(mine?.worker) || 0) > workerHas;
+    const siteBehind = !!latest && !!mine && newer(latest.version, mine.version);
+    box.state = siteBehind || workerBehind ? "ready" : mine && latest && cfg ? "ok" : "unknown";
+    box.version = mine?.version || "";
+    renderBox();
+    if (!mine) return;
+    $("kit-version").textContent = `Version ${mine.version}${box.state === "ready" ? " (update available)" : ""} ·`;
+    if (siteBehind) return showUpdate(el, mine, latest, !cfg || (Number(latest.worker) || 0) > workerHas);
+    if (workerBehind) return showWorkerStep(el, mine);
   }
 
-  const workerList = (v) => (Array.isArray(v.workerNotes) && v.workerNotes.length ? `<ul>${v.workerNotes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : "");
+  const noteList = (...lists) => { const all = lists.flat().filter(Boolean); return all.length ? `<b>What's new</b><ul>${all.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""; };
 
-  function showWorkerLater(el, mine) {
-    el.classList.add("worker", "slim");
-    el.innerHTML = `<p class="hint" style="margin:0 0 6px"><b>Worker Update available</b> for version ${esc(mine.version)}: whenever suits you. ${needsSetup ? "The first time has a one-time setup (about 15 minutes); after that it's one tap" : oneTap ? "One tap, about a minute" : "About 2 minutes"}.</p>${workerList(mine) ? `<div class="hint">${workerList(mine)}</div>` : ""}<div class="row"><button id="btn-worker-show" type="button">Worker Update</button></div>`;
-    el.hidden = false;
-    $("btn-worker-show").addEventListener("click", () => { store.set("rs.wantWorker", String(mine.worker)); showWorkerStep(el, mine); });
-  }
-
-  // Two kinds, named the same everywhere:
-  //   Web Update     the website, one button (last digit of the version);
-  //   Worker Update  new code pasted into Cloudflare (middle digit); it comes
-  //                  after a Web Update, because that brings the new code.
-  // "Web and Worker Update" runs the Web Update and then opens the Worker
-  // Update's steps; "Web Update" alone leaves the Worker Update for later.
-  function showUpdate(el, mine, latest, workerHas, workerBehind) {
-    const needsWorker = (Number(latest.worker) || 0) > workerHas;
-    const list = (a) => `<ul>${a.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`;
-    const notes = Array.isArray(latest.notes) ? latest.notes : [];
-    const wnotes = Array.isArray(latest.workerNotes) ? latest.workerNotes : [];
+  function showUpdate(el, mine, latest, needsWorker) {
+    const time = !needsWorker ? "Takes about 2 minutes." : oneTap ? "Takes about 3 minutes. Leave this page open until it's done." : needsSetup ? "Takes about 2 minutes. This time there's one more step after it, and this page shows you how." : "Takes about 2 minutes, then there's one more step, which this page shows you.";
     el.innerHTML = `<h3>Update available: version ${esc(latest.version)}</h3>
       <p class="hint" style="margin:0 0 8px">You're on ${esc(mine.version)}. Your rides, routes, photos and settings aren't touched.</p>
-      <div class="upd-part">
-        <h4>Web Update <span class="tag easy">one button · about 2 minutes</span></h4>
-        ${notes.length ? `<b>What's new</b>${list(notes)}` : ""}
-        <div class="row"><button id="btn-update" class="primary" type="button" data-kind="web">Web Update</button></div>
-      </div>
-      ${needsWorker ? `<div class="upd-part">
-        <h4>Worker Update <span class="tag two">${oneTap ? "by itself · about 1 more minute" : needsSetup ? "plus a one-time setup · about 15 minutes" : "plus a paste into Cloudflare · about 2 more minutes"}</span></h4>
-        ${wnotes.length ? `<b>Needs the Worker Update</b>${list(wnotes)}` : ""}
-        <p class="hint" style="margin:4px 0 0">Does the Web Update first, then ${oneTap ? "the Worker Update, with nothing to paste" : needsSetup ? "shows the one-time setup that makes every Worker Update after it one tap (or paste the code yourself, about 2 minutes)" : "shows the steps to paste the new Worker code"}. Skip it for now and everything else still works; it waits here for you.</p>
-        <div class="row"><button id="btn-update-both" type="button" data-kind="both">Web and Worker Update</button></div>
-      </div>` : workerBehind ? `<p class="hint">Your Worker Update from before is still waiting; it shows again after this.</p>` : ""}
-      <p class="hint" id="update-msg" aria-live="polite"></p>
-      <p class="hint small" style="margin:6px 0 0">Or on GitHub: ${ghLink("update.yml", "Actions → Get Ride Studio updates → Run workflow")}. Changed your mind afterwards? ${ghLink("undo-update.yml", "Undo last update")} puts the previous version back.</p>`;
+      ${noteList(latest.notes, needsWorker && latest.workerNotes)}
+      <div class="row"><button id="btn-update" class="primary" type="button">Update</button></div>
+      <p class="hint" id="update-msg" aria-live="polite" style="margin:8px 0 0">${time}</p>
+      <p class="hint small" style="margin:6px 0 0">Or on GitHub: ${ghLink("update.yml", "Actions → Get Ride Studio updates → Run workflow")}.</p>`;
     el.hidden = false;
-    $("btn-update").addEventListener("click", () => startUpdate(false, latest));
-    $("btn-update-both")?.addEventListener("click", () => startUpdate(true, latest));
+    $("btn-update").addEventListener("click", () => startUpdate(needsWorker));
   }
 
-  async function startUpdate(withWorker, latest) {
-    const btns = [$("btn-update"), $("btn-update-both")].filter(Boolean), msg = $("update-msg");
-    const btn = { set disabled(v) { btns.forEach((b) => (b.disabled = v)); } };
+  async function startUpdate(withWorker) {
+    const button = $("btn-update"), msg = $("update-msg");
+    const btn = { set disabled(v) { button.disabled = updating = v; } };
     btn.disabled = true;
-    // After the reload: open the Worker Update's steps straight away, or not.
-    if (withWorker) store.set("rs.wantWorker", String(latest.worker)); else store.del("rs.wantWorker");
     msg.textContent = "Starting…";
     try {
       await api("POST", "/admin/update", { repo: MY_REPO });
@@ -345,12 +325,10 @@
             msg.innerHTML = `${text} GitHub is publishing it now: wait a minute, then <button id='btn-reload' type='button'>Reload this page</button>`;
             $("btn-reload").addEventListener("click", () => location.reload());
           };
-          if (!withWorker || !oneTap) return reload("Updated.");
-          msg.textContent = "Web Update done. Now the Worker Update (about a minute)…";
-          startWorkerRun("update", (ok) => {
-            if (ok) store.del("rs.wantWorker");
-            reload(ok ? "Web and Worker Update done." : "The Web Update is done, but the Worker Update didn't work this time. Your Worker Update waits here after the reload.");
-          });
+          if (!withWorker) return reload("✓ Updated.");
+          if (!oneTap) return reload("✓ This part is done. One more step after the reload.");
+          msg.textContent = "Updating: the last part, about a minute…";
+          startWorkerRun("update", (ok) => reload(ok ? "✓ Updated." : "Most of it is done, but the last part didn't work this time. You can finish it here after the reload."));
           return;
         }
         msg.textContent = `Updating: ${!ours ? "starting" : run.status === "queued" ? "waiting for GitHub" : "running"} (${mins} min)…`;
@@ -364,27 +342,25 @@
   function showWorkerStep(el, mine) {
     const name = (() => { try { return new URL(state.api).hostname.split(".")[0]; } catch (e) { return ""; } })();
     const cf = name ? `https://dash.cloudflare.com/?to=/:account/workers/services/view/${encodeURIComponent(name)}/production` : "https://dash.cloudflare.com/";
-    el.classList.add("worker");
-    el.innerHTML = `<h3>Worker Update</h3>
-      <p class="hint" style="margin:0">Version ${esc(mine.version)} has new Worker code. Everything keeps working as before until you ${oneTap ? "update it (about a minute)" : needsSetup ? "update it" : "paste it in (about 2 minutes)"}.</p>
-      ${workerList(mine) ? `<b>What it adds</b>${workerList(mine)}` : ""}
-      ${oneTap ? `<div class="row" style="margin-top:8px"><button id="btn-worker-auto" class="primary" type="button">Update Worker</button> <span id="auto-msg" class="hint" aria-live="polite"></span></div><details><summary>Or paste it yourself</summary>` : needsSetup ? `<p style="margin:10px 0 0"><b>Set up one-tap updates now.</b> It takes about 15 minutes, once. It does this Worker Update too, and every one after it is a single tap, even on the road.</p>
-        <div class="row" style="margin-top:8px"><button id="btn-setup-tap" class="primary" type="button">Set up one-tap updates</button></div>
+    el.innerHTML = `<h3>${oneTap || failed ? "Update available" : "One more step to finish the update"}</h3>
+      <p class="hint" style="margin:0 0 8px">Version ${esc(mine.version)} also has new code for your Cloudflare Worker. Everything keeps working as before until ${oneTap || failed ? "you update" : "it's in"}.</p>
+      ${noteList(mine.workerNotes)}
+      ${oneTap || failed ? `<div class="row" style="margin-top:8px"><button id="btn-worker-auto" class="primary" type="button">${failed ? "Try again" : "Update"}</button> <span id="auto-msg" class="hint" aria-live="polite">${failed ? "The last try didn't work." : "Takes about a minute."}</span></div><details${failed ? " open" : ""}><summary>Or paste the code yourself</summary>` : needsSetup ? `<p style="margin:10px 0 0">The setup takes about 15 minutes, once. It finishes this update, and every one after it is a single tap, even on the road.</p>
+        <div class="row" style="margin-top:8px"><button id="btn-setup-tap" class="primary" type="button">Finish the update</button></div>
         <details><summary>Or just paste the code this time (about 2 minutes)</summary>` : ""}
       <ol>
         <li><button id="btn-copy-worker" type="button">Copy the new Worker code</button> <span id="copy-msg" class="hint"></span><br>
           <span class="hint small">If copying doesn't work: ${MY_REPO ? `<a href="https://github.com/${MY_REPO}/blob/main/worker/worker.js" target="_blank" rel="noopener">open it on GitHub</a>, then the copy button above the code.` : "open worker/worker.js in your GitHub copy."}</span></li>
         <li><a href="${cf}" target="_blank" rel="noopener">Open your Worker in Cloudflare</a> → <b>Edit code</b>. Select all the old code (Ctrl+A, or long-press → Select all), paste, then <b>Deploy</b>.</li>
         <li><button id="btn-check-worker" type="button">Check</button> <span id="check-msg" class="hint"></span></li>
-      </ol>${oneTap || needsSetup ? "</details>" : ""}
-      <div class="row"><button id="btn-worker-later" type="button" class="small">Later</button></div>`;
+      </ol>${oneTap || failed || needsSetup ? "</details>" : ""}`;
     el.hidden = false;
-    $("btn-worker-later").addEventListener("click", () => { store.del("rs.wantWorker"); showWorkerLater(el, mine); });
     $("btn-setup-tap")?.addEventListener("click", () => location.assign("guide/one-tap.html#update"));
     $("btn-worker-auto")?.addEventListener("click", () => {
-      $("btn-worker-auto").disabled = true;
+      $("btn-worker-auto").disabled = updating = true;
       $("auto-msg").textContent = "Updating… about a minute.";
       startWorkerRun("update", async (ok) => {
+        updating = false;
         // Cloudflare can take a few seconds to switch every copy over.
         for (let i = 0; ok && i < 6; i++) {
           if (!$("auto-msg") || (await checkWorker())) return;
@@ -410,68 +386,92 @@
       $("check-msg").textContent = "Checking…";
       const cfg = await fetch(`${state.api}/config`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
       if ((Number(cfg?.workerVersion) || 0) >= (Number(mine.worker) || 0)) {
-        $("check-msg").textContent = "✓ Worker Update done. All set.";
-        store.del("rs.wantWorker");
-        $("kit-version").textContent = `Version ${mine.version} ·`;
-        if ($("auto-msg")) $("auto-msg").textContent = "✓ Worker Update done. All set.";
-        setTimeout(() => (el.hidden = true), 2500);
+        $("check-msg").textContent = "✓ Updated. All set.";
+        if ($("auto-msg")) $("auto-msg").textContent = "✓ Updated. All set.";
+        setTimeout(() => checkUpdates(true), 2500);
         return true;
       }
-      $("check-msg").textContent = "Not yet: the Worker still has the old code. Did Deploy finish? Cloudflare can take a few seconds.";
+      $("check-msg").textContent = "Not yet: your Worker still has the old code. Did Deploy finish? Cloudflare can take a few seconds.";
       return false;
     }
   }
 
-  // ---------- Update Worker (Tools and settings) ----------
+  // ---------- the Worker's part, and the Update box (Tools and settings) ----------
   // With setup step 7 done, Base Camp puts new Worker code into Cloudflare by
   // itself: it starts the copy's "Update Worker" GitHub workflow through the
-  // Worker and shows how it went. The buttons show once that has worked
-  // (step 7's check counts); until then the paste steps are used.
-  let oneTap = false, needsSetup = false, wuTimer = null, wuWait = null; // wuWait: {after, since, undo, done} a run we asked for
+  // Worker and sees how it went. That's used once it has worked (step 7's
+  // check counts); until then the card leads to the setup.
+  let oneTap = false, needsSetup = false, failed = false, // failed: set up, but the last run didn't work
+     wuTimer = null, wuWait = null; // wuWait: {after, since, undo, done} a run we asked for
   const wuUndo = (run) => /^undo/i.test(run?.title || "");
   const wuLink = () => ghLink("update-worker.yml", "Open it on GitHub");
-  const WU_SETUP = 'One tap instead of pasting code: <a href="guide/one-tap.html">set it up</a> (about 15 minutes, once).';
+  const WU_SETUP = 'Updates can be a single tap: <a href="guide/one-tap.html">set it up</a> (about 15 minutes, once).';
 
-  function wuShow(html, buttons) {
-    $("wu-msg").innerHTML = html;
-    $("wu-msg").hidden = !html;
-    $("wu-go").parentElement.hidden = buttons === "none";
-    $("wu-go").disabled = $("wu-undo").disabled = buttons === "busy";
+  // state: "ok", "ready", "unknown" or "" (still checking); msg: from the Worker's part; can: its undo is possible.
+  const box = { state: "", version: "", msg: "", busy: false, can: false };
+  function renderBox() {
+    const { state: now, busy: wait } = box;
+    const line = wait ? "" : { ok: "✅ Up to date", ready: "An update is ready", unknown: "Couldn't check for an update" }[now] || "";
+    const text = wait ? "" : now === "ok" ? `Version ${esc(box.version)}.` : now === "unknown" ? "Check your signal, then try again." : now === "ready" ? "" : "Checking for an update…";
+    $("wu-state").textContent = line;
+    $("wu-state").hidden = !line;
+    $("wu-state").classList.toggle("ok", now === "ok");
+    $("wu-msg").innerHTML = [text, box.msg].filter(Boolean).join(" ");
+    $("wu-msg").hidden = !$("wu-msg").innerHTML;
+    $("wu-see").hidden = wait || now !== "ready";
+    $("wu-again").hidden = wait || now !== "unknown";
+    $("wu-see").parentElement.hidden = $("wu-see").hidden && $("wu-again").hidden;
+    $("wu-back").hidden = wait || !MY_REPO;
+    $("wu-back-one").hidden = !box.can;
+    $("wu-back-then").textContent = box.can ? "Then, if needed: " : "";
+    $("wu-back-web").innerHTML = `${ghLink("undo-update.yml", "open Undo last update on GitHub")} and tap <b>Run workflow</b>. <a href="guide/updating.html#undo">More about undoing</a>`;
   }
+  function wuShow(html, wait) { box.msg = html; box.busy = !!wait; box.can = false; renderBox(); }
   function wuLater() { clearTimeout(wuTimer); wuTimer = setTimeout(checkWorkerRun, 5000); }
   function wuEnd(worked) { const done = wuWait?.done; wuWait = null; done?.(worked); }
+  // "Undo last update" offers the Worker's part only if the last update had one:
+  // its run then comes after the website's.
+  async function wuCanUndo(run) {
+    if (run.conclusion !== "success" || !/^update/i.test(run.title || "")) return;
+    const site = await api("GET", "/admin/update", undefined, { repo: MY_REPO }).catch(() => null);
+    if (wuWait || box.busy || !site) return;
+    box.can = !site.created || Date.parse(run.created) >= Date.parse(site.created);
+    renderBox();
+  }
 
   async function checkWorkerRun() {
     clearTimeout(wuTimer);
     if (!state.pw) return;
-    needsSetup = false;
+    needsSetup = failed = false;
     let run;
     try { run = await api("GET", "/admin/update-worker", undefined, { repo: MY_REPO }); } catch (e) {
       // No signal, or Cloudflare is just switching to the new code: ask again.
       if (wuWait && e.status !== 404 && Date.now() - wuWait.since < 15 * 60000) return wuLater();
-      if (!wuWait) { needsSetup = e.status === 404; return wuShow(WU_SETUP, "none"); }
-      wuShow(`${e.status === 404 ? "The older Worker is back. It can't show results here, so check that it finished." : "Couldn't see how it went."} ${wuLink()}.`, "none");
+      if (!wuWait) { needsSetup = e.status === 404; return wuShow(needsSetup ? WU_SETUP : ""); }
+      wuShow(`${e.status === 404 ? "The older Worker is back. It can't show results here, so check that it finished." : "Couldn't see how it went."} ${wuLink()}.`);
       oneTap = false;
       return wuEnd(false);
     }
-    if (run.tokenProblem) { oneTap = false; wuShow(`The GitHub token has stopped working, so start it there: tap <b>Run workflow</b>. ${wuLink()}.`, "none"); return wuEnd(false); }
-    if (["off", "missing", "none"].includes(run.status) && !wuWait) { oneTap = false; needsSetup = true; return wuShow(WU_SETUP, "none"); }
+    if (run.tokenProblem) { oneTap = false; wuShow(`The GitHub token has stopped working, so start it there: tap <b>Run workflow</b>. ${wuLink()}.`); return wuEnd(false); }
+    if (["off", "missing", "none"].includes(run.status) && !wuWait) { oneTap = false; needsSetup = true; return wuShow(WU_SETUP); }
     const starting = wuWait && (run.id || 0) === wuWait.after;
     if (starting || run.status !== "completed") {
       if (Date.now() - (wuWait ? wuWait.since : Date.parse(run.created)) > 15 * 60000) { wuShow(`Not finished after 15 minutes. ${wuLink()}.`); return wuEnd(false); }
-      wuShow(`⏳ ${(wuWait ? wuWait.undo : wuUndo(run)) ? "Putting the old code back" : "Updating the Worker"}… This takes about a minute, and you can leave this page.`, "busy");
+      wuShow(`⏳ ${(wuWait ? wuWait.undo : wuUndo(run)) ? "Putting the old code back" : "Updating"}… This takes about a minute, and you can leave this page.`, true);
       return wuLater();
     }
     const when = new Date(run.created).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
     const why = /^https:\/\/github\.com\//.test(run.url || "") ? `<a href="${esc(run.url)}" target="_blank" rel="noopener">See why on GitHub</a>` : wuLink();
     oneTap = run.conclusion === "success";
-    if (!oneTap) wuShow(`❌ The last ${wuUndo(run) ? "undo" : "update"} didn't work (${when}). ${why}.`);
-    else wuShow(/^only check/i.test(run.title || "") ? "✅ Ready." : wuUndo(run) ? `✅ Undone: the old code is back (${when}).` : `✅ Worker updated (${when}).`);
+    failed = !oneTap;
+    if (failed) wuShow(`❌ The last ${wuUndo(run) ? "undo" : "update"} didn't work (${when}). ${why}.`);
+    else wuShow(/^only check/i.test(run.title || "") ? "" : wuUndo(run) ? `Undone ${when}: the old code is back.` : "");
+    if (oneTap) wuCanUndo(run);
     wuEnd(oneTap);
   }
 
   async function startWorkerRun(what, done) {
-    wuShow("Starting…", "busy");
+    wuShow("Starting…", true);
     try {
       const { after } = await api("POST", "/admin/update-worker", { what, repo: MY_REPO });
       wuWait = { after, since: Date.now(), undo: what === "undo", done };
@@ -481,8 +481,25 @@
     }
     checkWorkerRun();
   }
-  $("wu-go").addEventListener("click", () => startWorkerRun("update", (ok) => ok && checkUpdates(true)));
-  $("wu-undo").addEventListener("click", () => armThen($("wu-undo"), "Tap again to undo", () => startWorkerRun("undo", (ok) => ok && checkUpdates(true))));
+  // After an undo, Cloudflare can take a few seconds before the old code answers.
+  async function afterUndo(ok) {
+    if (!ok) return;
+    const version = () => fetch(`${state.api}/config`, { cache: "no-store" }).then((r) => r.json()).then((c) => Number(c.workerVersion) || 0).catch(() => null);
+    box.state = "";
+    renderBox();
+    for (let i = 0; i < 6 && (await version()) === undoFrom; i++) await new Promise((next) => setTimeout(next, 5000));
+    checkUpdates(true);
+  }
+  let undoFrom = null;
+  $("wu-undo").addEventListener("click", () => armThen($("wu-undo"), "Tap again to undo", async () => {
+    undoFrom = await fetch(`${state.api}/config`, { cache: "no-store" }).then((r) => r.json()).then((c) => Number(c.workerVersion) || 0).catch(() => null);
+    startWorkerRun("undo", afterUndo);
+  }));
+  const checkAgain = () => { box.state = ""; box.msg = ""; updatesChecked = false; renderBox(); checkUpdates(); };
+  $("wu-again").addEventListener("click", checkAgain);
+  $("wu-see").addEventListener("click", () => { $("update-note").scrollIntoView({ block: "center" }); $("update-note").querySelector("button.primary")?.focus({ preventScroll: true }); });
+  // Back in the app after a while: the answer may have changed.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && state.pw && updatesAt && !updating && !wuWait && $("update-note").hidden && Date.now() - updatesAt > 60000) checkAgain(); });
 
   // ---------- ride list ----------
   async function openList() {

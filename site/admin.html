@@ -72,19 +72,10 @@
   .pill.archived { background: var(--line); color: var(--muted); }
   .token-note { border-color: #e0a43a; margin-bottom: 10px; }
   .update-note { border-color: #4a7be0; margin-bottom: 10px; }
-  .update-note.worker { border-color: #e0a43a; }
   .update-note h3 { margin: 0 0 4px; font-size: 1rem; }
   .update-note ul, .update-note ol { margin: 6px 0; padding-left: 20px; }
   .update-note ol li { margin: 6px 0; }
-  .update-note .tag { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; margin-left: 6px; vertical-align: 1px; }
-  .update-note .tag.easy { color: #57c27a; }
-  .update-note .tag.two { color: #e0a43a; }
   .update-note .row { margin-top: 8px; }
-  .update-note.slim { padding-block: 8px; }
-  .upd-part { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
-  .upd-part h4 { margin: 0 0 4px; font-size: 0.98rem; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .upd-part .tag { margin-left: 0; }
-  .update-note .linkish { font: inherit; background: none; border: 0; padding: 0; min-height: 0; color: #e0a43a; text-decoration: underline; cursor: pointer; }
   .token-note ol { margin: 6px 0 0; padding-left: 20px; }
   .banner { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 0.95rem; }
   .sketch { width: 100%; height: 190px; background: #0f1314; border: 1px solid var(--line); border-radius: 10px; display: block; }
@@ -161,9 +152,15 @@
   .tool-list a:hover { background: #232b2e; }
   .tools-sub { margin: 20px 0 2px; font-size: 1rem; }
   .tools-hint { margin: 0; }
-  .worker-update .hint { margin: 0; }
-  .worker-update .row, .worker-update #wu-msg { margin: 10px 0 0; }
-  .worker-update #wu-msg { font-size: 0.95rem; color: var(--text); }
+  .worker-update p { margin: 0; }
+  .worker-update .row { margin: 12px 0 0; }
+  .wu-state { font-weight: 700; font-size: 1.05rem; }
+  .wu-state.ok { color: var(--ok); }
+  .wu-state + #wu-msg:not([hidden]) { margin-top: 4px; }
+  #wu-back { margin-top: 10px; font-size: 0.9rem; }
+  #wu-back p { margin-top: 8px; }
+  #wu-back summary, .update-note summary { color: var(--alt); text-decoration: underline; cursor: pointer; }
+  .update-note .hint.small { padding: 0; }
   @media (max-width: 420px) { .tools .follow { grid-template-columns: 1fr; justify-items: start; } .next-ride .nr-grid { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); } }
   .at-switch { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 6px 0 8px; }
   .at-sw { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
@@ -287,14 +284,20 @@
         <a href="guide/change.html"><span>Switch a device or service</span><small>New GPS device (Garmin inReach or SPOT), a different map (free or Google), photos from Google Drive or iCloud, or finished rides from Garmin Connect or Ride with GPS. Shows only the steps to switch; your rides stay.</small></a>
         <a href="guide/"><span>Help and setup guide</span><small>Every setup step, optional extras, updating, and what each page does, with Check my setup to test everything again</small></a>
       </nav>
-      <h3 class="tools-sub">Worker update</h3>
+      <h3 class="tools-sub">Update</h3>
       <div id="worker-update" class="banner worker-update">
-        <p class="hint">Puts your copy's Worker code into Cloudflare. Your rides, passwords and settings stay as they are.</p>
-        <div class="row" hidden>
-          <button id="wu-go" type="button">Update Worker</button>
-          <button id="wu-undo" type="button">Undo last update</button>
+        <div aria-live="polite">
+          <p id="wu-state" class="wu-state" hidden></p>
+          <p id="wu-msg" class="hint" hidden></p>
         </div>
-        <p id="wu-msg" class="hint" aria-live="polite" hidden></p>
+        <div class="row" hidden>
+          <button id="wu-see" class="primary" type="button">See the update</button>
+          <button id="wu-again" type="button">Check again</button>
+        </div>
+        <details id="wu-back" hidden><summary>Undo last update</summary>
+          <p id="wu-back-one" class="hint" hidden>First: <button id="wu-undo" type="button" class="small">Undo the Cloudflare part</button><br>If that fixed it, stop here.</p>
+          <p class="hint"><span id="wu-back-then"></span><span id="wu-back-web"></span></p>
+        </details>
       </div>
       <h3 class="tools-sub">Your accounts</h3>
       <p class="hint tools-hint">Where Ride Studio's parts live. Each opens on its own site.</p>
@@ -411,11 +414,11 @@
 <script src="js/social.js?v=202612310300"></script>
 <script src="js/thoughts.js?v=202612310300"></script>
 <script src="js/admin-social.js?v=202612310400"></script>
-<script src="js/admin.js?v=202612310300"></script>
+<script src="js/admin.js?v=202612310600"></script>
 <script src="js/vendor/qrcode.js?v=202612190440"></script>
 <script src="js/follow-qr.js?v=202612191315"></script>
   <script src="js/ios.js?v=202612181140"></script>
-<script src="js/app.js?v=202612310300"></script>
+<script src="js/app.js?v=202612310600"></script>
 <script src="js/qtip.js?v=202612292000"></script>
 <script src="js/feedback-button.js?v=202612310300"></script>
 </body>
