@@ -4,7 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Photo album · Ride Studio</title>
-<link rel="stylesheet" href="css/album.css?v=202612292000" />
+<link rel="stylesheet" href="css/album.css?v=202612310300" />
+<link rel="stylesheet" href="css/social.css?v=202612310300" />
 <link rel="manifest" href="map.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
 <link rel="apple-touch-icon" href="icons/map-apple-180.png" />
@@ -15,9 +16,16 @@
 <body>
   <header class="abar">
     <a class="back" href="./" id="back-link">‹ Map</a>
-    <select id="ride-select" aria-label="Ride"></select>
+    <h1><a class="rides-link" href="rides.html"><span id="ride-name"></span> <span class="past-rides">Past rides <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></a></h1>
     <select id="day-select" aria-label="Day"></select>
   </header>
+
+  <!-- "Favorites" in the Day menu: every photo with a vote -->
+  <section id="favs" class="favs" aria-label="Favorites" hidden>
+    <p id="favs-reel"></p>
+    <p id="favs-note"></p>
+    <div id="favs-grid" class="favs-grid"></div>
+  </section>
 
   <main class="alayout">
     <section class="viewer" aria-label="Photo">
@@ -28,6 +36,7 @@
           <div id="when"></div>
           <div id="count" class="count"></div>
         </div>
+        <div id="vote" class="vote"></div>
         <button id="next" type="button" disabled><span>Forward in time</span><i aria-hidden="true">›</i></button>
       </div>
     </section>
@@ -52,11 +61,13 @@
   <script src="js/units.js?v=202612191340"></script>
   <script src="js/geo.js?v=202612142344"></script>
   <script src="js/progress.js?v=202612292000"></script>
-  <script src="js/photos.js?v=202612292000"></script>
-  <script src="js/album-page.js?v=202612292000"></script>
+  <script src="js/photos.js?v=202612310300"></script>
+  <script src="js/ride-list.js?v=202612310300"></script>
+  <script src="js/social.js?v=202612310300"></script>
+  <script src="js/album-page.js?v=202612310300"></script>
   <script>trackerBoot("initAlbumMap");</script>
-<script src="js/app.js?v=202612292000"></script>
-<script src="js/friends-map.js?v=202612292000"></script>
-<script src="js/feedback-button.js?v=202612292000"></script>
+<script src="js/app.js?v=202612310300"></script>
+<script src="js/friends-map.js?v=202612310300"></script>
+<script src="js/feedback-button.js?v=202612310300"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
  *   - Ride Studio (app.webmanifest, from the Studio page): the rider's app,
  *     with a tab bar: Studio, Map, Album, Plan, Workshop, Go; Base Camp opens from the gear on Studio.
  *   - RideTracker (map.webmanifest, from the live map): for followers, with
- *     two tabs: Map and Photo album.
+ *     three tabs: Map, Photo album and Rides.
  * The tab bars only appear inside the installed apps; in a browser the
  * pages look as they always have. Each app's start address says which one
  * it is (?app=rider / ?app=map), remembered for that app window.
@@ -33,7 +33,7 @@
   if (!kind && standalone) {
     // Opened from a home screen without our start address (older iPhones
     // keep the page that was showing): the map page means a follower.
-    kind = /^(index\.html)?(\?|$)|^album\.html/.test(rel) ? "map" : /^plan\//.test(rel) ? "plan" : "rider";
+    kind = /^(index\.html)?(\?|$)|^(album|rides)\.html/.test(rel) ? "map" : /^plan\//.test(rel) ? "plan" : "rider";
     ss.set("rs.app", kind);
   }
 
@@ -72,7 +72,7 @@
     if (which === "plan" && standalone) return showPlanFromApp(d);
     const head = which === "map" ? "Keep this map on your home screen" : which === "plan" ? "The planner as its own app" : "Ride Studio on your home screen";
     const lead = which === "map"
-      ? "One app with two tabs: the live map (where the ride is now) and the photo album."
+      ? "One app with three tabs: the live map (where the ride is now), the photo album and all the rides."
       : which === "plan"
       ? "Opens straight to the planner, one tap from your home screen, and works with no signal. Save maps inside the planner app once it's installed" + (ios ? " (on iPhone, maps saved in Safari stay in Safari)." : ".")
       : "One app with tabs for Studio, Map, Album, Plan, Workshop and Go (Base Camp is the gear on Studio). Sign in to Base Camp and download planner maps once inside the app" + (ios ? " (on iPhone, the app keeps its own sign-ins, separate from Safari)." : ".");
@@ -118,23 +118,25 @@
     go: '<path d="M4.5 11.2 19.5 4.5l-6.7 15-1.9-6.4z"/>',
     workshop: '<path d="M5 18.5c3-1 3.5-5 7-6.5s4.5-4 7-6"/><circle cx="5" cy="18.5" r="1.8"/><circle cx="19" cy="6" r="1.8"/>',
     camp: '<path d="M12 4 3 20h18z"/><path d="M12 4v16M9 20l3-6 3 6"/>',
+    rides: '<path d="M6 21V4M6 4.5h12l-3 4 3 4H6"/>',
     album: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/>',
   };
   // Base Camp isn't a tab: it opens from the gear on the Studio tab (and
   // counts as part of Studio here, with the setup guide).
   const TABS = [
     ["studio", "Studio", "studio.html", /^((studio|admin|setup)\.html|guide\/)/],
-    ["map", "Map", "./", /^(index\.html)?(\?|$)/],
+    ["map", "Map", "./", /^(index\.html)?(\?|$)|^rides\.html/],
     ["album", "Album", "album.html", /^album\.html/],
     ["plan", "Plan", "plan/", /^plan\//],
     ["workshop", "Workshop", "routes.html", /^routes\.html/],
     ["go", "Go", "go.html", /^go\.html/],
   ];
 
-  // The followers' app (RideTracker): the live map and the photo album.
+  // The followers' app (RideTracker): the live map, the photo album and the rides.
   const FOLLOW_TABS = [
     ["map", "Map", "./", /^(index\.html)?(\?|$)/],
     ["album", "Photo album", "album.html", /^album\.html/],
+    ["rides", "Rides", "rides.html", /^rides\.html/],
   ];
 
   function tabBar(tabs, label) {
@@ -198,7 +200,10 @@
 
   function ready() {
     if (!framed && (standalone || ss.get("rs.tabs") === "1") && kind === "rider") tabBar(TABS, "Ride Studio");
-    if (standalone && kind === "map") tabBar(FOLLOW_TABS, "RideTracker");
+    if (standalone && kind === "map") {
+      tabBar(FOLLOW_TABS, "RideTracker");
+      document.querySelectorAll(".rides-link").forEach((a) => a.removeAttribute("href")); // Rides has a tab: only the name
+    }
     // The planner's own app has no tabs: a link across to Ride Studio instead.
     if (standalone && kind === "plan") document.querySelectorAll("[data-plan-app-only]").forEach((el) => (el.hidden = false));
     // "Install" buttons: hidden inside an installed app.

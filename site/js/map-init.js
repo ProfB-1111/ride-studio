@@ -1,9 +1,9 @@
 /**
  * map-init.js
  *
- * Loads the list of rides, picks one (?ride=<id>, else the live ride, else
- * the next planned one, else the most recent), and draws its routes and
- * GPS track. Live rides refresh every few minutes.
+ * Loads the list of rides, picks one (?ride=<id>, else as ride-list.js says:
+ * the live ride, the next planned one or the most recent), and draws its
+ * routes and GPS track. Live rides refresh every few minutes.
  *
  * Rides come from the backend Worker, whose address is in settings.js
  * (loaded by boot.js).
@@ -14,7 +14,7 @@
 
 window.tracker = {
   config: null,
-  rides: [],            // ride summaries for the picker
+  rides: [],            // ride summaries
   ride: null,           // the ride being shown (normalised, see loadRide)
   map: null,
   routeData: null,      // GeoJSON of all visible routes (for bounds)
@@ -81,7 +81,7 @@ async function loadRideList(config) {
   if (api) {
     try {
       const list = await loadJSON(`${api}/rides`);
-      if (list.length) return list.map((r) => ({ ...r, source: "api", status: statusOf(r) }));
+      if (list.length) return list.map((r) => ({ ...r, source: "api", status: RideList.status(r) }));
     } catch (err) {
       console.error(err); // backend unreachable: fall back to the static archive below
     }
@@ -99,24 +99,9 @@ async function loadRideList(config) {
   }));
 }
 
-function statusOf(r) {
-  if (r.archived) return "archived";
-  if (r.startUtc && Date.parse(r.startUtc) <= Date.now()) return "live";
-  return "planned";
-}
-
 function pickRide(rides) {
   const params = new URLSearchParams(location.search);
-  const wanted = params.get("ride") || params.get("trip");
-  const byId = rides.find((r) => r.id === wanted);
-  if (byId) return byId;
-  const live = rides.find((r) => r.status === "live");
-  if (live) return live;
-  const planned = rides
-    .filter((r) => r.status === "planned")
-    .sort((a, b) => String(a.startUtc).localeCompare(String(b.startUtc)))[0];
-  if (planned) return planned;
-  return rides.slice().sort((a, b) => String(b.startUtc).localeCompare(String(a.startUtc)))[0] || null;
+  return RideList.pick(rides, params.get("ride") || params.get("trip"));
 }
 
 // Returns { ...summary, photosFolderId, note, routes: [{name, role, data}], track }
@@ -374,7 +359,7 @@ function fitToRider() {
 
 // Moving the map or profile, or picking a day or photo, stops the following.
 function watchForTouch() {
-  const stop = (e) => { if (!e.target.closest?.("#btn-photos")) followRider = false; }; // hiding photos moves nothing
+  const stop = (e) => { if (!e.target.closest?.("#btn-photos, #messages")) followRider = false; }; // these move nothing
   document.querySelectorAll(".map-wrap, #profile").forEach((el) =>
     ["pointerdown", "wheel", "keydown"].forEach((ev) => el.addEventListener(ev, stop, { capture: true, passive: true })));
   document.getElementById("glance").addEventListener("click", stop, true);
@@ -388,7 +373,7 @@ function watchForTouch() {
   });
 }
 
-// ---------- status + picker ----------
+// ---------- status ----------
 
 function statusText(ride, trackData) {
   if (ride.status === "planned") {
@@ -433,31 +418,9 @@ function liveState(ride, trackData) {
   return { state: "riding", text: `Riding · last update ${age} ago` };
 }
 
-function renderRidePicker(rides, current) {
-  const select = document.getElementById("ride-select");
-  if (!select) return;
-  const tag = { live: " (live)", planned: " (upcoming)", archived: "" };
-  select.innerHTML = "";
-  rides
-    .slice()
-    .sort((a, b) => String(b.startUtc).localeCompare(String(a.startUtc)))
-    .forEach((r) => {
-      const opt = document.createElement("option");
-      opt.value = r.id;
-      opt.textContent = r.name + tag[r.status];
-      opt.selected = r.id === current.id;
-      select.appendChild(opt);
-    });
-  select.disabled = rides.length < 2;
-  select.onchange = () => {
-    const params = new URLSearchParams(location.search);
-    params.delete("trip");
-    params.delete("day");
-    params.delete("rest");
-    params.set("ride", select.value);
-    location.search = params.toString();
-  };
-  document.title = `${current.name} · Ride Studio`;
+function renderRideName(ride) {
+  document.getElementById("ride-name").textContent = ride.name;
+  document.title = `${ride.name} · Ride Studio`;
 }
 
 // ---------- boot ----------
@@ -487,7 +450,7 @@ async function initMap() {
       setStatus("No rides yet");
       return;
     }
-    renderRidePicker(rides, summary);
+    renderRideName(summary);
 
     const ride = await loadRide(summary);
     window.tracker.ride = ride;

@@ -514,7 +514,8 @@ function buildInfoWindowContent(photo) {
   const all = photosInOrder();
   const nav = document.createElement("div");
   nav.className = "photo-nav";
-  nav.append(...photoSides(all, all.indexOf(photo)));
+  const [back, forward] = photoSides(all, all.indexOf(photo));
+  nav.append(back, RideSocial.heart(photo), forward);
   wrap.appendChild(nav);
   const group = document.createElement("div");
   group.className = "photo-group";
@@ -719,6 +720,20 @@ function openPhotoWindow(photo, content) {
   photoInfoWindow.setContent(content);
   hangPhotoWindow(photo);
   photoInfoWindow.open({ map: window.tracker.map, anchor: photoAnchor });
+  clearTimeout(besideMessages.timer);
+  besideMessages.timer = setTimeout(() => besideMessages(content), 700); // once the map has moved to fit it
+}
+
+// Computer: the Messages box lies over the map's right side. A pop-up under it
+// moves out to its left, map and all.
+function besideMessages(content) {
+  const box = document.querySelector(".map-wrap .msgs:not([hidden])"), map = window.tracker.map;
+  if (!box || !content.isConnected) return;
+  const a = content.getBoundingClientRect(), b = box.getBoundingClientRect(), EDGE = 34; // the pop-up's own margin and its ×
+  const over = a.right + EDGE - b.left;
+  if (over <= 0 || a.top - EDGE > b.bottom) return;
+  const c = map.l ? map.l.getCenter() : map.getCenter().toJSON(); // l: the free map (Leaflet)
+  map.panTo({ lat: c.lat, lng: c.lng + (over * 360) / (256 * 2 ** map.getZoom()) });
 }
 
 // ---------- pins ----------
@@ -985,6 +1000,7 @@ async function initPhotos() {
     photos.forEach((p) => (counts[p.dayKey] = (counts[p.dayKey] || 0) + 1));
     window.tracker.setPhotoDays(counts);
     renderPhotos();
+    document.dispatchEvent(new CustomEvent("tracker:photos"));
   } catch (err) {
     console.error(err);
     window.tracker.photos = [];

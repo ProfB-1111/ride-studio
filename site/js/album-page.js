@@ -8,6 +8,9 @@
  * ‹ › buttons (or ← → keys) step; the address keeps ?ride=&day=&photo= so a
  * view can be shared or reloaded.
  *
+ * "Favorites" in the same menu shows every photo with a vote in a grid instead,
+ * most votes first (?show=favorites). The heart under a photo votes for it.
+ *
  * Reuses photos.js for listing the Drive folder and placing photos, so the
  * album shows exactly what the map page does.
  */
@@ -46,59 +49,19 @@ window.tracker = { ride: null, trail: [], trackData: null };
     if (cfg.problem) throw new Error("Ride Studio is not connected yet: open the setup guide (guide/)");
     A.api = cfg.workerUrl;
     A.rides = await getJson(`${A.api}/rides`);
-    const now = Date.now();
-    const pick = A.rides.find((r) => r.id === params.get("ride"))
-      || A.rides.find((r) => !r.archived && r.startUtc && Date.parse(r.startUtc) <= now)
-      || A.rides.slice().sort((a, b) => String(b.startUtc).localeCompare(String(a.startUtc)))[0];
-    const sel = $("ride-select");
-    A.rides.forEach((r) => {
-      const o = document.createElement("option");
-      o.value = r.id;
-      o.textContent = r.name;
-      sel.appendChild(o);
-    });
-    sel.value = pick?.id || "";
-    sel.addEventListener("change", () => { location.search = `?ride=${encodeURIComponent(sel.value)}`; });
+    const pick = RideList.pick(A.rides, params.get("ride")); // the same ride as the map
     if (!pick) return message("No rides yet.");
     await loadRide(pick.id);
   }
 
   async function loadRide(id) {
-    const ride = await getJson(`${A.api}/rides/${encodeURIComponent(id)}`);
-    const status = ride.archived ? "archived" : ride.startUtc && Date.parse(ride.startUtc) <= Date.now() ? "live" : "planned";
-    ride.status = status;
+    const { ride, routes, track, trail, days } = await RideList.load(A.api, id);
+    $("ride-name").textContent = ride.name;
+    document.title = `${ride.name} · Photo album`;
     $("back-link").href = `./?ride=${encodeURIComponent(ride.id)}`;
-    const visible = (ride.routes || []).filter((r) => r.visible !== false);
-    const [routes, track, trail] = await Promise.all([
-      Promise.all(visible.map(async (r) => ({ id: r.id, role: r.role, data: await getJson(`${A.api}/rides/${ride.id}/routes/${r.id}?v=${r.version || ride.version}`).catch(() => null) }))),
-      status === "planned" ? { features: [] } : getJson(`${A.api}/rides/${ride.id}/track${status === "archived" ? `?v=${ride.version}` : ""}`),
-      ride.trailPoints > 0 ? getJson(`${A.api}/rides/${ride.id}/trail?v=${ride.trailVersion || ride.version}`).catch(() => []) : [],
-    ]);
-    track.features.forEach((f) => (f.properties.tz = Geo.tzAt(f.geometry.coordinates[0], f.geometry.coordinates[1])));
-    track.features.sort((a, b) => a.properties.timestamp.localeCompare(b.properties.timestamp));
     Object.assign(window.tracker, { ride, trackData: track, trail });
-    A.routes = routes.filter((r) => r.data);
-
-    const gapMin = Math.max(75, 4 * (ride.intervalMin || 10));
-    const split = (pts) => {
-      const out = [];
-      let cur = [];
-      pts.forEach((f, i) => {
-        if (i) {
-          const prev = pts[i - 1];
-          if ((Date.parse(f.properties.timestamp) - Date.parse(prev.properties.timestamp)) / 60000 > gapMin || /turned off/i.test(prev.properties.event || "")) {
-            out.push(cur);
-            cur = [];
-          }
-        }
-        cur.push(f);
-      });
-      if (cur.length) out.push(cur);
-      return out;
-    };
-    const mains = A.routes.filter((r) => r.role !== "alt").flatMap((r) => r.data.features);
-    const sr = ride.start && A.routes.find((r) => r.id === ride.start.route && r.role !== "alt");
-    A.days = Progress.build(track.features, mains, split, trail, sr ? { features: sr.data.features, reverse: !!ride.start.reverse } : null);
+    A.routes = routes;
+    A.days = days;
     A.colorOf = new Map(A.days.map((d) => [d.key, d.color]));
 
     // Photos, exactly as the map page places them.
@@ -120,6 +83,8 @@ window.tracker = { ride: null, trail: [], trackData: null };
       });
     });
     A.photos.sort((a, b) => a.utcMs - b.utcMs);
+    window.tracker.photos = A.photos;
+    document.dispatchEvent(new Event("tracker:photos"));
     if (!A.photos.length) return routeOnly("No photos for this ride yet.");
 
     // Day menu: all days, or one day that has photos.
@@ -131,6 +96,11 @@ window.tracker = { ride: null, trail: [], trackData: null };
     all.value = "";
     all.textContent = `All days · ${A.photos.length}`;
     daySel.appendChild(all);
+    const fav = document.createElement("option");
+    fav.id = "fav-option";
+    fav.value = FAVORITES;
+    fav.hidden = fav.disabled = true; // until the votes are in
+    daySel.appendChild(fav);
     Object.keys(counts).sort().forEach((k) => {
       const o = document.createElement("option");
       o.value = k;
@@ -138,17 +108,80 @@ window.tracker = { ride: null, trail: [], trackData: null };
       daySel.appendChild(o);
     });
     daySel.value = counts[params.get("day")] ? params.get("day") : "";
-    daySel.addEventListener("change", () => open(null));
+    daySel.addEventListener("change", () => (daySel.value === FAVORITES ? favorites() : open(null)));
 
+    await RideSocial.init(A.api, ride.id);
+    if (RideSocial.on && params.get("show") === FAVORITES) {
+      A.ready = true;
+      drawMapData();
+      return favorites();
+    }
     const want = A.photos.find((p) => p.id === params.get("photo"));
     open(want);
     A.ready = true;
     drawMapData();
   }
 
+  // ---------- favorites ----------
+  const FAVORITES = "favorites";
+  let favSig = "";
+  function favorites(quiet) {
+    $("day-select").value = FAVORITES;
+    document.body.classList.add("show-favs");
+    $("favs").hidden = false;
+    if (!quiet) history.replaceState(null, "", `?${new URLSearchParams({ ride: window.tracker.ride.id, show: FAVORITES })}`);
+    const best = RideSocial.ranked(A.photos), sig = best.map((p) => p.id).join(" ");
+    $("favs-reel").textContent = RideSocial.reel(window.tracker.ride);
+    $("favs-note").textContent = best.length ? "Most votes first. Tap a photo to see it large. " : "No votes yet. Tap the heart under any photo you like. ";
+    const all = document.createElement("button");
+    all.type = "button";
+    all.textContent = best.length ? "See all the photos to vote for more" : "See all the photos";
+    all.addEventListener("click", () => { $("day-select").value = ""; open(null); });
+    $("favs-note").append(all);
+    if (sig === favSig) return;
+    favSig = sig;
+    $("favs-grid").replaceChildren(...best.map((p) => {
+      const cell = document.createElement("div"), b = document.createElement("button"), img = document.createElement("img");
+      cell.className = `fav${p.video ? " video" : ""}`;
+      b.type = "button";
+      b.className = "fav-open";
+      b.setAttribute("aria-label", `${p.video ? "Video" : "Photo"}, ${dayLabel(p.dayKey)}: see it large`);
+      img.loading = "lazy";
+      img.alt = p.name || "";
+      retryWhenExpired(img, p, (q) => mediaUrl(q, 800));
+      img.src = mediaUrl(p, 800);
+      b.append(img);
+      b.addEventListener("click", () => {
+        history.pushState(null, "", location.href); // the back button returns to the favorites
+        $("day-select").value = "";
+        open(p);
+      });
+      cell.append(b, RideSocial.heart(p));
+      return cell;
+    }));
+  }
+  window.addEventListener("popstate", () => {
+    if (!A.photos.length) return;
+    const q = new URLSearchParams(location.search);
+    if (q.get("show") === FAVORITES) return favorites(true);
+    $("day-select").value = q.get("day") || "";
+    open(A.photos.find((p) => p.id === q.get("photo")));
+  });
+  document.addEventListener("social:changed", (e) => {
+    const opt = $("fav-option");
+    if (!opt) return;
+    opt.hidden = opt.disabled = !RideSocial.on;
+    opt.textContent = `♥ Favorites · ${RideSocial.ranked(A.photos).length}`;
+    document.querySelector(".nav").classList.toggle("votes-on", RideSocial.on && A.photos.length > 0);
+    // A tap in the grid only changes its heart; the order follows with the next news.
+    if (document.body.classList.contains("show-favs") && !e.detail.tap) favorites(true);
+  });
+
   // One photo; or else, with all days, the newest (‹ goes back in time), and
   // with one day, its first.
   function open(photo) {
+    document.body.classList.remove("show-favs");
+    $("favs").hidden = true;
     const day = $("day-select").value;
     A.i = photo ? A.photos.indexOf(photo) : day ? A.photos.findIndex((p) => p.dayKey === day) : A.photos.length - 1;
     show();
@@ -204,6 +237,7 @@ window.tracker = { ride: null, trail: [], trackData: null };
     $("count").textContent = `${same.indexOf(p) + 1} / ${same.length}`;
     $("prev").disabled = A.i === 0;
     $("next").disabled = A.i === A.photos.length - 1;
+    $("vote").replaceChildren(RideSocial.heart(p, true));
     const q = new URLSearchParams({ ride: window.tracker.ride.id, ...(daySel.value ? { day: daySel.value } : {}), photo: p.id });
     history.replaceState(null, "", `?${q}`);
     followOnMap(p);
@@ -447,7 +481,7 @@ window.tracker = { ride: null, trail: [], trackData: null };
     $("prev").addEventListener("click", () => step(-1));
     $("next").addEventListener("click", () => step(1));
     document.addEventListener("keydown", (e) => {
-      if (e.target.closest?.("select, input")) return;
+      if (e.target.closest?.("select, input") || document.body.classList.contains("show-favs")) return;
       if (e.key === "ArrowLeft") step(-1);
       if (e.key === "ArrowRight") step(1);
     });

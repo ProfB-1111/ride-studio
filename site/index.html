@@ -4,10 +4,11 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Live map · Ride Studio</title>
-<link rel="stylesheet" href="css/style.css?v=202612292000" />
+<link rel="stylesheet" href="css/style.css?v=202612310300" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&display=swap" />
 <link rel="stylesheet" href="css/ride-glance.css?v=202612292000" />
+<link rel="stylesheet" href="css/social.css?v=202612310300" />
 <link rel="manifest" href="map.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
 <link rel="apple-touch-icon" href="icons/map-apple-180.png" />
@@ -18,7 +19,7 @@
 <body>
 
   <header class="topbar">
-    <select id="ride-select" class="ride-select" aria-label="Ride"></select>
+    <h1 class="ride-name"><a class="rides-link" href="rides.html"><span id="ride-name">Ride Tracker</span> <span class="past-rides">Past rides <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></a></h1>
     <div id="status-line" class="status-line">Loading…</div>
     <div id="next-update" class="next-update" aria-live="off" hidden></div>
     <button id="weather-pill" class="weather-pill" type="button" hidden></button>
@@ -64,6 +65,39 @@
     </main>
 
     <aside class="sidebar">
+      <!-- Crowd favorites, or a finished ride's photo of the trip (favorites.js) -->
+      <section id="favorites" class="sc favorites" aria-label="Crowd favorites" hidden></section>
+      <!-- Messages (messages.js): here on a phone, over the map on a computer -->
+      <div id="messages-here">
+        <section id="messages" class="sc msgs" aria-label="Messages" hidden>
+          <button id="msgs-bar" class="msgs-bar" type="button" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11.5H11L7 20v-3.5H4z"/></svg>
+            <span><b>Messages<small id="msgs-new" hidden></small></b><em id="msgs-last"></em></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg>
+          </button>
+          <div class="msgs-in">
+            <div class="sc-head msgs-head">
+              <h2>Messages <small id="msgs-n"></small></h2>
+              <button id="msgs-kudos" class="msgs-kudos" type="button" hidden></button>
+              <button id="msgs-close" class="msgs-close" type="button" aria-label="Fold the messages away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+            </div>
+            <form id="msgs-form" novalidate>
+              <input id="msgs-name" type="text" maxlength="30" placeholder="Your name" aria-label="Your name" autocomplete="given-name" />
+              <textarea id="msgs-text" rows="1" maxlength="300" placeholder="Message everyone" aria-label="Message everyone" autocomplete="off" enterkeyhint="send"></textarea>
+              <button id="msgs-emoji" class="msgs-emoji" type="button" aria-expanded="false" aria-controls="msgs-emojis" aria-label="Emojis"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.2 14.2a4.6 4.6 0 0 0 7.6 0M9 9.6v.1M15 9.6v.1"/></svg></button>
+              <button id="msgs-send" class="msgs-send" type="submit">Post</button>
+              <div id="msgs-emojis" class="msgs-emojis" role="group" aria-label="Emojis" hidden></div>
+              <p id="msgs-as" class="msgs-as" hidden>Posting as <b id="msgs-as-name"></b><span id="msgs-change"> · <button type="button">change</button></span></p>
+              <p id="msgs-left" class="msgs-as" hidden></p>
+              <p id="msgs-says" class="msgs-says" aria-live="polite"></p>
+              <!-- Not for people: programs that fill in everything give themselves away -->
+              <label class="msgs-web" aria-hidden="true">Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
+            </form>
+            <div id="msgs-list" class="msgs-list" tabindex="0" aria-label="All messages, newest first"></div>
+          </div>
+        </section>
+      </div>
+
       <p id="ride-note" class="ride-note"></p>
 
       <!-- Ride at a glance, its calendar picking days on the map (day-view.js, ride-glance.js) -->
@@ -94,10 +128,14 @@
   <script src="js/geo.js?v=202612142344"></script>
   <script src="js/progress.js?v=202612292000"></script>
   <script src="js/ride-glance.js?v=202612292000"></script>
-  <script src="js/map-init.js?v=202612292000"></script>
+  <script src="js/ride-list.js?v=202612310300"></script>
+  <script src="js/map-init.js?v=202612310300"></script>
   <script src="js/day-view.js?v=202612292000"></script>
   <script src="js/zoom-controls.js?v=202612292000"></script>
-  <script src="js/photos.js?v=202612292000"></script>
+  <script src="js/photos.js?v=202612310300"></script>
+  <script src="js/social.js?v=202612310300"></script>
+  <script src="js/favorites.js?v=202612310300"></script>
+  <script src="js/messages.js?v=202612310300"></script>
   <script src="js/details.js?v=202612141238"></script>
   <script src="js/weather.js?v=202612141238"></script>
   <script src="js/profile.js?v=202612292000"></script>
@@ -106,9 +144,9 @@
   <script>trackerBoot("initMap");</script>
 <script src="js/vendor/qrcode.js?v=202612190440"></script>
 <script src="js/follow-qr.js?v=202612191315"></script>
-<script src="js/app.js?v=202612292000"></script>
-<script src="js/friends-map.js?v=202612292000"></script>
+<script src="js/app.js?v=202612310300"></script>
+<script src="js/friends-map.js?v=202612310300"></script>
 <script src="js/qtip.js?v=202612292000"></script>
-<script src="js/feedback-button.js?v=202612292000"></script>
+<script src="js/feedback-button.js?v=202612310300"></script>
 </body>
 </html>

@@ -98,6 +98,15 @@
   .dayrow .bar { height: 6px; border-radius: 3px; }
   .dayrow .d { font-weight: 700; white-space: nowrap; text-align: right; }
   .dayrow .c { color: var(--muted); font-size: 13px; white-space: nowrap; text-align: right; min-width: 5.5em; }
+  .so-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+  .so-card h3 { grid-column: 1 / -1; margin: 0; font-size: 18px; }
+  .so-card textarea { grid-column: 1 / -1; grid-row: 2; display: block; width: 100%; min-height: 88px; max-height: 60vh; padding: 10px 12px; overflow-y: auto; resize: none; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font: 16px/1.4 var(--font); }
+  .so-card select { width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--tile); color: var(--text); font: 15px var(--font); }
+  .so-card :is(textarea, select):focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+  .so-go { min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: var(--orange); color: #1a0f08; font: 700 15px var(--font); cursor: pointer; }
+  .so-go:disabled { opacity: 0.5; cursor: default; }
+  .so-says { grid-column: 1 / -1; margin: 0; font-size: 13px; color: #ffcf7a; }
+  .so-says:empty { display: none; }
   .empty { padding: 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
   .empty a, .gps { color: var(--amber); }
   .gps { background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
@@ -136,9 +145,11 @@
 <script src="js/geo.js?v=202612142344"></script>
 <script src="js/progress.js?v=202612292000"></script>
 <script src="js/ride-glance.js?v=202612292000"></script>
-<script src="js/studio-home.js?v=202612292000"></script>
-<script src="js/app.js?v=202612292000"></script>
+<script src="js/social.js?v=202612310300"></script>
+<script src="js/thoughts.js?v=202612310300"></script>
+<script src="js/studio-home.js?v=202612310300"></script>
+<script src="js/app.js?v=202612310300"></script>
 <script src="js/qtip.js?v=202612292000"></script>
-<script src="js/feedback-button.js?v=202612292000"></script>
+<script src="js/feedback-button.js?v=202612310300"></script>
 </body>
 </html>

@@ -28,7 +28,7 @@
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
   // Followers on the shared map and album don't get it; the rider does.
-  const followerPage = /^(index\.html)?(\?|$)|^album\.html/.test(rel);
+  const followerPage = /^(index\.html)?(\?|$)|^(album|rides)\.html/.test(rel);
   if (followerPage && ss("rs.app") !== "rider") return;
   if (window.top !== window) return; // inside a friend's Ride Studio: theirs to show
 
@@ -39,6 +39,7 @@
     [/^plan\//, "Offline planner", "Planner"],
     [/^go\.html/, "Not sure", "Go somewhere"],
     [/^album\.html/, "Photo album", "Photo album"],
+    [/^rides\.html/, "Not sure", "Rides"],
     [/^(setup\.html|guide\/)/, "Setup guide", "Setup guide"],
     [/^(index\.html)?(\?|$)/, "Live map", "Live map"],
   ];

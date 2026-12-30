@@ -1,20 +1,18 @@
 {
-  "version": "1.2.11",
-  "date": "2026-12-29",
-  "worker": 3,
+  "version": "1.3.12",
+  "date": "2026-12-30",
+  "worker": 4,
   "notes": [
-    "Ride at a glance has a new look: highest point, longest day, most climbing in a day and your average day. The calendar shows each day's distance and climbing. Tap a day to see it on the live map.",
-    "Rest days: tap today's square in the calendar to mark a rest day, or undo it. Tomorrow and the finish date follow.",
-    "Live map: Ride at a glance replaces the day list, for everyone who follows you. Tap a day to see its track, photos and elevation profile.",
-    "Live map: Latest position closes in on your last three dots and works after you've stopped for the day. A ferry, car, bus or train is spotted more often.",
-    "Routes that finish where they started now show the right progress, and the miles and percentage always agree, even after a ferry or a detour.",
-    "Live map: a Hide photos button clears the photos and other icons so you can see the route.",
-    "Photos: ones that stack up on the live map share a numbered pin, one per day when you see the whole route. The pop-up always fits, and Backward in time and Forward in time step through the whole ride.",
-    "Photo album: opens on the newest photo, and a bar you can drag makes the photo bigger.",
-    "Planner: moving the bar between the map and the profile keeps your view as it was.",
-    "Tabs light up as soon as you tap them, Screenshot this page is much quicker, and a ride waiting for its recorded track links straight to where you add it."
+    "Past rides: a page with a card for every finished ride, with its route, distance and dates. The Past rides button beside the ride's name replaces the drop-down menu.",
+    "The live map opens on the ride under way, else the next one planned, else the latest finished.",
+    "Setup guide: every step is now in an order where nothing you copied gets lost before you paste it."
   ],
   "workerNotes": [
-    "iCloud albums with a long www.icloud.com/sharedalbum/# link (newer iPhones and iPads) now load."
+    "One-tap updates: a one-time setup of about 15 minutes, and you never paste code again. Tap Web and Worker Update, reload, and Base Camp takes you to the steps.",
+    "Messages: family and friends can write to you and each other on the live map, no account needed. You can write to everyone, and delete any message in Base Camp.",
+    "Kudos: a button for followers, counted for each day.",
+    "Your thoughts on the day: write them on Ride Studio's home, under today's card. Followers read them among the messages.",
+    "Photo votes: everyone can vote for their favorite photos. The top three become the ride's highlights on its Past rides card, or pick your own.",
+    "Show in Rides: hide a test ride from followers without deleting it (Workshop → Edit this ride)."
   ]
 }

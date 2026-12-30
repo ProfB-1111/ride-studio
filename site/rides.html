@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Rides · Ride Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&display=swap" />
+<link rel="stylesheet" href="css/rides.css?v=202612310300" />
+<link rel="stylesheet" href="css/social.css?v=202612310300" />
+<link rel="manifest" href="map.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="icons/map-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="RideTracker" />
+</head>
+<body>
+  <nav class="rtop" aria-label="Pages">
+    <a href="./">Live map</a>
+    <a href="album.html">Photo album</a>
+    <b aria-current="page">Rides</b>
+    <div class="units" role="group" aria-label="Units">
+      <button type="button" data-units="imperial">mi</button><button type="button" data-units="metric">km</button>
+    </div>
+  </nav>
+  <main>
+    <h1>Rides</h1>
+    <p id="sum" class="sum">Loading…</p>
+    <div id="now" class="now"></div>
+    <div id="cards" class="cards"></div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@photostructure/tz-lookup@11.8.0/tz.js"></script>
+  <script src="settings.js"></script>
+  <script src="js/viewkey.js"></script>
+  <script src="js/boot.js?v=202612200946"></script>
+  <script src="js/units.js?v=202612191340"></script>
+  <script src="js/geo.js?v=202612142344"></script>
+  <script src="js/progress.js?v=202612291400"></script>
+  <script>window.tracker = {};</script>
+  <script src="js/photos.js?v=202612310300"></script>
+  <script src="js/ride-list.js?v=202612310300"></script>
+  <script src="js/social.js?v=202612310300"></script>
+  <script src="js/rides-page.js?v=202612310300"></script>
+<script src="js/app.js?v=202612310300"></script>
+<script src="js/feedback-button.js?v=202612310300"></script>
+</body>
+</html>
