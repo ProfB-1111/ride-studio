@@ -707,6 +707,7 @@
     12: "Choosing optional extras for Ride Studio (recorded tracks from Garmin Connect or Ride with GPS, a private map, Google's map in the planner, a photo album for a ride)",
     13: "A photo album for a ride (optional): either a Google Drive folder shared as Anyone with the link: Viewer (my Worker reads it with the Google key in GOOGLE_DRIVE_KEY or GOOGLE_MAPS_KEY, which needs Google Drive API enabled and allowed), or an iCloud Shared Album open to anyone with the link (Public Website on older iPhones); then pasting the link into the ride's Photo folder in Base Camp",
     14: "Setting up by hand. Cloudflare: creating a Worker, pasting code, making a KV namespace, adding a binding called RIDES, and adding variables and a secret. GitHub: editing the file site/settings.js in my repository and committing the change",
+    15: "The guide's How to page, for a Ride Studio that's already set up and running. The job I'm on: HOWTO_JOB",
     8: "Recorded tracks by themselves (optional): either a Garmin Connect Personal API key (connect.garmin.com/app/settings/personalApiToken) added to my Cloudflare Worker as the secret GARMIN_CONNECT_KEY, or Ride with GPS (a Ride with GPS API client with a redirect URI and webhook URL; RWGPS_API_KEY, RWGPS_CLIENT_ID as text and RWGPS_CLIENT_SECRET, RWGPS_API_SECRET as secrets; then Connect on Base Camp)",
   };
 
@@ -716,7 +717,7 @@
 
 The setup uses: a GitHub repository with GitHub Pages turned on (the website), a Cloudflare Worker with a Workers KV namespace (the backend), ${isSpot() ? "a SPOT satellite tracker's XML Feed (my GPS positions)" : "Garmin MapShare (my GPS positions)"}, ${mapsChoice() === "google" ? "a Google Cloud API key for Google Maps and Google Drive" : "a free OpenStreetMap map, and a Google Cloud API key for Google Drive photos"}.
 
-I'm on this step: ${STEP_NAMES[step] || "setup"}.
+I'm on this step: ${(STEP_NAMES[step] || "setup").replace("HOWTO_JOB", document.querySelector(".how:not([hidden]) h1")?.textContent.trim() || "")}.
 ${checks ? `\nThe setup page's checks say:\n${checks}\n` : ""}
 I'll attach a screenshot of what I see. What exactly should I click or type next? (Don't ask me for passwords or keys; I'll type those myself.)`;
   }

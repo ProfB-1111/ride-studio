@@ -232,11 +232,7 @@
     const when = info.tokenExpires ? new Date(info.tokenExpires).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
     const el = $("token-note");
     el.innerHTML = `<b>${dead ? "The GitHub token for “Build maps now” and updates has stopped working" : `The GitHub token for “Build maps now” and updates expires ${when} (in ${left} day${left === 1 ? "" : "s"})`}.</b>
-      ${dead ? "Until it's renewed, the planner's button sends you to GitHub instead (maps are still built once a day)." : "Renew it now and nothing changes for you:"}
-      <ol>
-        <li>On GitHub: <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">Settings → Developer settings → Fine-grained tokens</a> → <b>Ride Studio</b> (or whatever you named it) → <b>Regenerate token</b> (pick a new expiration, up to a year) → copy it.</li>
-        <li>In <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a>: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <code>GITHUB_TOKEN</code> → <b>Edit</b> → paste → <b>Deploy</b>.</li>
-      </ol>`;
+      ${dead ? "Until it's renewed, the planner's button sends you to GitHub instead (maps are still built once a day)." : "Renew it now and nothing changes for you."} <a href="guide/how-to.html#github-key">How to renew it</a>.`;
     el.hidden = false;
   }
 
@@ -293,7 +289,7 @@
       ${noteList(latest.notes, needsWorker && latest.workerNotes)}
       <div class="row"><button id="btn-update" class="primary" type="button">Update</button></div>
       <p class="hint" id="update-msg" aria-live="polite" style="margin:8px 0 0">${time}</p>
-      <p class="hint small" style="margin:6px 0 0">Or on GitHub: ${ghLink("update.yml", "Actions → Get Ride Studio updates → Run workflow")}.</p>`;
+      <p class="hint small" style="margin:6px 0 0"><a href="guide/how-to.html#update-by-hand">How to update by hand</a></p>`;
     el.hidden = false;
     $("btn-update").addEventListener("click", () => startUpdate(needsWorker));
   }
@@ -308,8 +304,8 @@
     } catch (e) {
       btn.disabled = false;
       if (/set up|GITHUB_TOKEN/i.test(e.message)) {
-        msg.innerHTML = `One-tap updates need the optional GitHub token (setup guide: <a href="guide/one-tap.html">One-tap maps and updates</a>). For now: ${ghLink("update.yml", "open it on GitHub")} and tap <b>Run workflow</b>.`;
-      } else msg.innerHTML = `${esc(e.message)}. You can also ${ghLink("update.yml", "run it on GitHub")}.`;
+        msg.innerHTML = `One-tap updates aren't set up, or their GitHub key ran out. <a href="guide/how-to.html#update-by-hand"><b>How to update by hand</b></a>`;
+      } else msg.innerHTML = `${esc(e.message)}. <a href="guide/how-to.html#update-by-hand"><b>How to update by hand</b></a>`;
       return;
     }
     const t0 = Date.now();

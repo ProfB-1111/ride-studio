@@ -19,6 +19,10 @@
       ["check.html", "Check everything", 6],
       ["first-ride.html", "Your first ride", 7],
     ]],
+    // For riders who are set up: one job at a time, with ? pop-ups (how-to.js).
+    ["Already set up", [
+      ["how-to.html", "How to"],
+    ]],
     // Step 5 already does this; the page is for copies set up by hand or earlier.
     ["Recommended", [
       ["one-tap.html", "One-tap maps and updates"],
@@ -33,7 +37,6 @@
     ["Information", [
       ["everything.html", "Everything in Ride Studio"],
       ["updating.html", "Updating Ride Studio"],
-      ["change.html", "Switch a device or service"],
       ["by-hand.html", "Set up the Worker by hand"],
       ["help.html", "Help and feedback"],
     ]],
@@ -62,7 +65,8 @@
   // ---------- Back / Next ----------
   const foot = document.getElementById("g-next");
   if (foot) {
-    const i = flat.indexOf(me), prev = flat[i - 1], next = flat[i + 1];
+    const order = flat.filter((p) => p.file !== "how-to.html"); // not one to read through
+    const i = order.indexOf(me), prev = order[i - 1], next = order[i + 1];
     foot.innerHTML = (prev ? `<a class="prev" href="${prev.file}${keep}"><small>Back</small><span>${prev.n ? `${prev.n}. ` : ""}${prev.title}</span></a>` : "<span></span>")
       + (next ? `<a class="next" href="${next.file}${keep}"><small>Next${next.group !== me.group ? ` · ${next.group}` : ""}</small><span>${next.n ? `${next.n}. ` : ""}${next.title}</span></a>` : "");
   }

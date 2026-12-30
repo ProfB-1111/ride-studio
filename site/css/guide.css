@@ -71,3 +71,30 @@ dialog.zoom img { width: 100%; height: 100%; object-fit: contain; display: block
 /* Base Camp with its gear, as on Studio, where a step says to open it. */
 .bc { white-space: nowrap; }
 .bc::before { content: ""; display: inline-block; width: 1.15em; height: 1.15em; margin-right: .25em; vertical-align: -.22em; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z'/%3E%3Cpath d='M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.4A7.5 7.5 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.5 7.5 0 0 0 2.6 1.5l.4 2.4h4l.4-2.4a7.5 7.5 0 0 0 2.6-1.5l2.4.9 2-3.4z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z'/%3E%3Cpath d='M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.4A7.5 7.5 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.5 7.5 0 0 0 2.6 1.5l.4 2.4h4l.4-2.4a7.5 7.5 0 0 0 2.6-1.5l2.4.9 2-3.4z'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* How to: the list of jobs, one job's steps, and the ? pop-ups. */
+.how-jobs { list-style: none; margin: 6px 0 22px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+.how-jobs li { margin: 0; }
+.how-jobs li + li { border-top: 1px solid var(--line); }
+.how-jobs a { display: block; padding: 12px 40px 12px 16px; position: relative; text-decoration: none; }
+.how-jobs a::after { content: "›"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 22px; }
+.how-jobs a:hover { background: color-mix(in srgb, var(--blue) 8%, transparent); }
+.how-jobs small { display: block; color: var(--muted); font-size: 0.86rem; line-height: 1.4; }
+#how-list h2 { font-size: 1.05rem; }
+.how { scroll-margin-top: 120px; }
+.how .g-crumb a { display: inline-block; padding: 8px 12px 8px 0; }
+.how-steps { list-style: none; counter-reset: s; padding: 0; margin: 4px 0 0; }
+.how-steps > li { counter-increment: s; position: relative; margin: 0; padding: 12px 0 14px 46px; }
+.how-steps > li + li { border-top: 1px solid var(--line); }
+.how-steps > li::before { content: counter(s); position: absolute; left: 0; top: 12px; width: 30px; height: 30px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 700; font-size: 15px; display: grid; place-items: center; }
+.how-done { border-top: 1px solid var(--line); padding-top: 12px; }
+.q { display: inline-grid; place-items: center; width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 50%; border: 1.5px solid var(--blue); background: transparent; color: var(--blue); font: 700 14px/1 system-ui, sans-serif; vertical-align: middle; position: relative; }
+button.q::after { content: ""; position: absolute; inset: -10px; } /* easier to tap */
+button.q:hover { background: var(--blue); color: #fff; }
+.how-pop { width: min(560px, calc(100vw - 24px)); max-height: min(80dvh, 720px); padding: 0 20px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; }
+.how-pop::backdrop { background: rgb(0 0 0 / 0.5); }
+.how-pop-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0 8px; background: var(--card); }
+.how-pop-head h2 { margin: 0; }
+#how-pop-x { flex: none; width: 44px; height: 44px; padding: 0; }
+@media (max-width: 640px) { .how-pop { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 16px 16px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); } }
+@media (prefers-color-scheme: dark) { .how-steps > li::before { background: #3b6fd8; } }
