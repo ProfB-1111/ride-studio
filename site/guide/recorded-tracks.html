@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Recorded tracks by themselves · Ride Studio guide</title>
 <link rel="stylesheet" href="../css/setup.css?v=202612210400" />
-<link rel="stylesheet" href="../css/guide.css?v=202612310300" />
+<link rel="stylesheet" href="../css/guide.css?v=202612310500" />
 <link rel="manifest" href="../app.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
 <link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
@@ -37,7 +37,7 @@
         <li><b>Give it to your Worker:</b> Cloudflare → your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>. <b>Paste the key into the Value box first</b>, and tick <b>Secret</b> (<a href="worker.html#secret-pic">picture</a>).</li>
         <li>Now copy the name, and paste it into the Variable name box: <span class="copyline"><code>GARMIN_CONNECT_KEY</code><button class="copy" data-copy="GARMIN_CONNECT_KEY">Copy</button></span>. Then <b>Deploy</b>. Never paste the key anywhere else.</li>
       </ol>
-      <p>That's all. Garmin doesn't announce new activities, so the Worker asks: when your <a id="admin-url3" href="#">Base Camp</a> opens, and at most every 15 minutes while someone has your map open. When the key expires, Base Camp says so: make a new one and replace it.</p>
+      <p>That's all. Garmin doesn't announce new activities, so the Worker asks: when your <a id="admin-url3" class="bc" href="#">Base Camp</a> opens, and at most every 15 minutes while someone has your map open. When the key expires, Base Camp says so: make a new one and replace it.</p>
     </div>
 
     <div data-src="rwgps" hidden>
@@ -75,7 +75,7 @@
 <div id="toast" class="toast" hidden></div>
 <script src="../settings.js"></script>
 <script src="../js/guide.js?v=202612310300"></script>
-<script src="../js/setup.js?v=202612310300"></script>
+<script src="../js/setup.js?v=202612310500"></script>
 <script src="../js/feedback.js?v=202612200946"></script>
 <script src="../js/app.js?v=202612310300"></script>
 <script src="../js/feedback-button.js?v=202612310300"></script>

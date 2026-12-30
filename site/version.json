@@ -1,8 +1,10 @@
 {
-  "version": "1.3.12",
+  "version": "1.3.13",
   "date": "2026-12-30",
   "worker": 4,
   "notes": [
+    "The gear on Studio now says Base Camp under it, and the setup guide shows the gear beside each step that opens it.",
+    "The one-tap setup checks by itself whether you already have a GitHub token, and says if you can skip that part.",
     "Past rides: a page with a card for every finished ride, with its route, distance and dates. The Past rides button beside the ride's name replaces the drop-down menu.",
     "The live map opens on the ride under way, else the next one planned, else the latest finished.",
     "Setup guide: every step is now in an order where nothing you copied gets lost before you paste it."

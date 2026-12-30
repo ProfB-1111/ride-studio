@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>One-tap maps and updates · Ride Studio guide</title>
 <link rel="stylesheet" href="../css/setup.css?v=202612210400" />
-<link rel="stylesheet" href="../css/guide.css?v=202612310300" />
+<link rel="stylesheet" href="../css/guide.css?v=202612310500" />
 <link rel="manifest" href="../app.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
 <link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
@@ -28,17 +28,22 @@
 
       <details id="update" style="margin:14px 0 20px"><summary><b>Already using Ride Studio?</b> Your order for this Worker Update</summary>
         <ol>
-          <li>Base Camp's <b>Web Update</b> comes first. If Base Camp sent you here, it's done.</li>
-          <li><a href="#part-a">Part A</a>: the GitHub token. Skip it if you already made one (<b>Build maps now</b> starts by itself).</li>
+          <li>In <b class="bc">Base Camp</b>, the <b>Web Update</b> comes first. If Base Camp sent you here, it's done.</li>
+          <li><a href="#part-a">Part A</a>: the GitHub token. <span id="token-short">This page checks if you already have one.</span></li>
           <li><a href="#part-b">Part B</a>: the Cloudflare key.</li>
           <li><a href="#older-copy">Part C</a>: add one file, then start it once on GitHub. <b>That does your Worker Update</b>, with nothing to paste into Cloudflare's code page.</li>
           <li><a href="#check">Check this step</a>.</li>
-          <li>Open <a href="../admin.html">Base Camp</a> again. The Worker Update note is gone, and the next one is a single tap.</li>
+          <li>Open <a class="bc" href="../admin.html">Base Camp</a> again. The Worker Update note is gone, and the next one is a single tap.</li>
         </ol>
       </details>
 
       <h2 id="part-a">Part A: a GitHub token</h2>
       <p>Lets your Worker start jobs in your copy on GitHub.</p>
+      <div id="token-auto" hidden>
+        <ul class="checks"><li><div class="t"></div><div class="fix"></div></li></ul>
+        <button id="token-again" type="button">Check again</button>
+      </div>
+      <details id="part-a-steps" open style="margin-bottom:20px"><summary>Part A's steps</summary>
       <ol>
         <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener"><b>New fine-grained token</b></a> on GitHub.</li>
         <li><b>Token name:</b> <span class="copyline"><code>Ride Studio</code><button class="copy" data-copy="Ride Studio">Copy</button></span><br /><b>Expiration:</b> up to a year (Base Camp reminds you 30 days before). <b>Repository access:</b> <b>Only select repositories</b> → your Ride Studio copy.</li>
@@ -47,6 +52,7 @@
         <li>In <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Cloudflare</a>: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>. <b>Paste the token into the Value box first</b>, and tick <b>Secret</b> (<a href="worker.html#secret-pic">picture</a>).</li>
         <li>Now copy the name, and paste it into the Variable name box: <span class="copyline"><code>GITHUB_TOKEN</code><button class="copy" data-copy="GITHUB_TOKEN">Copy</button></span>. Then <b>Deploy</b>.</li>
       </ol>
+      </details>
 
       <h2 id="part-b">Part B: a Cloudflare key</h2>
       <p>Lets your copy on GitHub put new code into your Worker. It can only change that one Worker.</p>
@@ -67,7 +73,7 @@
       <details id="older-copy" style="margin-bottom:20px"><summary><b>Part C: only if you were already using Ride Studio.</b> Add one file and do the update</summary>
         <p>New copies already have it, and <b>Check this step</b> says if yours doesn't. GitHub doesn't let an update add this kind of file, so you add it once.</p>
         <ol>
-          <li>In Base Camp, do the <b>Web Update</b> first if one is waiting.</li>
+          <li>In <b class="bc">Base Camp</b>, do the <b>Web Update</b> first if one is waiting.</li>
           <li>Copy the file: <button class="copy big" id="copy-uw">Copy the Update Worker file</button></li>
           <li>Open <a data-gh="new/main?filename=.github/workflows/update-worker.yml" href="https://github.com/" target="_blank" rel="noopener"><b>New file</b></a> in your copy on GitHub. Its name should already say <code>.github/workflows/update-worker.yml</code>. If not, type it: <span class="copyline"><code>.github/workflows/update-worker.yml</code><button class="copy" data-copy=".github/workflows/update-worker.yml">Copy</button></span>, then copy the file again.</li>
           <li>Tap in the big empty box and paste. Then <b>Commit changes…</b> → <b>Commit changes</b>.</li>
@@ -81,7 +87,7 @@
       <div class="step-check">
         <button id="check-token" class="primary" type="button">Check this step</button>
         <ul id="checks-token" class="checks"></ul>
-        <p class="ok g-done" id="done-s7" hidden>✓ One-tap updates are ready. Next: <a href="first-ride.html">your first ride</a>. Already riding? Back to <a href="../admin.html">Base Camp</a>.</p>
+        <p class="ok g-done" id="done-s7" hidden>✓ One-tap updates are ready. Next: <a href="first-ride.html">your first ride</a>. Already riding? Back to <a class="bc" href="../admin.html">Base Camp</a>.</p>
       </div>
       <h2>Once a year</h2>
       <p>Both run out after a year; your map and rides carry on as normal. For the GitHub token, Base Camp reminds you. For the Cloudflare key, put a reminder in your calendar: when it runs out, the Worker Update stops with a message and changes nothing. Make a new key (Part B, steps 1 to 6), then in your copy on GitHub: <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → the pencil beside <b>CLOUDFLARE_API_TOKEN</b>, paste it and save.</p>
@@ -95,7 +101,7 @@
 <div id="toast" class="toast" hidden></div>
 <script src="../settings.js"></script>
 <script src="../js/guide.js?v=202612310300"></script>
-<script src="../js/setup.js?v=202612310300"></script>
+<script src="../js/setup.js?v=202612310500"></script>
 <script src="../js/feedback.js?v=202612200946"></script>
 <script src="../js/app.js?v=202612310300"></script>
 <script src="../js/feedback-button.js?v=202612310300"></script>
