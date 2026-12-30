@@ -34,7 +34,7 @@
       [".rwgps-head .tag", "Adds those same recorded tracks for you, from Ride with GPS or Garmin Connect.", { where: "after" }],
       ["#view-ride h2", "Goes live on the start date. Archive it when you're done.", { match: /^Ride status$/ }],
       [".acct-key[data-key=cloudflare] .acct-date", "The key that lets GitHub update your Worker (one-tap updates). Ride Studio reminds you 30 and 5 days before it runs out. <a href=\"guide/how-to.html#cloudflare-key\">Renew it or change the date</a>", { where: "after" }],
-      [".acct-key[data-key=github] .acct-date", "The key that lets Ride Studio start jobs on GitHub for you: an update when you tap <b>Update</b> in Base Camp, or a map build when you tap <b>Build maps now</b> in the planner. Without it, you'd start them on GitHub yourself. Ride Studio reminds you 30 and 5 days before it runs out. The date comes from GitHub and changes by itself when you renew. <a href=\"guide/how-to.html#github-key\">How to renew it</a>", { where: "after" }],
+      [".acct-key[data-key=github] .acct-date", "The key that lets Ride Studio start jobs on GitHub for you: an update when you tap <b>Update</b> in Base Camp, or a map build when you tap <b>Build maps now</b> in the planner. Ride Studio reminds you 30 and 5 days before it runs out. The date comes from GitHub and changes by itself when you renew. <a href=\"guide/how-to.html#github-key\">How to renew it</a>", { where: "after" }],
       ["h3.tools-sub", "Where each part of Ride Studio lives. Only needed for changes or fixes.", { match: /^Your accounts$/ }],
     ],
     routes: [
