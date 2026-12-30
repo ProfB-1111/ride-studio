@@ -1,0 +1,25 @@
+/* What Base Camp's buttons and notices look like, in one place: admin.html
+   takes its colors from here, and so do the pictures of them in the guide's
+   How to steps (.look). Change a color here and both change. */
+:root {
+  --bc-bg: #14181a; --bc-panel: #1d2326; --bc-line: #2f383c; --bc-text: #e7e9e5; --bc-muted: #9aa4a8;
+  --bc-main: #3b82c4; --bc-alt: #9cc3e6; --bc-ok: #4caf6a; --bc-bad: #e0675a; --bc-due: #e0a43a;
+  --bc-blue: #17222e; --bc-blue-line: #3b5a8f; /* Edit rides */
+  --strip: #14213d; --strip-line: #4a7be0; --strip-text: #9dbcff; /* the kit's "Update available" strip (js/app.js) */
+}
+
+/* In a step: looks like the real thing, but it's a picture of it. */
+.look { display: inline-block; padding: 1px 10px; border: 1px solid var(--bc-line); border-radius: 8px; background: var(--bc-panel); color: var(--bc-text); font-weight: 600; font-size: 0.94em; line-height: 1.5; text-decoration: none; }
+.look.go { background: var(--bc-main); border-color: var(--bc-main); color: #fff; }
+.look.ok { color: var(--bc-ok); font-weight: 700; }
+.look.text { color: var(--bc-alt); font-weight: 400; text-decoration: underline; }
+.look.armed { background: var(--bc-bad); border-color: var(--bc-bad); color: #fff; }
+.look.due { border-color: var(--bc-due); }
+.look.blue { background: var(--bc-blue); border-color: var(--bc-blue-line); }
+.look.strip { background: var(--strip); border-color: var(--strip-line); color: var(--strip-text); }
+.look.pill { border-radius: 999px; background: #161d20; border-color: #3a4448; color: #9fb0a8; }
+.look.ai-look { background: #232b30; border-color: #44505a; color: #a3adb2; }
+.look.tab { background: #0e1714; border-color: #22332c; color: #a9b8b1; }
+.look.tab svg { width: 1.2em; height: 1.2em; margin-right: 5px; vertical-align: -0.25em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.nb { white-space: nowrap; } /* keeps the comma or full stop beside it */
+a.look:hover, a.look:focus-visible { filter: brightness(1.25); }

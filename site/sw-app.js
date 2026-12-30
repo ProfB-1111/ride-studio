@@ -13,7 +13,7 @@ const at = (p) => new URL(p, self.registration.scope).href;
 const KEEP = [OFFLINE, at("js/app.js"), at("icons/rider-192.png")];
 // The Studio home: page and scripts, kept for use with no signal.
 const STUDIO = at("studio.html");
-const STUDIO_FILES = [STUDIO, at("settings.js"), at("js/viewkey.js"), at("js/units.js"), at("js/geo.js"), at("js/progress.js"), at("js/ride-glance.js"), at("css/ride-glance.css"), at("js/social.js"), at("js/thoughts.js"), at("js/studio-home.js"), at("js/qtip.js")];
+const STUDIO_FILES = [STUDIO, at("settings.js"), at("js/viewkey.js"), at("js/units.js"), at("js/geo.js"), at("js/progress.js"), at("js/ride-glance.js"), at("css/ride-glance.css"), at("js/social.js"), at("js/thoughts.js"), at("js/key-dates.js"), at("js/studio-home.js"), at("js/qtip.js")];
 const PAGE_WAIT_MS = 4000;
 // The map libraries Studio's mini maps use (same pinned copies as the planner).
 const MAP_LIBS = [

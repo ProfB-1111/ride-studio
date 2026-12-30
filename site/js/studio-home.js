@@ -741,8 +741,8 @@
     const auth = { Authorization: `Bearer ${pw}` };
     const get = (u, h) => fetch(u, { headers: h, cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const repo = /\.github\.io$/i.test(location.hostname) ? `${location.hostname.split(".")[0]}/${location.pathname.split("/").filter(Boolean)[0] || ""}` : "";
-    const [at, mine, latest, maps] = await Promise.all([
-      get(`${API}/admin/autotrack`, auth), get("version.json"), get(KIT_RELEASE), get(`${API}/admin/build-maps?repo=${encodeURIComponent(repo)}`, auth),
+    const [at, mine, latest, keys] = await Promise.all([
+      get(`${API}/admin/autotrack`, auth), get("version.json"), get(KIT_RELEASE), KeyDates.load({ api: API, pw, repo }),
     ]);
     const items = [];
     // Straight to the ride's "Days and recorded tracks" in Base Camp, which adds them.
@@ -754,10 +754,7 @@
     });
     const newer = (x, y) => { const a = String(x).split(".").map(Number), b = String(y).split(".").map(Number); for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); return false; };
     if (mine && latest && newer(latest.version, mine.version)) items.push([`Update available: version ${latest.version}`, "Open Base Camp ›", "admin.html"]);
-    if (maps?.tokenExpires) {
-      const left = Math.ceil((Date.parse(maps.tokenExpires) - Date.now()) / 86400000);
-      if (left <= 30) items.push([left > 0 ? `GitHub token expires in ${left} day${left === 1 ? "" : "s"}` : "GitHub token has expired", "Open Base Camp ›", "admin.html"]);
-    }
+    KeyDates.due(keys).forEach((x) => items.push([x.text, "How to renew ›", x.link]));
     box.outerHTML = items.length
       ? `<section class="card needs" id="needs"><h2>Needs you</h2>${items.map(([t, act, href]) => `<a href="${href}"><span>${esc(t)}</span><b>${act}</b></a>`).join("")}</section>`
       : `<div class="allgood" id="needs"><b>Needs you</b><span>Nothing right now · updates, recorded rides and keys checked just now</span></div>`;
