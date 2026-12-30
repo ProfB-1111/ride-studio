@@ -91,7 +91,7 @@
   async function keyDate(el) {
     if (!el || !K) return;
     const key = el.dataset.key;
-    if (!at.pw || !at.api) return line(el, key === "github" ? "" : `To set a reminder, sign in to <a class="bc" href="../admin.html">Base Camp</a> on this device first.`);
+    if (!at.pw || !at.api) return line(el, `To ${key === "github" ? "see its end date" : "set a reminder"}, sign in to <a class="bc" href="../admin.html">Base Camp</a> on this device first.`);
     if (!info) {
       line(el, "Looking up the end date…");
       info = await K.load(at);
@@ -106,7 +106,7 @@
   function draw(el) {
     const key = el.dataset.key, date = info.dates[key];
     const when = date && `${K.left(date) < 0 ? "Ran out" : "Runs out"} ${K.show(date)}.${reminders(date)}`;
-    if (key === "github") return line(el, info.stopped ? "GitHub no longer accepts this key." : date ? `${when} This date comes from GitHub, so it changes by itself when you renew.` : "");
+    if (key === "github") return line(el, info.stopped ? "GitHub no longer accepts this key." : date ? `${when} This date comes from GitHub, so it changes by itself when you renew.` : "Couldn't read this key's end date from GitHub.");
     if (info.old) return line(el, `Reminders need the latest <a href="#update">update</a>.`);
     if (info.failed) return line(el, info.status === 401 || info.status === 403 ? `To set a reminder, sign in to <a class="bc" href="../admin.html">Base Camp</a> again.` : "Couldn't look up the end date. Check your signal, then reload this page.");
     if (!date) return form(el);

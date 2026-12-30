@@ -121,8 +121,9 @@
           <li>Tap <b>+ Add Variable</b>. <b>Value</b> box: your MapShare name. <b>Variable name</b> box: paste this name. <span class="copyline"><code>MAPSHARE_ID</code><button class="copy" data-copy="MAPSHARE_ID">Copy</button></span><br>Already there? Tap <b>Edit</b> and change its value instead.</li>
           <li>Tap <b>Deploy</b>.</li>
           <li>Open <a data-gh="edit/main/site/settings.js" href="https://github.com/" target="_blank" rel="noopener"><b>settings.js</b></a> on GitHub. Put your MapShare name between the quotes after <code>mapshareId</code>. Then <b>Commit changes…</b> → <b>Commit changes</b>. <button class="q" type="button" data-pop="p-settings" aria-label="More help: settings.js">?</button></li>
+          <li>Open <a href="check.html"><b>Check my setup</b></a>, type your Base Camp password, and tap the blue button.</li>
         </ol>
-        <p class="how-done"><b>It worked if:</b> <a href="check.html"><b>Check my setup</b></a> says your MapShare answers.</p>
+        <p class="how-done"><b>It worked if:</b> It says your MapShare is <b>found</b>.</p>
         <button class="ai" data-step="15">Ask an AI</button>
       </section>
     </article>
@@ -140,8 +141,9 @@
           <li>If <code>MAPSHARE_ID</code> or <code>MAPSHARE_PASSWORD</code> is there, delete it. Then <b>Deploy</b>.</li>
           <li>Same Worker → <b>Settings</b> → <b>Trigger events</b> → <b>+ Add</b> → <b>Cron Triggers</b> → <b>Hourly</b> → <b>Add</b>. <button class="q" type="button" data-pop="p-cron" aria-label="More help: why every hour">?</button></li>
           <li>Open <a data-gh="edit/main/site/settings.js" href="https://github.com/" target="_blank" rel="noopener"><b>settings.js</b></a> on GitHub. Delete the name between the quotes after <code>mapshareId</code>, and leave the quotes. Then <b>Commit changes…</b> → <b>Commit changes</b>. <button class="q" type="button" data-pop="p-settings" aria-label="More help: settings.js">?</button></li>
+          <li>Open <a href="check.html"><b>Check my setup</b></a>, type your Base Camp password, and tap the blue button.</li>
         </ol>
-        <p class="how-done"><b>It worked if:</b> <a href="check.html"><b>Check my setup</b></a> says your SPOT answers.</p>
+        <p class="how-done"><b>It worked if:</b> It says <b>SPOT feed found</b>.</p>
         <button class="ai" data-step="15">Ask an AI</button>
       </section>
     </article>
@@ -252,9 +254,10 @@
           <li>In Cloudflare, open <a data-cf href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>your Worker</b></a> → <b>Settings</b> → <b>Runtime variables and secrets</b>. <button class="q" type="button" data-pop="p-vars" aria-label="More help: your Worker's settings">?</button></li>
           <li>Tap <b>Edit</b>, find <code>GITHUB_TOKEN</code>, and put the new key in its Value box.</li>
           <li>Tap <b>Deploy</b>.</li>
+          <li>Reload this page.</li>
         </ol>
         <div class="key-date" data-key="github"></div>
-        <p class="how-done"><b>It worked if:</b> <b class="look due">The reminder</b> in <a class="bc" href="../admin.html">Base Camp</a> is gone.</p>
+        <p class="how-done"><b>It worked if:</b> The date above is the new one, and any <b class="look due">reminder</b> in <a class="bc" href="../admin.html">Base Camp</a> is gone.</p>
         <button class="ai" data-step="15">Ask an AI</button>
       </section>
     </article>
@@ -268,10 +271,11 @@
           <li>Open <a data-gh="settings/secrets/actions" href="https://github.com/" target="_blank" rel="noopener"><b>your secrets</b></a> in your copy on GitHub. On a phone, scroll down. <button class="q" type="button" data-pop="p-copy" aria-label="More help: your copy on GitHub">?</button></li>
           <li>Tap the pencil beside <code>CLOUDFLARE_API_TOKEN</code>.</li>
           <li>Paste the new key into the box and save.</li>
+          <li>Open <a href="one-tap.html#check"><b>Check this step</b></a>, type your Base Camp password, and tap the blue button. It takes about a minute.</li>
           <li>Optional: set the new end date below, and Ride Studio reminds you.</li>
         </ol>
         <div class="key-date" data-key="cloudflare"></div>
-        <p class="how-done"><b>It worked if:</b> <a href="one-tap.html#check">Check this step</a> says the Cloudflare key works.</p>
+        <p class="how-done"><b>It worked if:</b> It says <b>Cloudflare accepts the key</b>.</p>
         <button class="ai" data-step="15">Ask an AI</button>
       </section>
     </article>
@@ -285,8 +289,9 @@
           <li>Tap <b>Edit</b>, find <code>ADMIN_PASSWORD</code>, and put your new password in its Value box.</li>
           <li>Tap <b>Deploy</b>.</li>
           <li>Open <a class="bc" href="../admin.html">Base Camp</a> → <b class="look text">Sign out</b> (at the bottom), then sign in with the new password. <button class="q" type="button" data-pop="p-pw" aria-label="More help: the old password comes back">?</button></li>
+          <li>Do the same on your other devices.</li>
         </ol>
-        <p class="how-done"><b>It worked if:</b> <a class="bc" href="../admin.html">Base Camp</a> opens with the new password. Do the same on your other devices.</p>
+        <p class="how-done"><b>It worked if:</b> <a class="bc" href="../admin.html">Base Camp</a> opens with the new password.</p>
         <button class="ai" data-step="15">Ask an AI</button>
       </section>
     </article>
@@ -300,8 +305,10 @@
           <li>Tick <b>Private</b>.</li>
           <li>Type the password for family and friends, then <span class="nb"><b class="look go">Save password</b>.</span></li>
           <li>Send them the password. Each person types it once. <button class="q" type="button" data-pop="p-private" aria-label="More help: MapShare and offline maps">?</button></li>
+          <li>Open your map in a private browser window.</li>
         </ol>
-        <p class="how-done"><b>It worked if:</b> Your map asks for the password in a private browser window. To make it public again, untick <b>Private</b>.</p>
+        <p class="how-done"><b>It worked if:</b> It asks for the password.</p>
+        <p>To make the map public again, untick <b>Private</b>.</p>
         <button class="ai" data-step="15">Ask an AI</button>
       </section>
     </article>
@@ -385,7 +392,7 @@ mapshareId: "YourName",</pre><p>Change only <code>mapshareId</code>. It makes th
 <script src="../js/guide.js?v=202612311600"></script>
 <script src="../js/setup.js?v=202612311600"></script>
 <script src="../js/key-dates.js?v=202612311700"></script>
-<script src="../js/how-to.js?v=202612311700"></script>
+<script src="../js/how-to.js?v=202612311800"></script>
 <script src="../js/feedback.js?v=202612200946"></script>
 <script src="../js/app.js?v=202612311700"></script>
 <script src="../js/feedback-button.js?v=202612310300"></script>
