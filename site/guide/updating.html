@@ -21,15 +21,18 @@
     <p class="g-crumb">Information</p>
     <h1>Updating Ride Studio</h1>
     <section class="step">
-    <p>Now and then there may be fixes or new features. When there are, <b class="bc">Base Camp</b> (the gear on Studio) shows a note at the top with what's new. There are two kinds of update, and you choose:</p>
-    <ul>
-      <li><b>Web Update</b>: tap <b>Web Update</b>, wait about 2 minutes, reload. That's all.</li>
-      <li><b>Worker Update</b> (some versions): tap <b>Web and Worker Update</b> instead. With <a href="one-tap.html">step 7</a> set up, it does both by itself in about 3 minutes: leave Base Camp open until it says both are done. Not set up yet? It does the Web Update, then leads you to the <a href="one-tap.html#update">one-time setup</a> (about 15 minutes), which does the Worker Update too. Or paste the new code yourself: copy it, paste it into your Worker in Cloudflare and Deploy, then tap <b>Check</b>. If you'd rather do the Worker Update later, tap <b>Web Update</b> (or <b>Later</b> on the steps): everything else works, and a short <b>Worker Update</b> note waits in Base Camp, listing what needs it.</li>
-    </ul>
-    <p><b>Version numbers</b> say which kind: the last digit counts Web Updates (1.0.1 → 1.0.2) and the middle digit counts Worker Updates (1.0.2 → 1.1.2).</p>
-    <p>Updates never touch your rides, photos or Cloudflare settings, or your <code>site/settings.js</code>. Before each update your current version is saved on GitHub, and if something seems wrong afterwards, on GitHub <b>Actions</b> → <b>Undo last update</b> → <b>Run workflow</b> puts it back. For the Worker: <b class="bc">Base Camp</b> → <b>Tools and settings</b> → <b>Undo last update</b>. Undoing both? Do the Worker first. If the undo on GitHub ends with a red cross, delete the file <code>.github/workflows/update-worker.yml</code> in your copy and run it again.</p>
+    <p>Now and then there may be fixes or new features. When there are, <b class="bc">Base Camp</b> (the gear on Studio) shows <b>Update available</b> at the top, with what's new. Tap <b>Update</b>, leave the page open for the 2 or 3 minutes it takes, then reload. That's all.</p>
+    <p>Nothing waiting? <b class="bc">Base Camp</b> → <b>Tools and settings</b> → <b>Update</b> says <b>✅ Up to date</b>.</p>
+    <p>Some updates also put new code into your Cloudflare Worker. With <a href="one-tap.html">step 7</a> set up, <b>Update</b> does that too. Not set up yet? After the reload, Base Camp says <b>One more step to finish the update</b>. <b>Finish the update</b> leads you to the <a href="one-tap.html#update">one-time setup</a> (about 15 minutes), and the next update is a single tap. Or paste the code yourself: the steps are under that button. Until then everything works as before, without the features that need it.</p>
+    <p>Updates never touch your rides, photos or Cloudflare settings, or your <code>site/settings.js</code>.</p>
+    <h2 id="undo">Undo an update</h2>
+    <p>Your version from before each update is kept. <b class="bc">Base Camp</b> → <b>Tools and settings</b> → <b>Undo last update</b> shows what to do, in order:</p>
+    <ol>
+      <li>If the update also changed your Cloudflare Worker, <b>Undo the Cloudflare part</b> comes first. If that fixed it, stop there.</li>
+      <li>The website: on GitHub, <b>Actions</b> → <b>Undo last update</b> → <b>Run workflow</b>. If it ends with a red cross, delete the file <code>.github/workflows/update-worker.yml</code> in your copy and run it again.</li>
+    </ol>
     <p>Found a problem, or have an idea? Tap <b>Feedback</b> at the bottom of any Ride Studio page. More in <a href="help.html">Help and feedback</a>.</p>
-    <p class="hint">Without the <a href="one-tap.html">one-tap setup</a>, <b>Web Update</b> opens GitHub's page for it: tap <b>Run workflow</b> there. If your copy's <b>Actions</b> tab asks you to enable workflows, say yes.</p>
+    <p class="hint">Without the <a href="one-tap.html">one-tap setup</a>, <b>Update</b> gives you a link to GitHub: tap <b>Run workflow</b> there. If your copy's <b>Actions</b> tab asks you to enable workflows, say yes.</p>
     </section>
     <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
     <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud). Your admin password is never stored here.</p></footer>
@@ -38,9 +41,9 @@
 <div id="toast" class="toast" hidden></div>
 <script src="../settings.js"></script>
 <script src="../js/guide.js?v=202612310300"></script>
-<script src="../js/setup.js?v=202612310500"></script>
+<script src="../js/setup.js?v=202612310600"></script>
 <script src="../js/feedback.js?v=202612200946"></script>
-<script src="../js/app.js?v=202612310300"></script>
+<script src="../js/app.js?v=202612310600"></script>
 <script src="../js/feedback-button.js?v=202612310300"></script>
 </body>
 </html>
