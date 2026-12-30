@@ -21,7 +21,7 @@
     <div id="how-list">
       <p class="g-crumb">For when Ride Studio is already set up</p>
       <h1>How to</h1>
-      <p>Pick what you want to do. You get only the steps. Tap a <span class="q" aria-hidden="true">?</span> for more help with a step.</p>
+      <p>Pick what you want to do. Tap a <span class="q" aria-hidden="true">?</span> for more help with a step.</p>
       <h2>Updates</h2>
       <ul class="how-jobs">
         <li><a href="#update"><b>Update with one tap</b><small>If one-tap updates are set up</small></a></li>
@@ -44,7 +44,8 @@
         <li><a href="#photos"><b>Change where a ride's photos come from</b><small>Google Drive or iCloud. Each ride has its own album</small></a></li>
         <li><a href="#garmin-connect"><b>Add finished rides from Garmin Connect</b><small>Also how to renew that key once a year</small></a></li>
         <li><a href="recorded-tracks.html"><b>Add finished rides from Ride with GPS</b><small>Its own page: four keys to copy</small></a></li>
-        <li><a href="#stop-rides"><b>Stop adding finished rides</b><small>Rides already added stay</small></a></li>
+        <li><a href="#stop-garmin"><b>Stop adding rides from Garmin Connect</b><small>Rides already added stay</small></a></li>
+        <li><a href="#stop-rwgps"><b>Stop adding rides from Ride with GPS</b><small>Rides already added stay</small></a></li>
       </ul>
       <h2>Keys and passwords</h2>
       <ul class="how-jobs">
@@ -210,16 +211,29 @@
       </section>
     </article>
 
-    <article class="how" id="stop-rides" hidden>
+    <article class="how" id="stop-garmin" hidden>
       <p class="g-crumb"><a href="#">‹ How to</a></p>
-      <h1>Stop adding finished rides</h1>
+      <h1>Stop adding rides from Garmin Connect</h1>
       <section class="step">
         <ol class="how-steps">
-          <li>Only for Ride with GPS: in Ride Studio, open <a href="../routes.html"><b>Workshop</b></a>, pick the ride and tap <b>Edit this ride</b>. Tap <b>Disconnect Ride with GPS</b>.</li>
           <li>In Cloudflare, open <a data-cf href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>your Worker</b></a> → <b>Settings</b> → <b>Runtime variables and secrets</b>. <button class="q" type="button" data-pop="p-vars" aria-label="More help: your Worker's settings">?</button></li>
-          <li>Delete <code>GARMIN_CONNECT_KEY</code>, and every name that starts with <code>RWGPS_</code>.</li>
+          <li>Delete <code>GARMIN_CONNECT_KEY</code>.</li>
           <li>Tap <b>Deploy</b>.</li>
         </ol>
+        <p class="how-done"><b>It worked if:</b> new rides from Garmin Connect no longer show up by themselves.</p>
+        <button class="ai" data-step="15">Ask an AI</button>
+      </section>
+    </article>
+
+    <article class="how" id="stop-rwgps" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Stop adding rides from Ride with GPS</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>In Ride Studio, open <a href="../routes.html"><b>Workshop</b></a>, pick the ride and tap <b>Edit this ride</b>.</li>
+          <li>Tap <b>Disconnect Ride with GPS</b>.</li>
+        </ol>
+        <p class="how-done"><b>It worked if:</b> the button says <b>Connect Ride with GPS</b> again.</p>
         <button class="ai" data-step="15">Ask an AI</button>
       </section>
     </article>
