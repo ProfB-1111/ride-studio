@@ -18,12 +18,12 @@
 <div class="g-shell">
   <aside class="g-side" id="g-side"></aside>
   <main class="guide g-main">
-    <p class="g-crumb">Setup · step 7</p>
-    <h1><span class="n">7</span> One-tap maps and updates</h1>
+    <p class="g-crumb">Optional</p>
+    <h1>One-tap maps and updates</h1>
     <section class="step">
       <p>With this, <b>Base Camp</b> updates everything with one tap, and the planner's <b>Build maps now</b> starts by itself. Allow about 15 minutes, once; a phone works too.</p>
-      <p><b>You can <a href="first-ride.html">skip this for now</a>, but we highly recommend it. It makes future updates and changes simple, especially while you're on the road.</b></p>
-      <p>If you skip it, come back any time. Until then those buttons send you to GitHub, and you paste new Worker code into Cloudflare yourself.</p>
+      <p><b>Did GitHub finish your setup (<a href="connect.html">step 5</a>)? Then you already have this.</b> It's for copies set up before that, or by hand.</p>
+      <p>We highly recommend it: it makes updates simple, especially while you're on the road. Until then those buttons send you to GitHub, and you paste new Worker code into Cloudflare yourself.</p>
       <p class="aside"><b>Paste each thing before you copy the next one.</b> A new copy replaces the last, and both keys below are shown only once. The steps are in the order that keeps them safe.</p>
 
       <details id="update" style="margin:14px 0 20px"><summary><b>Already using Ride Studio?</b> Your order for this Worker Update</summary>
@@ -49,7 +49,7 @@
         <li><b>Token name:</b> <span class="copyline"><code>Ride Studio</code><button class="copy" data-copy="Ride Studio">Copy</button></span><br /><b>Expiration:</b> up to a year (Base Camp reminds you 30 days before). <b>Repository access:</b> <b>Only select repositories</b> → your Ride Studio copy.</li>
         <li><b>Permissions</b> → <b>Repository permissions</b> → <b>Actions</b>: <b>Read and write</b>. Nothing else.</li>
         <li><b>Generate token</b>, then copy it.</li>
-        <li>In <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Cloudflare</a>: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>. <b>Paste the token into the Value box first</b>, and tick <b>Secret</b> (<a href="worker.html#secret-pic">picture</a>).</li>
+        <li>In <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Cloudflare</a>: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>. <b>Paste the token into the Value box first</b>, and tick <b>Secret</b> (<a href="by-hand.html#secret-pic">picture</a>).</li>
         <li>Now copy the name, and paste it into the Variable name box: <span class="copyline"><code>GITHUB_TOKEN</code><button class="copy" data-copy="GITHUB_TOKEN">Copy</button></span>. Then <b>Deploy</b>.</li>
       </ol>
       </details>
@@ -89,8 +89,8 @@
         <ul id="checks-token" class="checks"></ul>
         <p class="ok g-done" id="done-s7" hidden>✓ One-tap updates are ready. Next: <a href="first-ride.html">your first ride</a>. Already riding? Back to <a class="bc" href="../admin.html">Base Camp</a>.</p>
       </div>
-      <h2>Once a year</h2>
-      <p>Both run out after a year; your map and rides carry on as normal. For the GitHub token, Base Camp reminds you. For the Cloudflare key, put a reminder in your calendar: when it runs out, the Worker Update stops with a message and changes nothing. Make a new key (Part B, steps 1 to 6), then in your copy on GitHub: <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → the pencil beside <b>CLOUDFLARE_API_TOKEN</b>, paste it and save.</p>
+      <h2 id="yearly">Once a year</h2>
+      <p>Both keys run out after a year; your map and rides carry on as normal. For the GitHub token, Base Camp reminds you: make a new one and put it on your Worker (Part A, all steps). For the Cloudflare key, put a reminder in your calendar: when it runs out, the Worker Update stops with a message and changes nothing. Make a new key (Part B, steps 1 to 6), then in your copy on GitHub: <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → the pencil beside <b>CLOUDFLARE_API_TOKEN</b>, paste it and save.</p>
 
     <button class="ai" data-step="9">Ask an AI</button>
     </section>
@@ -100,8 +100,8 @@
 </div>
 <div id="toast" class="toast" hidden></div>
 <script src="../settings.js"></script>
-<script src="../js/guide.js?v=202612310300"></script>
-<script src="../js/setup.js?v=202612310500"></script>
+<script src="../js/guide.js?v=202612310900"></script>
+<script src="../js/setup.js?v=202612310900"></script>
 <script src="../js/feedback.js?v=202612200946"></script>
 <script src="../js/app.js?v=202612310300"></script>
 <script src="../js/feedback-button.js?v=202612310300"></script>

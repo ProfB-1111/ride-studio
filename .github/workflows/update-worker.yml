@@ -2,7 +2,7 @@
 # changes: storage, passwords, variables and schedule stay as they are, and
 # the old version goes back by itself if anything looks wrong.
 # Base Camp starts it; or here: Actions → Update Worker → Run workflow.
-# Needs two repository secrets (setup guide, step 7): CLOUDFLARE_API_TOKEN
+# Needs two repository secrets (setup guide, step 5): CLOUDFLARE_API_TOKEN
 # and CLOUDFLARE_ACCOUNT_ID.
 name: Update Worker
 run-name: ${{ inputs.what }}

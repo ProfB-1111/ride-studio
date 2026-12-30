@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="color-scheme" content="light dark" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>Connect the website · Ride Studio guide</title>
+<title>Let GitHub finish the setup · Ride Studio guide</title>
 <link rel="stylesheet" href="../css/setup.css?v=202612210400" />
 <link rel="stylesheet" href="../css/guide.css?v=202612310500" />
 <link rel="manifest" href="../app.webmanifest" />
@@ -19,22 +19,71 @@
   <aside class="g-side" id="g-side"></aside>
   <main class="guide g-main">
     <p class="g-crumb">Setup · step 5</p>
-    <h1><span class="n">5</span> Connect your website to the Worker</h1>
+    <h1><span class="n">5</span> Let GitHub finish the setup</h1>
     <section class="step">
-    <p>One small file on your website holds the Worker's address, plus (Garmin only) your MapShare name for the backup link on your map, so friends can still find you if your map ever has trouble.</p>
+    <p>You save two keys, a password and your settings in your copy on GitHub. Then one tap puts Ride Studio's code into your Worker, connects the storage and your website, and turns on one-tap updates.</p>
+    <p class="aside"><b>Paste each thing before you copy the next one.</b> A new copy replaces the last, and both keys are shown only once. The steps are in the order that keeps them safe.</p>
+
+    <h2 id="cf-key">A. The Cloudflare key</h2>
+    <p>Lets your copy on GitHub change your Worker. It can only change that one Worker.</p>
     <ol>
-      <li>Copy the finished file:<br />
-        <pre id="settings-out"></pre>
-        <button class="copy big" data-copy-from="settings-out">Copy the settings file</button></li>
-      <li><a id="edit-link" href="#" target="_blank" rel="noopener"><b>Open settings.js on GitHub</b></a> (opens the editor; sign in if asked). Select everything in it, delete it, and paste.</li>
-      <li>Click <b>Commit changes…</b> and then <b>Commit changes</b> again.</li>
-      <li>Wait about a minute for the website to update.</li>
+      <li>Open <a href="https://dash.cloudflare.com/?to=/:account/settings/api-tokens" target="_blank" rel="noopener"><b>Account API tokens</b></a> in Cloudflare → <b>Create token</b>.</li>
+      <li><b>Token name:</b> <span class="copyline"><code>Update Worker</code><button class="copy" data-copy="Update Worker">Copy</button></span>. Under <b>Permission policies</b>, choose <b>Start from scratch</b>.</li>
+      <li>Under <b>Edit policy</b>, open the menu that says <b>Entire Account</b> and choose <b>Specified Workers</b>, then pick your Worker<span id="ot-worker"></span>.</li>
+      <li>In the list below it, find <b>Individual Workers</b> and choose <b>Editor</b>.</li>
+      <li><b>Token expiration:</b> <b>1 year</b>. Leave <b>Client IP address filtering</b> empty.</li>
+      <li><b>Review token</b> → <b>Create token</b>, then copy the key. Leave that page open until the key is saved in the next step.</li>
+      <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a> in your copy on GitHub. <b>Paste the key into the Secret box first.</b></li>
+      <li>Now copy the name, paste it into the Name box, and tap <b>Add secret</b>: <span class="copyline"><code>CLOUDFLARE_API_TOKEN</code><button class="copy" data-copy="CLOUDFLARE_API_TOKEN">Copy</button></span></li>
+      <li>In Cloudflare, open <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>Workers &amp; Pages</b></a> and copy the <b>Account ID</b> (under Account Details).</li>
+      <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a> again. <b>Paste the ID into the Secret box first.</b></li>
+      <li>Then copy the name, paste it into the Name box, and tap <b>Add secret</b>: <span class="copyline"><code>CLOUDFLARE_ACCOUNT_ID</code><button class="copy" data-copy="CLOUDFLARE_ACCOUNT_ID">Copy</button></span></li>
+    </ol>
+
+    <h2 id="gh-token">B. The GitHub token</h2>
+    <p>Lets <b class="bc">Base Camp</b> start updates and offline maps in your copy with one tap.</p>
+    <ol>
+      <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener"><b>New fine-grained token</b></a> on GitHub.</li>
+      <li><b>Token name:</b> <span class="copyline"><code>Ride Studio</code><button class="copy" data-copy="Ride Studio">Copy</button></span><br /><b>Expiration:</b> up to a year (Base Camp reminds you 30 days before). <b>Repository access:</b> <b>Only select repositories</b> → your Ride Studio copy.</li>
+      <li><b>Permissions</b> → <b>Repository permissions</b> → <b>Actions</b>: <b>Read and write</b>. Nothing else.</li>
+      <li><b>Generate token</b>, then copy it.</li>
+      <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a>. <b>Paste the token into the Secret box first.</b></li>
+      <li>Then copy the name, paste it into the Name box, and tap <b>Add secret</b>: <span class="copyline"><code>RIDE_STUDIO_TOKEN</code><button class="copy" data-copy="RIDE_STUDIO_TOKEN">Copy</button></span></li>
+    </ol>
+
+    <h2 id="password">C. Your password and settings</h2>
+    <ol>
+      <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a>. In the <b>Secret</b> box, type a password you make up for <b class="bc">Base Camp</b>, and keep it somewhere safe. It isn't shown here, or on GitHub once saved.</li>
+      <li>Copy the name, paste it into the Name box, and tap <b>Add secret</b>: <span class="copyline"><code>ADMIN_PASSWORD</code><button class="copy" data-copy="ADMIN_PASSWORD">Copy</button></span></li>
+      <li>Copy your settings, put together from steps 2 to 4:
+        <pre id="ride-settings"></pre>
+        <p id="ride-missing" class="hint bad" hidden></p>
+        <button class="copy big" id="copy-settings" data-copy-from="ride-settings">Copy my settings</button></li>
+      <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a>. <b>Paste them into the Secret box first.</b></li>
+      <li>Then copy the name, paste it into the Name box, and tap <b>Add secret</b>: <span class="copyline"><code>RIDE_STUDIO_SETTINGS</code><button class="copy" data-copy="RIDE_STUDIO_SETTINGS">Copy</button></span></li>
+    </ol>
+    <details data-dev="garmin"><summary>Only if your MapShare page has a password</summary>
+      <p>Add one more secret: put your MapShare page's password into the <b>Secret</b> box first, then copy the name: <span class="copyline"><code>MAPSHARE_PASSWORD</code><button class="copy" data-copy="MAPSHARE_PASSWORD">Copy</button></span>. Ride Studio can then read your positions while MapShare stays private.</p>
+    </details>
+    <details data-dev="spot" hidden><summary>Only if your SPOT XML Feed is private</summary>
+      <p>Add one more secret: put the feed's password into the <b>Secret</b> box first, then copy the name: <span class="copyline"><code>SPOT_FEED_PASSWORD</code><button class="copy" data-copy="SPOT_FEED_PASSWORD">Copy</button></span>.</p>
+    </details>
+
+    <h2 id="run">D. Start it</h2>
+    <ol>
+      <li>Open <a data-gh="actions/workflows/set-up.yml" href="https://github.com/" target="_blank" rel="noopener"><b>Set up Ride Studio</b></a> in your copy on GitHub. If it asks you to enable workflows, say yes.</li>
+      <li>Tap <b>Run workflow</b>, then the green <b>Run workflow</b>.</li>
+      <li>Wait about 2 minutes for the green check mark. A red cross? Tap the run: it says in plain words what to fix. Fix it and run it again, as often as you like.</li>
+      <li>Come back here and check.</li>
     </ol>
     <div class="step-check">
       <button id="check-s5" class="primary" type="button">Check this step</button>
       <ul id="checks-s5" class="checks"></ul>
-      <p class="ok g-done" id="done-s5" hidden>✓ Your website is connected. Next: <a href="check.html">step 6</a>.</p>
+      <p class="ok g-done" id="done-s5" hidden>✓ Ride Studio is running. Next: <a href="check.html">step 6</a>.</p>
     </div>
+    <p class="hint">Can't get it to work? You can <a href="by-hand.html">do steps 4 and 5 by hand</a> instead.</p>
+    <h2>Once a year</h2>
+    <p>Both keys run out after a year; your map and rides carry on as normal. <a href="one-tap.html#yearly">How to renew them</a>.</p>
     <button class="ai" data-step="5">Ask an AI</button>
     </section>
     <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
@@ -43,8 +92,8 @@
 </div>
 <div id="toast" class="toast" hidden></div>
 <script src="../settings.js"></script>
-<script src="../js/guide.js?v=202612310300"></script>
-<script src="../js/setup.js?v=202612310500"></script>
+<script src="../js/guide.js?v=202612310900"></script>
+<script src="../js/setup.js?v=202612310900"></script>
 <script src="../js/feedback.js?v=202612200946"></script>
 <script src="../js/app.js?v=202612310300"></script>
 <script src="../js/feedback-button.js?v=202612310300"></script>

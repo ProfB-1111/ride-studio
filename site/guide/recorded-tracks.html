@@ -34,7 +34,7 @@
       <p>Uses Garmin's own Personal API: no new account, nothing to install. Your activities already reach Garmin Connect when your device syncs.</p>
       <ol>
         <li><b>Make a Personal API key:</b> on a computer, sign in at <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">Garmin Connect → Settings → Personal API</a> → <b>Create Key</b>. Pick the longest time it offers (keys expire; a year at most), accept Garmin's terms, and copy the key. Garmin shows it only once.</li>
-        <li><b>Give it to your Worker:</b> Cloudflare → your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>. <b>Paste the key into the Value box first</b>, and tick <b>Secret</b> (<a href="worker.html#secret-pic">picture</a>).</li>
+        <li><b>Give it to your Worker:</b> Cloudflare → your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>. <b>Paste the key into the Value box first</b>, and tick <b>Secret</b> (<a href="by-hand.html#secret-pic">picture</a>).</li>
         <li>Now copy the name, and paste it into the Variable name box: <span class="copyline"><code>GARMIN_CONNECT_KEY</code><button class="copy" data-copy="GARMIN_CONNECT_KEY">Copy</button></span>. Then <b>Deploy</b>. Never paste the key anywhere else.</li>
       </ol>
       <p>That's all. Garmin doesn't announce new activities, so the Worker asks: when your <a id="admin-url3" class="bc" href="#">Base Camp</a> opens, and at most every 15 minutes while someone has your map open. When the key expires, Base Camp says so: make a new one and replace it.</p>
@@ -57,8 +57,8 @@
             <tr><th>1. Value from Ride with GPS</th><th>2. Variable name</th><th>Type</th></tr>
             <tr><td>API key</td><td><span class="copyline"><code>RWGPS_API_KEY</code><button class="copy" data-copy="RWGPS_API_KEY">Copy</button></span></td><td>Text</td></tr>
             <tr><td>OAuth client ID</td><td><span class="copyline"><code>RWGPS_CLIENT_ID</code><button class="copy" data-copy="RWGPS_CLIENT_ID">Copy</button></span></td><td>Text</td></tr>
-            <tr><td>OAuth secret</td><td><span class="copyline"><code>RWGPS_CLIENT_SECRET</code><button class="copy" data-copy="RWGPS_CLIENT_SECRET">Copy</button></span></td><td>Secret (<a href="worker.html#secret-pic">tick it</a>)</td></tr>
-            <tr><td>API secret</td><td><span class="copyline"><code>RWGPS_API_SECRET</code><button class="copy" data-copy="RWGPS_API_SECRET">Copy</button></span></td><td>Secret (<a href="worker.html#secret-pic">tick it</a>)</td></tr>
+            <tr><td>OAuth secret</td><td><span class="copyline"><code>RWGPS_CLIENT_SECRET</code><button class="copy" data-copy="RWGPS_CLIENT_SECRET">Copy</button></span></td><td>Secret (<a href="by-hand.html#secret-pic">tick it</a>)</td></tr>
+            <tr><td>API secret</td><td><span class="copyline"><code>RWGPS_API_SECRET</code><button class="copy" data-copy="RWGPS_API_SECRET">Copy</button></span></td><td>Secret (<a href="by-hand.html#secret-pic">tick it</a>)</td></tr>
           </table>
           Then <b>Add 4 variables and deploy</b>. Type the secrets straight into Cloudflare; never paste them anywhere else.</li>
         <li><b>Connect:</b> open your <a id="admin-url4" href="#">Ride Studio</a> → <b>Workshop</b> → pick a ride → <b>Edit this ride</b> → <b>Recorded tracks</b> → <b>Connect Ride with GPS</b>, sign in to Ride with GPS and allow it. You come straight back.</li>
@@ -74,8 +74,8 @@
 </div>
 <div id="toast" class="toast" hidden></div>
 <script src="../settings.js"></script>
-<script src="../js/guide.js?v=202612310300"></script>
-<script src="../js/setup.js?v=202612310500"></script>
+<script src="../js/guide.js?v=202612310900"></script>
+<script src="../js/setup.js?v=202612310900"></script>
 <script src="../js/feedback.js?v=202612200946"></script>
 <script src="../js/app.js?v=202612310300"></script>
 <script src="../js/feedback-button.js?v=202612310300"></script>

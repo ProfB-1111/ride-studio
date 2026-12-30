@@ -25,7 +25,7 @@
       <ol>
         <li>Open your Ride Studio → <b class="bc">Base Camp</b> (the gear) → <b>Who can see your map</b> → <b>Private</b>, and choose the viewer password.</li>
         <li>Followers type it once on each phone or computer. The RideTracker app remembers it.</li>
-        <li><b>Your MapShare page too</b> (Garmin): MapShare is public unless you give it a password. For full privacy, set one at explore.garmin.com (Social → MapShare) and add it in Cloudflare: Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>. Put the MapShare password into the <b>Value</b> box first and tick <b>Secret</b> (<a href="worker.html#secret-pic">picture</a>). Then copy the name into the Variable name box: <span class="copyline"><code>MAPSHARE_PASSWORD</code><button class="copy" data-copy="MAPSHARE_PASSWORD">Copy</button></span>, and <b>Deploy</b>.</li>
+        <li><b>Your MapShare page too</b> (Garmin): MapShare is public unless you give it a password. For full privacy, set one at explore.garmin.com (Social → MapShare) and add it in Cloudflare: Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>. Put the MapShare password into the <b>Value</b> box first and tick <b>Secret</b> (<a href="by-hand.html#secret-pic">picture</a>). Then copy the name into the Variable name box: <span class="copyline"><code>MAPSHARE_PASSWORD</code><button class="copy" data-copy="MAPSHARE_PASSWORD">Copy</button></span>, and <b>Deploy</b>.</li>
         <li><b>Offline maps in the planner</b> while private: GitHub builds them, so it needs the viewer password too. Your copy on GitHub → <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → <b>New repository secret</b>. Put the viewer password into the Secret box first, then copy the name into the Name box: <span class="copyline"><code>TRACKER_VIEW_PASSWORD</code><button class="copy" data-copy="TRACKER_VIEW_PASSWORD">Copy</button></span>, and <b>Add secret</b>.</li>
       </ol>
       <figure class="cf-shot"><img src="../../get/shots/privacy.jpg" alt="Base Camp's Who can see your map: Public or Private, with a viewer password." loading="lazy"><figcaption>Base Camp → Who can see your map.</figcaption></figure>
@@ -37,8 +37,8 @@
 </div>
 <div id="toast" class="toast" hidden></div>
 <script src="../settings.js"></script>
-<script src="../js/guide.js?v=202612310300"></script>
-<script src="../js/setup.js?v=202612310500"></script>
+<script src="../js/guide.js?v=202612310900"></script>
+<script src="../js/setup.js?v=202612310900"></script>
 <script src="../js/feedback.js?v=202612200946"></script>
 <script src="../js/app.js?v=202612310300"></script>
 <script src="../js/feedback-button.js?v=202612310300"></script>

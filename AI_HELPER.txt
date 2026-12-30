@@ -6,7 +6,7 @@ Paste or attach this at the start of a chat with Claude, ChatGPT or another AI. 
 
 I'm setting up a personal live map for a long bike ride, from a template a friend made (called Ride Studio). Family and friends will open my map to see my Garmin inReach position (or my SPOT's, in beta: see "SPOT trackers" below), my planned route, miles per day and my photos.&#32;
 
-I'm following the setup guide on my own site (pages in `site/guide/`), with numbered steps 1 to 8, each on its own page. Each step has an **Ask an AI** button that copies a short note about where I am; I'll paste that note and a screenshot.
+I'm following the setup guide on my own site (pages in `site/guide/`), with numbered steps 1 to 7, each on its own page. Each step has an **Ask an AI** button that copies a short note about where I am; I'll paste that note and a screenshot.
 
 ## How to help me
 
@@ -19,13 +19,13 @@ I'm following the setup guide on my own site (pages in `site/guide/`), with numb
 ## How the pieces fit together
 
 1. **Garmin MapShare** (or a SPOT XML Feed, see below). My inReach sends my position to Garmin. MapShare (turned on at explore.garmin.com) publishes it at `share.garmin.com/<my MapShare name>`. It must be public, with no password.
-2. **Cloudflare Worker.** A small program on Cloudflare's free plan. It reads my MapShare feed, stores my rides and routes in Workers KV storage, and answers the web pages. I paste its code in once from the setup page; I don't edit it. Its settings live in Cloudflare, not in the code.
+2. **Cloudflare Worker.** A small program on Cloudflare's free plan. It reads my MapShare feed, stores my rides and routes in Workers KV storage, and answers the web pages. I make an empty one, and the "Set up Ride Studio" workflow in my GitHub copy puts the code in; I don't edit it. Its settings live in Cloudflare, not in the code.
 3. **GitHub Pages website.** My copy of the template is a public GitHub repository with Pages turned on (branch `main`, folder `/ (root)`). The pages are under `/site/`:
    - map: `https://<username>.github.io/<repo>/site/`
    - admin (password protected): `.../site/admin.html`
    - photo album: `.../site/album.html`
    - setup guide: `.../site/guide/` (steps 1–8, Optional pages, Information pages)
-4. **The website settings.** The file `site/settings.js` in my repository holds the Worker's address and my MapShare name (used only for the "Garmin MapShare" backup link on my map). The setup page writes the text for me; I paste it into GitHub's editor and commit.
+4. **The website settings.** The file `site/settings.js` in my repository holds the Worker's address and my MapShare name (used only for the "Garmin MapShare" backup link on my map). "Set up Ride Studio" writes it for me.
 5. **Google (for photos, and optionally the map).** Photos come from a Google Drive folder shared as "Anyone with the link" (or from an iCloud Shared Album, beta, which needs no Google key: see below). Reading it needs a Google Cloud API key with the Google Drive API enabled, restricted to my website (`https://<username>.github.io/*`). No card is needed for this.
 6. **The map.** I choose one:
    - **Free map** (default): OpenStreetMap / OpenTopoMap. No key, no card.
@@ -34,6 +34,18 @@ I'm following the setup guide on my own site (pages in `site/guide/`), with numb
 ## Exact names that must match
 
 These are typed exactly as shown, capitals and underscores included.
+
+In setup step 5 I save these as GitHub Actions repository secrets (Settings → Secrets and variables → Actions), then run **Actions → Set up Ride Studio → Run workflow**, which fills in everything in the second table. If it ends with a red cross, its summary says what to fix; it's safe to run again.
+
+| GitHub secret | Value |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | a Cloudflare Account API token: Specified Workers → my Worker, Individual Workers → Editor |
+| `CLOUDFLARE_ACCOUNT_ID` | my Cloudflare Account ID |
+| `RIDE_STUDIO_TOKEN` | a GitHub fine-grained token: my copy only, Actions: Read and write |
+| `ADMIN_PASSWORD` | a password I make up for Base Camp |
+| `RIDE_STUDIO_SETTINGS` | the text the setup page's "Copy my settings" button copies |
+
+What that sets up (or what I add by hand on the guide's "Set up the Worker by hand" page):
 
 | Where | Name | Type | Value |
 | --- | --- | --- | --- |
@@ -51,8 +63,8 @@ After changing anything in Cloudflare, the Worker must be **deployed** again for
 | What I see | Usual cause and fix |
 | --- | --- |
 | GitHub says "404 There isn't a GitHub Pages site here" | Pages not on yet, or just turned on. Settings → Pages → Deploy from a branch → `main` → `/ (root)` → Save, then wait 1–2 minutes. The repository must be Public. |
-| Map page says "This tracker isn't connected yet" | `site/settings.js` still has an empty `workerUrl`. Redo setup step 5 and commit. |
-| Map page says it "can't reach this tracker's Worker" | Wrong Worker address in `settings.js`, or the Worker code wasn't pasted and deployed (it still runs the "Hello World" code). |
+| Map page says "This tracker isn't connected yet" | `site/settings.js` still has an empty `workerUrl`. Run "Set up Ride Studio" (setup step 5). |
+| Map page says it "can't reach this tracker's Worker" | Wrong Worker address in `settings.js`, or "Set up Ride Studio" (step 5) hasn't run yet (the Worker still has the "Hello World" code). |
 | Check says storage isn't connected | The KV binding is missing or not named exactly `RIDES`. Add it under the Worker's Bindings, then deploy. |
 | Check says SPOT doesn't know the feed (SPOT, beta) | `SPOT_FEED_ID` is wrong: copy the XML Feed ID again (SPOT account → Settings & Billing → XML Feed → View Details). A private feed needs `SPOT_FEED_PASSWORD`. |
 | SPOT positions stop after a quiet week | The Worker's hourly Cron Trigger is missing (Worker → Settings → Trigger events → Cron Triggers → hourly). SPOT only keeps 7 days. |
@@ -86,9 +98,9 @@ A phone app (added to the home screen) that works without signal: pick a ride's 
 
 ## Updates
 
-My Base Camp tells me when a new version of the kit is out ("website only" or "website + Cloudflare Worker"). Update now (or GitHub → Actions → Get Ride Studio updates → Run workflow) copies the new files into my copy, keeping site/settings.js; my previous version is saved as a branch named before-update-<date>, and Actions → Undo last update puts it back. With setup step 7 done, Base Camp also puts the new Worker code into Cloudflare by itself (the "Update Worker" workflow, code only). Without it, a Worker update means pasting the new worker/worker.js into Cloudflare (Edit code → paste → Deploy); Base Camp's Check button confirms it.
+My Base Camp tells me when a new version of the kit is out ("website only" or "website + Cloudflare Worker"). Update now (or GitHub → Actions → Get Ride Studio updates → Run workflow) copies the new files into my copy, keeping site/settings.js; my previous version is saved as a branch named before-update-<date>, and Actions → Undo last update puts it back. With one-tap updates on (setup step 5, or the One-tap page for older copies), Base Camp also puts the new Worker code into Cloudflare by itself (the "Update Worker" workflow, code only). Without it, a Worker update means pasting the new worker/worker.js into Cloudflare (Edit code → paste → Deploy); Base Camp's Check button confirms it.
 
-Setup step 7 uses: a GitHub fine-grained token (Actions: Read and write, my copy only) as the Worker secret `GITHUB_TOKEN`; and, as GitHub Actions repository secrets, `CLOUDFLARE_API_TOKEN` (a Cloudflare Account API token: Specified Workers → my Worker, Individual Workers → Editor) and `CLOUDFLARE_ACCOUNT_ID`. Both keys are shown only once, so each is pasted before copying the next name. Copies made before this step existed also need the file `.github/workflows/update-worker.yml` added by hand once.
+One-tap updates use: a GitHub fine-grained token (Actions: Read and write, my copy only) as the Worker secret `GITHUB_TOKEN`; and, as GitHub Actions repository secrets, `CLOUDFLARE_API_TOKEN` (a Cloudflare Account API token: Specified Workers → my Worker, Individual Workers → Editor) and `CLOUDFLARE_ACCOUNT_ID`. Both keys are shown only once, so each is pasted before copying the next name. Copies made before this step existed also need the file `.github/workflows/update-worker.yml` added by hand once.
 
 ## Photos from an iPhone; iCloud (beta)
 

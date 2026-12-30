@@ -27,5 +27,9 @@ Riders' Base Camps then show "Update available" with a **Web Update** button
 available" note in Base Camp until they do it; the version line says so too. Changes under `.github/` can't be copied by the
 update (GitHub doesn't let workflows change workflows); avoid them, or say in
 the notes what to copy by hand. `.github/workflows/update-worker.yml` and its
-copy `site/guide/update-worker.yml.txt` (older copies add it from setup step 7)
+copy `site/guide/update-worker.yml.txt` (older copies add it from the guide's One-tap page)
 must stay the same; put changes in `scripts/update-worker.sh` instead.
+
+`.github/workflows/set-up.yml` finishes a new rider's first setup (guide step
+5). Its work is in `scripts/set-up.mjs`. New copies are made from `main`, so a
+fix there reaches new riders as soon as it's merged.
