@@ -30,8 +30,8 @@
         <input id="worker" class="wide" placeholder="https://ride-studio.yourname.workers.dev" autocomplete="off" /></li>
       <li><b>Make a new storage:</b> left menu <b>Storage &amp; Databases</b> → <b>Workers KV</b> → <b>Create a KV namespace</b>. ("KV namespace" is Cloudflare's name for a storage.) Name it <code>rides</code> → <b>Create</b>.
         <figure class="cf-shot" style="max-width:360px"><img src="../img/cloudflare-new-storage.png" width="720" height="233" alt="Cloudflare's Workers KV page, with the blue Create a KV namespace button circled in orange." loading="lazy"><figcaption>Choose <b>Create a KV namespace</b></figcaption></figure></li>
-      <li><b>Its ID:</b> in the Workers KV list, copy the ID beside your new <b>rides</b> (32 letters and numbers) and paste it here:<br />
-        <input id="kv" class="wide" placeholder="0123456789abcdef0123456789abcdef" autocomplete="off" /></li>
+      <li><b>Its page:</b> Cloudflare now opens your new storage's own page, with <b>rides</b> at the top. It's empty, and that's right. Copy the whole address of that page from the top of your browser and paste it here (the guide finds the storage's ID in it):<br />
+        <input id="kv" class="wide" placeholder="https://dash.cloudflare.com/…" autocomplete="off" /></li>
     </ol>
     <div class="step-check">
       <button id="check-s4" class="primary" type="button">Check this step</button>
@@ -47,7 +47,7 @@
 <div id="toast" class="toast" hidden></div>
 <script src="../settings.js"></script>
 <script src="../js/guide.js?v=202612310900"></script>
-<script src="../js/setup.js?v=202612310900"></script>
+<script src="../js/setup.js?v=202612311000"></script>
 <script src="../js/feedback.js?v=202612200946"></script>
 <script src="../js/app.js?v=202612310300"></script>
 <script src="../js/feedback-button.js?v=202612310300"></script>

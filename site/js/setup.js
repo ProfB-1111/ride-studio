@@ -99,7 +99,12 @@
 
   // Step 5: what the "Set up Ride Studio" workflow reads (scripts/set-up.mjs).
   const workerName = () => (/^https:\/\/([a-z0-9_-]+)\.[a-z0-9-]+\.workers\.dev$/i.exec(workerUrl()) || [])[1] || "";
-  const storageId = () => (/^[0-9a-f]{32}$/i.exec(val("kv").trim()) || [""])[0];
+  // The storage's ID, alone or inside the address of its page in Cloudflare
+  // (…/<account ID>/workers/kv/namespaces/<storage ID>). Never the account's ID.
+  const storageId = () => {
+    const v = val("kv").trim();
+    return (/^([0-9a-f]{32})$/i.exec(v) || /\/namespaces\/([0-9a-f]{32})(?![0-9a-z])/i.exec(v) || [, ""])[1];
+  };
   function rideSettings() {
     const spot = isSpot();
     const missing = [
@@ -344,7 +349,8 @@
     const cw = item("Your Worker's address"), cs = item("Your storage's ID");
     const kv = val("kv").trim();
     if (storageId()) cs.ok("Looks right. Step 5 connects it.");
-    else cs.warn(kv ? `An ID is 32 letters (a to f) and numbers, and this ${kv.length === 32 ? "has other letters in it" : `has ${kv.length} characters`}. Copy it again from the Workers KV list.` : "Paste the ID above first.");
+    else if (/cloudflare\.com/i.test(kv)) cs.warn("This is a Cloudflare address, but not the new storage's own page. Open <b>Workers KV</b>, tap your new storage's name, then copy the address of that page.");
+    else cs.warn(kv ? `An ID is 32 letters (a to f) and numbers, and this ${kv.length === 32 ? "has other letters in it" : `has ${kv.length} characters`}. Open <b>Workers KV</b>, tap your new storage's name, and copy the address of that page instead.` : "Paste the address of the storage's page above first.");
     if (!workerName()) return cw.warn(workerUrl() ? "It should look like https://ride-studio.yourname.workers.dev. Copy it again from the Worker's page." : "Paste the address above first.");
     // The empty Worker doesn't let web pages read its answer, only see that there is one.
     try { await fetch(workerUrl(), { mode: "no-cors", cache: "no-store" }); }
@@ -692,7 +698,7 @@
   const STEP_NAMES = {
     2: "My tracking device: Garmin MapShare (turning MapShare on and public, finding my MapShare name) or SPOT (creating a public XML Feed and copying its Feed ID)",
     3: "Google Cloud: making a project and an API key, enabling APIs, restricting the key to my website",
-    4: "Cloudflare: creating an empty Worker (Start with Hello World), copying its workers.dev address, making a Workers KV namespace called rides, and copying its ID",
+    4: "Cloudflare: creating an empty Worker (Start with Hello World), copying its workers.dev address, making a Workers KV namespace called rides, and copying the address of the namespace's page (the guide takes the namespace ID out of it)",
     5: "Letting GitHub finish the setup. A: a Cloudflare Account API token (Start from scratch; Edit policy: the Entire Account menu changed to Specified Workers, my Worker; Individual Workers: Editor), saved in my GitHub repository as the Actions secret CLOUDFLARE_API_TOKEN, with my Account ID as CLOUDFLARE_ACCOUNT_ID. B: a GitHub fine-grained token for my Ride Studio repository with Actions: Read and write, saved as the Actions secret RIDE_STUDIO_TOKEN. C: the secrets ADMIN_PASSWORD (a password I make up) and RIDE_STUDIO_SETTINGS (text copied from the guide). D: running the workflow Set up Ride Studio. Remind me to paste each copied value before copying the next thing",
     6: "Running the setup checks",
     9: "One-tap maps and updates. Part A: a GitHub fine-grained personal access token for my Ride Studio repository with Actions: Read and write, added to my Cloudflare Worker as the secret GITHUB_TOKEN. Part B: a Cloudflare Account API token (Start from scratch; Edit policy: the Entire Account menu changed to Specified Workers, my Worker; Individual Workers: Editor), saved in my GitHub repository as the Actions secret CLOUDFLARE_API_TOKEN, with my Cloudflare Account ID as CLOUDFLARE_ACCOUNT_ID. Older copies also add the file .github/workflows/update-worker.yml. Remind me to paste each copied value before copying the next thing",
