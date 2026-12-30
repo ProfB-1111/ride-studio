@@ -24,7 +24,8 @@
     <p>A Worker is a small free program at Cloudflare that stores your rides and fetches your position from Garmin (or SPOT). Here you make a <b>new, empty Worker</b> and a <b>new storage</b> for it, just for Ride Studio. GitHub fills them in on the next step. If you already have a Worker for something else, leave it alone. Cloudflare sometimes renames buttons slightly; look for the closest match.</p>
     <ol>
       <li>Make a free account at <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">dash.cloudflare.com</a>, or sign in if you have one.</li>
-      <li><b>Make a new Worker:</b> left menu <b>Workers &amp; Pages</b> (under Compute) → <b>Create</b> → <b>Start with Hello World</b>. (Hello World is Cloudflare's name for an empty Worker. Ride Studio replaces it on the next step.) Name it <code>ride-studio</code> → <b>Deploy</b>.</li>
+      <li><b>Make a new Worker:</b> left menu <b>Workers &amp; Pages</b> (under Compute) → <b>Create</b> → <b>Start with Hello World</b>. (Hello World is Cloudflare's name for an empty Worker. Ride Studio replaces it on the next step.) Name it <code>ride-studio</code> → <b>Deploy</b>.
+        <figure class="cf-shot" style="max-width:360px"><img src="../img/cloudflare-hello-world.png" width="720" height="851" alt="Cloudflare's Make something new page: a list of ways to start, with Start with Hello World! circled in orange." loading="lazy"><figcaption>Choose <b>Start with Hello World!</b></figcaption></figure></li>
       <li><b>Its address:</b> on the new Worker's page, find its address (it ends in <code>.workers.dev</code>), copy it and paste it here:<br />
         <input id="worker" class="wide" placeholder="https://ride-studio.yourname.workers.dev" autocomplete="off" /></li>
       <li><b>Make a new storage:</b> left menu <b>Storage &amp; Databases</b> → <b>Workers KV</b> → <b>Create</b>. Name it <code>rides</code> → <b>Create</b>.</li>
