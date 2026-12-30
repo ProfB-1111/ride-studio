@@ -11,6 +11,11 @@ never reaches anyone.
    - **W** (middle digit) goes up by one for every release that changes the
      Worker: 1.0.2 → 1.1.2. Neither digit is reset by the other, so a release
      that changes both raises both: 1.1.2 → 1.2.3.
+   First run `node scripts/keep-notes.mjs`: it keeps the version now in
+   `site/version.json` in `site/changes.json`, for the Change log page (Base
+   Camp → Update). The new version shows there by itself. If you carry notes
+   over from an earlier version, keep them word for word: the page then shows
+   each only where it was new.
    In `site/version.json` set `version`, `date`, and `notes` in plain words for
    riders (what the website part brings).
 3. If `worker/worker.js` changed: raise `WORKER_VERSION` at its top **and**

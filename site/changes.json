@@ -1,0 +1,163 @@
+[
+  {
+    "version": "1.3.14",
+    "date": "2026-12-30",
+    "notes": [
+      "Updates are now one thing: one Update button that does everything needed, and a green Up to date when nothing is waiting."
+    ]
+  },
+  {
+    "version": "1.3.13",
+    "date": "2026-12-30",
+    "notes": [
+      "The gear on Studio now says Base Camp under it, and the setup guide shows the gear beside each step that opens it.",
+      "The one-tap setup checks by itself whether you already have a GitHub token, and says if you can skip that part."
+    ]
+  },
+  {
+    "version": "1.3.12",
+    "date": "2026-12-30",
+    "notes": [
+      "Past rides: a page with a card for every finished ride, with its route, distance and dates. The Past rides button beside the ride's name replaces the drop-down menu.",
+      "The live map opens on the ride under way, else the next one planned, else the latest finished.",
+      "Setup guide: every step is now in an order where nothing you copied gets lost before you paste it."
+    ],
+    "workerNotes": [
+      "Messages: family and friends can write to you and each other on the live map, no account needed. You can write to everyone, and delete any message in Base Camp.",
+      "Kudos: a button for followers, counted for each day.",
+      "Your thoughts on the day: write them on Ride Studio's home, under today's card. Followers read them among the messages.",
+      "Photo votes: everyone can vote for their favorite photos. The top three become the ride's highlights on its Past rides card, or pick your own.",
+      "Show in Rides: hide a test ride from followers without deleting it (Workshop → Edit this ride).",
+      "One-tap updates: a one-time setup of about 15 minutes, and you never paste code again. Base Camp takes you to the steps."
+    ]
+  },
+  {
+    "version": "1.2.11",
+    "date": "2026-12-29",
+    "notes": [
+      "Ride at a glance has a new look: highest point, longest day, most climbing and your average day, with each day's distance and climbing in the calendar. It's on the live map too, for everyone who follows you.",
+      "Rest days: tap today's square in the calendar to mark a rest day, or undo it. Tomorrow and the finish date follow.",
+      "Live map: Latest position closes in on your last three dots, and works after you've stopped for the day.",
+      "Live map: photos that stack up share a numbered pin, and Hide photos clears them so you can see the route.",
+      "Ferries, cars, buses and trains are spotted more often, and progress stays right after one, or on a route that ends where it started.",
+      "Photo album: opens on the newest photo, and a bar you can drag makes the photo bigger.",
+      "Planner: moving the bar between the map and the profile keeps your view as it was.",
+      "Tabs light up as soon as you tap them, and Screenshot this page is much quicker."
+    ]
+  },
+  {
+    "version": "1.2.10",
+    "date": "2026-12-26",
+    "notes": [
+      "Offline planner: opens at once from what's saved on your phone, even on a weak signal.",
+      "Live map: while you're riding, it opens on you, with today's ride and the route ahead.",
+      "Today at a glance: once your day's riding is over, Today ends where you stopped and Tomorrow starts there.",
+      "Photos: more of them land in the right spot, and photos from a gap in the recording say approximate.",
+      "Live map on a phone: scrolling past the elevation profile no longer changes the map's zoom.",
+      "Workshop on an Android phone: downloads ask where to save.",
+      "Feedback: Screenshot this page now works on the live map and the setup guide."
+    ]
+  },
+  {
+    "version": "1.2.9",
+    "date": "2026-12-22",
+    "notes": [
+      "Go somewhere: Add to ride puts the route you found straight on one of your rides, with Undo.",
+      "Go somewhere: the X that closes the map popup is now black, so you can see it.",
+      "Today at a glance: a refresh circle on the weather card uses your phone's position, so the weather works before your first ping.",
+      "Workshop: the map opens on the ride you pick, and Merge another file lists only that ride's files.",
+      "Feedback: you can leave an email or phone number. It stays private."
+    ]
+  },
+  {
+    "version": "1.2.8",
+    "date": "2026-12-21",
+    "notes": [
+      "New logo, with real topographic contour lines.",
+      "Workshop on a phone: drag the bar between the map and the list to give either one more room.",
+      "Workshop: the list keeps its place when you change something, instead of jumping.",
+      "Full-screen Workshop: Delete before A, Delete after A and Split at A, and one-tap types for new POIs.",
+      "Workshop with Google's map: you can select and copy a place's name."
+    ]
+  },
+  {
+    "version": "1.2.7",
+    "date": "2026-12-21",
+    "notes": [
+      "Workshop: a full-screen map button, with a small bar to delete, keep, reverse, undo and clear.",
+      "Workshop: press and hold the map to add a POI. Press and hold a POI to move, edit or delete it.",
+      "Workshop on a phone: the elevation profile no longer covers the file list, and a small button hides it.",
+      "Workshop: the map no longer jumps or grows past the screen when you tap A and B, and one finger moves it."
+    ]
+  },
+  {
+    "version": "1.2.6",
+    "date": "2026-12-21",
+    "notes": [
+      "iCloud albums: Base Camp and the album guide accept the long links from newer iPhones and iPads."
+    ],
+    "workerNotes": [
+      "iCloud albums with those long links now load."
+    ]
+  },
+  {
+    "version": "1.1.5",
+    "date": "2026-12-21",
+    "notes": [
+      "Workshop on a phone: POI pins no longer move when you brush them.",
+      "New guide page: A photo album for your ride, with a check for your album link."
+    ]
+  },
+  {
+    "version": "1.1.4",
+    "date": "2026-12-20",
+    "notes": [
+      "The update strip has a Hide button, for 1 hour up to 1 week.",
+      "Links to install the Ride Studio app (bottom of Studio) and the Ride planner app (Base Camp)."
+    ]
+  },
+  {
+    "version": "1.1.3",
+    "date": "2026-12-20",
+    "notes": [
+      "A coloured strip above the tabs tells you when an update is waiting. Tap it to go to the steps."
+    ]
+  },
+  {
+    "version": "1.1.2",
+    "date": "2026-12-20",
+    "notes": [
+      "Workshop: make, pick and edit rides there, and each ride keeps its own files. Send to Public Map, and POIs instead of notes.",
+      "A Feedback button at the bottom of every page.",
+      "? icons that explain things across Ride Studio.",
+      "Base Camp is just settings now, with clearer tools and a Your accounts group.",
+      "Planner: Google's map shows by itself when you have signal and your key allows it, and you can drag the bar between the map and the profile.",
+      "A new setup guide, one page per step, with buttons that check your steps and keys."
+    ],
+    "workerNotes": [
+      "Workshop: Export and Import, to carry on from another device.",
+      "Friends' rides: a friend's live map or photo album right in your Map and Album tabs."
+    ]
+  },
+  {
+    "version": "1.0.1",
+    "date": "2026-12-20",
+    "notes": [
+      "Studio: the at-a-glance cards show real mini maps, offline too, and the version shows at the bottom.",
+      "Base Camp: a ✕ in the corner goes back to Studio, and New ride sits by the Rides heading.",
+      "Planner: an optional Google map while you have signal.",
+      "Setup guide: clearer steps."
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-12-18",
+    "notes": [
+      "The first release: Studio home, live map, photo album, Workshop, Go somewhere, offline planner and Base Camp.",
+      "Trackers: Garmin inReach, or SPOT (beta).",
+      "Photos: a Google Drive folder, or an iCloud Shared Album (beta).",
+      "Finished rides added by themselves from Garmin Connect or Ride with GPS (beta).",
+      "Install it as an app on your home screen. Followers can add the map to theirs."
+    ]
+  }
+]
