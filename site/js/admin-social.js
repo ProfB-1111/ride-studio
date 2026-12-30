@@ -80,6 +80,7 @@ window.AdminSocial = (function () {
         return;
       }
       const label = el("label", "", "Your name, as followers see it"), input = el("input"), save = el("button", "small", "Save");
+      input.type = "text"; // Base Camp styles text boxes by their type
       input.maxLength = 30;
       input.value = name;
       input.placeholder = "First name";
