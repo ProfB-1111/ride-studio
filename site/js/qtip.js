@@ -33,8 +33,8 @@
       ["#view-ride h2", "Recorded tracks swap straight lines for the real roads you rode. Add them here, or have them added by themselves (below). Tap a day to hide it.", { match: /^Days and recorded tracks$/ }],
       [".rwgps-head .tag", "Adds those same recorded tracks for you, from Ride with GPS or Garmin Connect.", { where: "after" }],
       ["#view-ride h2", "Goes live on the start date. Archive it when you're done.", { match: /^Ride status$/ }],
-      [".acct-key[data-key=cloudflare] .acct-date", "The key that lets GitHub update your Worker (one-tap updates). Ride Studio reminds you 30 and 5 days before it runs out. <a href=\"guide/how-to.html#cloudflare-key\">Renew it or change the date</a>", { where: "after" }],
-      [".acct-key[data-key=github] .acct-date", "The key that lets Ride Studio start jobs on GitHub for you: an update when you tap <b>Update</b> in Base Camp, or a map build when you tap <b>Build maps now</b> in the planner. Ride Studio reminds you 30 and 5 days before it runs out. The date comes from GitHub and changes by itself when you renew. <a href=\"guide/how-to.html#github-key\">How to renew it</a>", { where: "after" }],
+      [".acct-key[data-key=cloudflare] .acct-date", "This key lets GitHub update your Worker (one-tap updates).<p>You'll get a reminder 30 and 5 days before it runs out.</p><p><a href=\"guide/how-to.html#cloudflare-key\">Renew it or change the date</a></p>", { where: "after" }],
+      [".acct-key[data-key=github] .acct-date", "This key makes two buttons work:<ul><li><b>Update</b> in Base Camp</li><li><b>Build maps now</b> in the planner</li></ul><p>You'll get a reminder 30 and 5 days before it runs out.</p><p><a href=\"guide/how-to.html#github-key\">How to renew it</a></p>", { where: "after" }],
       ["h3.tools-sub", "Where each part of Ride Studio lives. Only needed for changes or fixes.", { match: /^Your accounts$/ }],
     ],
     routes: [
@@ -75,6 +75,8 @@
 .qa-pop { display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 1000; width: max-content; max-width: min(300px, 85vw); padding: 8px 10px; border-radius: 8px; background: #2a3034; border: 1px solid var(--line, #3a4448); color: var(--text, #e7e9e5); font: 400 0.84rem/1.4 var(--font, Arial, sans-serif); text-align: left; white-space: normal; box-shadow: 0 4px 14px rgba(0,0,0,.4); cursor: default; }
 .qa-pop::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
 .qa-pop a { color: var(--alt, #9cc3e6); }
+.qa-pop p { margin: 8px 0 0; }
+.qa-pop ul { margin: 4px 0 0; padding-left: 18px; }
 .qa-wrap.open .qa-pop { display: block; }
 @media (hover: hover) { .qa-btn:hover { color: var(--text, #e7e9e5); border-color: var(--text, #e7e9e5); } .qa-wrap:hover .qa-pop { display: block; } }`;
   document.head.appendChild(css);
