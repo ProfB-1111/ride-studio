@@ -20,7 +20,7 @@ Pages you get:
 3. Wait about a minute, then open the setup guide in your browser:
    `https://YOUR-GITHUB-NAME.github.io/YOUR-REPOSITORY-NAME/site/guide/`
 
-The setup guide takes it from there. If you use an AI helper (Claude, ChatGPT), attach `AI_HELPER.txt` from this repository at the start of the chat so it knows how the tracker works.
+The setup guide takes it from there. Stuck? Tap **Stuck? Ask Evan** at the bottom of the step. Evan makes Ride Studio, and no GitHub account is needed for it. Questions are public, so never include passwords, keys or your Worker address.
 
 ## Private or public
 
