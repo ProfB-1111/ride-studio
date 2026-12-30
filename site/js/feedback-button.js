@@ -7,7 +7,8 @@
  * choose). Send posts it to Evan's feedback Worker (ride-studio-feedback),
  * which files it as an issue on github.com/ProfB-1111/ride-studio with the
  * details that help: Ride Studio version, page, phone or computer, browser,
- * app or browser tab, screen size, online or not. The rider needs no GitHub
+ * app or browser tab, screen size, online or not. The setup guide's "Stuck?
+ * Ask Evan" buttons (button.ask) open it as Setup help, with the step's name. The rider needs no GitHub
  * account. If that can't be reached, the GitHub form is the fallback, filled
  * in the same way. No passwords, keys or Worker address are sent. The optional
  * contact info goes only to Evan's private storage, never into the issue or
@@ -118,12 +119,17 @@
     ["idea", "Idea", "2-idea.yml"],
     ["help", "Setup help", "3-setup-help.yml"],
   ];
+  const WHAT = "What happened, or what would you like? Steps to see it help a lot.", REACH = "How can I reach you if I have questions? (optional)";
   let shot = null; // { blob, url }
+
+  // The guide's step, or the How to job that's open.
+  const where = () => (/^guide\//.test(rel) ? (document.querySelector(".how:not([hidden]) h1") || document.querySelector("main h1"))?.innerText.replace(/\s+/g, " ").trim() || "" : "");
 
   function details() {
     return [
       ["Ride Studio", version || "unknown"],
       ["Page", page[2]],
+      ...(where() ? [["Where", where()]] : []),
       ["Device", phoneOrComputer()],
       ["Browser", browser()],
       ["Opened as", standalone ? "installed app" : "browser tab"],
@@ -132,13 +138,14 @@
     ];
   }
 
-  function openForm() {
+  function openForm(e) {
     let d = document.querySelector("dialog.rs-fb");
     if (!d) d = build();
     const dl = d.querySelector("dl");
     dl.innerHTML = "";
     details().forEach(([k, v]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; dl.append(dt, dd); });
     d.querySelector(".msg").textContent = "";
+    if (e?.target.closest?.("button.ask")) d.querySelector('[data-kind="help"]').click();
     d.showModal ? d.showModal() : d.setAttribute("open", "");
     loadH2c().catch(() => {}); // ready by the time Screenshot this page is tapped
   }
@@ -162,8 +169,8 @@
     d.setAttribute("aria-label", "Send feedback");
     d.innerHTML = `<h2>Feedback</h2><p class="sub">Goes straight to Evan, who makes Ride Studio. Your comments and picture are posted publicly on GitHub, so never include passwords, keys or your Worker address, and check the screenshot doesn't show them.</p>
       <div class="kinds" role="group" aria-label="What kind">${KINDS.map(([k, l], i) => `<button type="button" data-kind="${k}" aria-pressed="${i === 0}">${l}</button>`).join("")}</div>
-      <textarea placeholder="What happened, or what would you like? Steps to see it help a lot." aria-label="Your comments"></textarea>
-      <label class="reach">How can I reach you if I have questions? (optional)<input type="text" data-contact maxlength="200" placeholder="Email or phone number" autocomplete="email" autocapitalize="none" spellcheck="false"><small>Only Evan sees this. It isn't posted on GitHub, and it's deleted after 6 months.</small></label>
+      <textarea placeholder="${WHAT}" aria-label="Your comments"></textarea>
+      <label class="reach"><span data-reach>${REACH}</span><input type="text" data-contact maxlength="200" placeholder="Email or phone number" autocomplete="email" autocapitalize="none" spellcheck="false"><small>Only Evan sees this. It isn't posted on GitHub, and it's deleted after 6 months.</small></label>
       <div class="shot"><button type="button" data-shot>Screenshot this page</button><label>Choose a picture<input type="file" accept="image/*"></label><button type="button" data-clear hidden>Remove picture</button></div>
       <div class="preview"><img alt="Screenshot to attach"></div>
       <details><summary>Details added for you</summary><dl></dl></details>
@@ -175,6 +182,9 @@
     d.querySelectorAll("[data-kind]").forEach((b) => b.addEventListener("click", () => {
       kind = b.dataset.kind;
       d.querySelectorAll("[data-kind]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      const help = kind === "help";
+      d.querySelector("textarea").placeholder = help ? "Where are you stuck, and what do you see? A screenshot helps a lot." : WHAT;
+      d.querySelector("[data-reach]").textContent = help ? "How can I reach you with the answer? (optional)" : REACH;
     }));
     const say = (t) => (d.querySelector(".msg").textContent = t);
     const setShot = (blob) => {
@@ -369,6 +379,7 @@
     });
   }
 
+  document.addEventListener("click", (e) => { if (e.target.closest("button.ask")) openForm(e); });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addButton);
   else addButton();
   // Pages that build their content later (Studio): keep the button last.

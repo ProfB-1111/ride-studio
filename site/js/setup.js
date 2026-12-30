@@ -693,35 +693,6 @@
     }
   }
 
-  // ---------- "Ask an AI" ----------
-
-  const STEP_NAMES = {
-    2: "My tracking device: Garmin MapShare (turning MapShare on and public, finding my MapShare name) or SPOT (creating a public XML Feed and copying its Feed ID)",
-    3: "Google Cloud: making a project and an API key, enabling APIs, restricting the key to my website",
-    4: "Cloudflare: creating an empty Worker (Start with Hello World), copying its workers.dev address, making a Workers KV namespace called rides, and copying its ID (tap KV at the top left of the new namespace's page to get back to the list; on a phone the list cuts the ID short, but tap and hold copies all of it)",
-    5: "Letting GitHub finish the setup. A: a Cloudflare Account API token (Start from scratch; Edit policy: the Entire Account menu changed to Specified Workers, my Worker; Individual Workers: Editor), saved in my GitHub repository as the Actions secret CLOUDFLARE_API_TOKEN, with my Account ID as CLOUDFLARE_ACCOUNT_ID. B: a GitHub fine-grained token (made in my account settings, labelled Base Camp, with an expiration date) for my Ride Studio repository with Actions: Read and write, then saved as the Actions secret RIDE_STUDIO_TOKEN (a secret has no expiration date). Help me keep making a token and saving it as a secret apart. A secret named wrongly is added again and the wrong one deleted. C: the secrets ADMIN_PASSWORD (a password I make up) and RIDE_STUDIO_SETTINGS (text copied from the guide). D: running the workflow Set up Ride Studio. On a phone, GitHub's New repository secret form is at the very bottom of its page. Remind me to paste each copied value before copying the next thing",
-    6: "Running the setup checks",
-    9: "One-tap maps and updates. Part A: a GitHub fine-grained personal access token for my Ride Studio repository with Actions: Read and write, added to my Cloudflare Worker as the secret GITHUB_TOKEN. Part B: a Cloudflare Account API token (Start from scratch; Edit policy: the Entire Account menu changed to Specified Workers, my Worker; Individual Workers: Editor), saved in my GitHub repository as the Actions secret CLOUDFLARE_API_TOKEN, with my Cloudflare Account ID as CLOUDFLARE_ACCOUNT_ID. Older copies also add the file .github/workflows/update-worker.yml. On a phone, GitHub's New repository secret form is at the very bottom of its page. Remind me to paste each copied value before copying the next thing",
-    10: "A private map (optional): Private in Base Camp with a viewer password; optionally MAPSHARE_PASSWORD as a Cloudflare Worker secret, and TRACKER_VIEW_PASSWORD as a GitHub Actions repository secret for offline map builds",
-    11: "Google's map in the planner (optional): enabling Map Tiles API in Google Cloud, ticking it in my API key's API restrictions, and making sure the key's Websites restriction includes https://MY-GITHUB-NAME.github.io/*",
-    12: "Choosing optional extras for Ride Studio (recorded tracks from Garmin Connect or Ride with GPS, a private map, Google's map in the planner, a photo album for a ride)",
-    13: "A photo album for a ride (optional): either a Google Drive folder shared as Anyone with the link: Viewer (my Worker reads it with the Google key in GOOGLE_DRIVE_KEY or GOOGLE_MAPS_KEY, which needs Google Drive API enabled and allowed), or an iCloud Shared Album open to anyone with the link (Public Website on older iPhones); then pasting the link into the ride's Photo folder in Base Camp",
-    14: "Setting up by hand. Cloudflare: creating a Worker, pasting code, making a KV namespace, adding a binding called RIDES, and adding variables and a secret. GitHub: editing the file site/settings.js in my repository and committing the change",
-    15: "The guide's How to page, for a Ride Studio that's already set up and running. The job I'm on: HOWTO_JOB",
-    8: "Recorded tracks by themselves (optional): either a Garmin Connect Personal API key (connect.garmin.com/app/settings/personalApiToken) added to my Cloudflare Worker as the secret GARMIN_CONNECT_KEY, or Ride with GPS (a Ride with GPS API client with a redirect URI and webhook URL; RWGPS_API_KEY, RWGPS_CLIENT_ID as text and RWGPS_CLIENT_SECRET, RWGPS_API_SECRET as secrets; then Connect on Base Camp)",
-  };
-
-  function aiPrompt(step) {
-    const checks = [...document.querySelectorAll("#checks > li, #tiles-result > li, #album-result > li, [id^=checks-] > li")].map((li) => li.innerText.replace(/\n+/g, " — ")).join("\n");
-    return `I'm setting up a personal bike-ride tracking website from a template, and I'm not very technical. Please guide me one click at a time.
-
-The setup uses: a GitHub repository with GitHub Pages turned on (the website), a Cloudflare Worker with a Workers KV namespace (the backend), ${isSpot() ? "a SPOT satellite tracker's XML Feed (my GPS positions)" : "Garmin MapShare (my GPS positions)"}, ${mapsChoice() === "google" ? "a Google Cloud API key for Google Maps and Google Drive" : "a free OpenStreetMap map, and a Google Cloud API key for Google Drive photos"}.
-
-I'm on this step: ${(STEP_NAMES[step] || "setup").replace("HOWTO_JOB", document.querySelector(".how:not([hidden]) h1")?.textContent.trim() || "")}.
-${checks ? `\nThe setup page's checks say:\n${checks}\n` : ""}
-I'll attach a screenshot of what I see. What exactly should I click or type next? (Don't ask me for passwords or keys; I'll type those myself.)`;
-  }
-
   // ---------- change a service (setup.html#change) ----------
   // For a tracker that's already running: show what it uses now (from the
   // Worker's /config) and only the steps to switch one part.
@@ -854,7 +825,6 @@ I'll attach a screenshot of what I see. What exactly should I click or type next
       if (!b) return;
       if (b.dataset.copy) copy(b.dataset.copy);
       else if (b.dataset.copyFrom) copy($(b.dataset.copyFrom).textContent.trim() + (b.dataset.copyFrom === "settings-out" ? "\n" : ""));
-      else if (b.classList.contains("ai")) copy(aiPrompt(b.dataset.step)).then(() => toast("Copied: paste it into Claude or ChatGPT with a screenshot"));
     });
     $("copy-worker")?.addEventListener("click", async () => {
       try {

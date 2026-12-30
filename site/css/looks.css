@@ -18,7 +18,7 @@
 .look.blue { background: var(--bc-blue); border-color: var(--bc-blue-line); }
 .look.strip { background: var(--strip); border-color: var(--strip-line); color: var(--strip-text); }
 .look.pill { border-radius: 999px; background: #161d20; border-color: #3a4448; color: #9fb0a8; }
-.look.ai-look { background: #232b30; border-color: #44505a; color: #a3adb2; }
+.look.ask-look { background: #232b30; border-color: #44505a; color: #a3adb2; }
 .look.tab { background: #0e1714; border-color: #22332c; color: #a9b8b1; }
 .look.tab svg { width: 1.2em; height: 1.2em; margin-right: 5px; vertical-align: -0.25em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .nb { white-space: nowrap; } /* keeps the comma or full stop beside it */
