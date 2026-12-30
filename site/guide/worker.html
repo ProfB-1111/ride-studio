@@ -28,7 +28,8 @@
         <figure class="cf-shot" style="max-width:360px"><img src="../img/cloudflare-hello-world.png" width="720" height="851" alt="Cloudflare's Make something new page: a list of ways to start, with Start with Hello World! circled in orange." loading="lazy"><figcaption>Choose <b>Start with Hello World!</b></figcaption></figure></li>
       <li><b>Its address:</b> on the new Worker's page, find its address (it ends in <code>.workers.dev</code>), copy it and paste it here:<br />
         <input id="worker" class="wide" placeholder="https://ride-studio.yourname.workers.dev" autocomplete="off" /></li>
-      <li><b>Make a new storage:</b> left menu <b>Storage &amp; Databases</b> → <b>Workers KV</b> → <b>Create</b>. Name it <code>rides</code> → <b>Create</b>.</li>
+      <li><b>Make a new storage:</b> left menu <b>Storage &amp; Databases</b> → <b>Workers KV</b> → <b>Create a KV namespace</b>. ("KV namespace" is Cloudflare's name for a storage.) Name it <code>rides</code> → <b>Create</b>.
+        <figure class="cf-shot" style="max-width:360px"><img src="../img/cloudflare-new-storage.png" width="720" height="233" alt="Cloudflare's Workers KV page, with the blue Create a KV namespace button circled in orange." loading="lazy"><figcaption>Choose <b>Create a KV namespace</b></figcaption></figure></li>
       <li><b>Its ID:</b> in the Workers KV list, copy the ID beside your new <b>rides</b> (32 letters and numbers) and paste it here:<br />
         <input id="kv" class="wide" placeholder="0123456789abcdef0123456789abcdef" autocomplete="off" /></li>
     </ol>
