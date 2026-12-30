@@ -19,9 +19,12 @@
       ["check.html", "Check everything", 6],
       ["first-ride.html", "Your first ride", 7],
     ]],
+    // Step 5 already does this; the page is for copies set up by hand or earlier.
+    ["Strongly recommended", [
+      ["one-tap.html", "One-tap maps and updates"],
+    ]],
     ["Optional", [
       ["optional.html", "Optional extras at a glance"],
-      ["one-tap.html", "One-tap maps and updates"],
       ["recorded-tracks.html", "Recorded tracks by themselves"],
       ["private-map.html", "A private map"],
       ["planner-google.html", "Google's map in the planner"],
