@@ -292,7 +292,7 @@
       if (album.length > 40 && !/[-_]/.test(album)) {
         try {
           const c = (await getJson(`${worker}/config`)).body || {};
-          if ((Number(c.workerVersion) || 0) < 3) return say("warn", "! Your Worker needs the latest Worker Update", 'This kind of iCloud link is new to Ride Studio 1.2.6, and your Worker doesn\'t know it yet. In <b class="bc">Base Camp</b>, do the <b>Worker Update</b> (<a href="updating.html">Updating Ride Studio</a>), then check again.');
+          if ((Number(c.workerVersion) || 0) < 3) return say("warn", "! Your Worker needs the latest update", 'This kind of iCloud link is new to Ride Studio 1.2.6, and your Worker doesn\'t know it yet. In <b class="bc">Base Camp</b>, tap <b>Update</b> (<a href="updating.html">Updating Ride Studio</a>), then check again.');
         } catch (e) { /* the album check below says what's wrong */ }
       }
       let b;
@@ -441,7 +441,7 @@
     let have, latest;
     try { [have, latest] = (await Promise.all([getJson(`${SITE}version.json?t=${Date.now()}`), getJson(`${KIT_RELEASE}?t=${Date.now()}`)])).map((x) => x.body?.version); } catch (e) { /* below */ }
     if (!have || !latest) return unsure("You have a token, but the last part of the check needs a better signal. Tap Check again.");
-    if (have !== latest) return unsure(`You have a token. Do the <b>Web Update</b> in ${LINK} first, then open this page again: it checks the rest.`);
+    if (have !== latest) return unsure(`You have a token. Tap <b>Update</b> in ${LINK} first, then open this page again: it checks the rest.`);
     try { r = await getJson(`${worker}/admin/update`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ repo }) }); } catch (e) { return offline(); }
     if (r.ok) {
       try { localStorage.setItem(KEY, JSON.stringify({ id, t: Date.now() })); } catch (e) { /* private mode */ }
@@ -626,7 +626,7 @@
           else if (b.problem === "not-public") { ci.bad("This album isn't open to anyone with the link: in Photos, the album → ⋯ → Manage Shared Album → Sharing Options → Anyone with the link (or Public Website on older versions)."); fail(); }
           else if (b.problem === "unreachable") ci.warn("Couldn't reach iCloud just now. Try again in a minute.");
           else if (b.problem) { ci.bad("iCloud doesn't know that album. Copy its link again (step 7)."); fail(); }
-          else ci.warn("Your Worker doesn't know iCloud albums yet: do the Worker Update in Base Camp.");
+          else ci.warn("Your Worker doesn't know iCloud albums yet: tap <b>Update</b> in Base Camp.");
         } catch (e) { ci.warn("Couldn't ask iCloud through your Worker. Try again in a minute."); }
       }
       const cd = item(album ? "Google Drive photos (optional with iCloud)" : "Photos from Google Drive (steps 3 and 7)");
@@ -865,7 +865,7 @@ I'll attach a screenshot of what I see. What exactly should I click or type next
         toast("Couldn't load the Worker code. Open this guide on your own copy (step 1).");
       }
     });
-    // From Base Camp's Worker Update: open the existing rider's order and Part C.
+    // From Base Camp's "Finish the update": open the existing rider's order and Part C.
     const openParts = () => {
       const id = location.hash.slice(1), parts = id === "update" ? ["update", "older-copy"] : id === "older-copy" ? [id] : [];
       if (!$("older-copy") || !parts.length) return;
