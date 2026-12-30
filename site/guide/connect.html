@@ -36,7 +36,10 @@
     <ol>
       <li>Open <a href="https://dash.cloudflare.com/?to=/:account/settings/api-tokens" target="_blank" rel="noopener"><b>Account API tokens</b></a> in Cloudflare → <b>Create token</b>.</li>
       <li><b>Token name:</b> <span class="copyline"><code>Update Worker</code><button class="copy" data-copy="Update Worker">Copy</button></span>. It's only a label for you. Under <b>Permission policies</b>, choose <b>Start from scratch</b>.</li>
-      <li>Under <b>Edit policy</b>, open the menu that says <b>Entire Account</b> and choose <b>Specified Workers</b>, then pick your Worker<span id="ot-worker"></span>.</li>
+      <li>Under <b>Edit policy</b>, open the menu that says <b>Entire Account</b> and choose <b>Specified Workers</b>.
+        <figure class="cf-shot" style="max-width:360px"><img src="../img/cloudflare-specified-workers.png" width="720" height="467" alt="Cloudflare's Edit policy menu, open, with Specified Workers circled in orange." loading="lazy"><figcaption>Choose <b>Specified Workers</b></figcaption></figure></li>
+      <li>Tap the <b>Select Workers…</b> box that appears beside it, and pick your Worker<span id="ot-worker"></span>.
+        <figure class="cf-shot" style="max-width:360px"><img src="../img/cloudflare-select-worker.png" width="720" height="327" alt="The Select Workers box beside the menu, with ride-studio circled in orange." loading="lazy"><figcaption>Pick only the Worker you made in step 4</figcaption></figure></li>
       <li>In the list below it, find <b>Individual Workers</b> and choose <b>Editor</b>.</li>
       <li><b>Token expiration:</b> <b>1 year</b>. Leave <b>Client IP address filtering</b> empty.</li>
       <li><b>Review token</b> → <b>Create token</b>, then copy the key. Keep that page open until you've saved the key.</li>
