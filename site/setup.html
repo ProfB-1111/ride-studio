@@ -9,7 +9,7 @@
   // Base Camp's, setup.html#s4 …) land on the matching page.
   (function () {
     var map = { s1: "copy.html", s2: "device.html", s3: "map.html", s4: "worker.html", s5: "connect.html", s6: "check.html", s7: "first-ride.html",
-      "secret-pic": "worker.html#secret-pic", autotrack: "recorded-tracks.html", updates: "updating.html", features: "everything.html", change: "change.html" };
+      "secret-pic": "by-hand.html#secret-pic", autotrack: "recorded-tracks.html", updates: "updating.html", features: "everything.html", change: "how-to.html" };
     var h = location.hash.slice(1);
     location.replace("guide/" + (map[h] || "").replace(/#.*/, "") + location.search + (map[h] && map[h].indexOf("#") > 0 ? map[h].slice(map[h].indexOf("#")) : ""));
   })();

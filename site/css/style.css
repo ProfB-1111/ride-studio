@@ -232,20 +232,6 @@ html, body {
 .wx-top { display: flex; justify-content: space-between; align-items: center; }
 .wx-title { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
 .wx-close { background: none; border: 0; color: var(--muted); font-size: 1.4rem; line-height: 1; min-width: 36px; min-height: 36px; cursor: pointer; }
-.wx-now { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
-.wx-icon { font-size: 2.2rem; line-height: 1; }
-.wx-temp { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
-.wx-label { font-size: 0.85rem; color: var(--muted); }
-.wx-rows { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0 0 10px; font-size: 0.86rem; }
-.wx-rows dt { color: var(--muted); }
-.wx-rows dd { margin: 0; }
-.wx-hours { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; text-align: center; border-top: 1px solid var(--panel-border); padding-top: 8px; }
-.wx-hour { display: flex; flex-direction: column; gap: 1px; font-size: 0.75rem; }
-.wx-h-time { color: var(--muted); white-space: nowrap; }
-.wx-h-icon { font-size: 1.1rem; }
-.wx-h-rain { color: #7fb7ff; min-height: 1em; }
-.wx-foot { margin: 8px 0 0; font-size: 0.7rem; color: var(--muted); }
-.wx-foot a { color: var(--muted); }
 
 /* mi / km toggle */
 .units { display: inline-flex; border: 1px solid var(--panel-border); border-radius: 99px; overflow: hidden; margin-left: auto; }

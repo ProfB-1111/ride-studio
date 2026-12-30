@@ -9,15 +9,18 @@
  * start and end; Ride at a glance opens the live map.
  *
  * The daily plan (distance and climbing per day, rest days per week) is set on
- * Base Camp. Each day ends at the top distance or the top climbing, whichever
+ * the ride (Base Camp → Edit rides). Each day ends at the top distance or the top climbing, whichever
  * comes first. Riding past it gets a cheer; the cards don't move until the
  * day's riding is over (tracking turned off, or the day's recorded ride has
  * arrived). Then Today ends where the rider stopped and Tomorrow starts there.
  * Riding on the same day puts both back to the plan.
  *
- * Online first: every answer is also kept on the phone (Cache Storage). If the
- * Worker doesn't answer within 4 s, the saved answers are shown at once (and
- * replaced if fresh ones arrive), marked Offline. Offline, "where am I" can
+ * Saved first: every answer is also kept on the phone (Cache Storage). The page
+ * opens with those at once ("Saved at …, checking for news"), then asks the
+ * Worker and changes only what's new. No answer: the saved ones stay, marked
+ * Offline. Routes and recorded tracks are downloaded again only when their
+ * version changes, and the little maps keep the pieces of map they use
+ * (studio-maps-v1). Offline, "where am I" can
  * come from the phone's own GPS; sunrise and sunset are worked out here, so
  * they never need signal.
  */
@@ -26,9 +29,13 @@
   const $ = (id) => document.getElementById(id);
   const API = String(window.TRACKER_SETTINGS?.workerUrl || "").trim().replace(/\/+$/, "");
   const DATA = "studio-data-v1";
-  const WAIT_MS = 4000;
+  const WAIT_MS = 4000;         // for an answer to start, with nothing on screen yet
+  const WAIT_SHOWN_MS = 12000;  // the same, behind the saved ride
+  const BODY_MS = 30000;        // then for the rest of it
   const MI = 1609.344;
   const KIT_RELEASE = "https://raw.githubusercontent.com/ProfB-1111/ride-studio/release/site/version.json";
+  // Inside cards that are links themselves, so a span; the tap is caught below.
+  const SET_PLAN = '<span class="to-plan" role="link" tabindex="0">Set a daily plan</span>';
   const ls = {
     get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* full or blocked */ } },
@@ -43,43 +50,67 @@
     mapLink, dayLink, tracked, rideCard, finishedDays, finishedCard,
   } = window.RideGlance(S, { picture, offline: () => net.offline });
 
-  // ---------- data: network first, saved copy when there's no signal ----------
-  const net = { offline: false, savedAt: 0 };
+  // ---------- data ----------
+  // savedOnly: the first look, from what's on this phone. shown: a ride is on screen.
+  const net = { offline: false, savedAt: 0, savedOnly: false, shown: false };
 
   async function getJson(url, opts = {}) {
     let cache = null;
     try { cache = await caches.open(DATA); } catch (e) { /* no Cache Storage (old browser, private mode) */ }
     const key = opts.key ? new URL(`__studio/${opts.key}`, location.href).href : url;
+    // The address says which version it is: the same address always has the same answer.
+    const versioned = !opts.key && /[?&]v=/.test(url);
     getJson.lastAt = 0;
-    const fromCache = async () => {
-      const hit = cache && (await cache.match(key));
+    // anyVersion: an older one is better than nothing.
+    const fromCache = async (anyVersion) => {
+      const hit = cache && ((await cache.match(key)) || (anyVersion && versioned && (await cache.match(key, { ignoreSearch: true }))));
       if (!hit) return null;
       const at = Number(hit.headers.get("x-saved-at")) || 0;
       getJson.lastAt = at;
-      if (!opts.key) net.savedAt = Math.max(net.savedAt, at);
+      if (!opts.key && !versioned) net.savedAt = Math.max(net.savedAt, at);
       return hit.json();
     };
-    if (net.offline && !opts.retry) {
+    if (net.savedOnly || opts.savedOnly) {
+      const saved = await fromCache(true);
+      if (saved != null) return saved;
+      throw new Error("Not saved on this phone yet");
+    }
+    if (versioned) {
       const saved = await fromCache();
+      if (saved != null) return saved;
+    }
+    if (net.offline && !opts.retry) {
+      const saved = await fromCache(true);
       if (saved != null) return saved;
       throw new Error("Not saved on this phone yet");
     }
     try {
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), opts.wait || WAIT_MS);
+      let timer = setTimeout(() => ctl.abort(), opts.wait || (net.shown ? WAIT_SHOWN_MS : WAIT_MS));
       const res = await fetch(url, { signal: ctl.signal, cache: "no-store", headers: opts.headers });
       clearTimeout(timer);
       if (!res.ok) { const e = new Error(`HTTP ${res.status}`); e.status = res.status; throw e; }
-      const text = await res.text();
-      if (cache && !opts.noSave) cache.put(key, new Response(text, { headers: { "Content-Type": "application/json", "x-saved-at": String(Date.now()) } })).catch(() => {});
-      return JSON.parse(text);
+      timer = setTimeout(() => ctl.abort(), BODY_MS);
+      let text;
+      try { text = await res.text(); } finally { clearTimeout(timer); }
+      const data = JSON.parse(text);
+      if (cache && !opts.noSave) keep(cache, key, text, versioned);
+      return data;
     } catch (err) {
       if (err.status && err.status !== 503) throw err; // the Worker answered: a real error
       net.offline = true;
-      const saved = await fromCache();
+      const saved = await fromCache(true);
       if (saved != null) return saved;
       throw err;
     }
+  }
+
+  async function keep(cache, key, text, versioned) {
+    try {
+      await cache.put(key, new Response(text, { headers: { "Content-Type": "application/json", "x-saved-at": String(Date.now()) } }));
+      // Its older versions aren't needed any more.
+      if (versioned) for (const r of await cache.keys(key, { ignoreSearch: true })) if (r.url !== key) await cache.delete(r);
+    } catch (e) { /* full, or closed on the way */ }
   }
 
   // ---------- sun ----------
@@ -107,28 +138,66 @@
   const clock = (ms, tz) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz });
 
   // ---------- weather (Open-Meteo, free, no key) ----------
-  const WMO = { 0: ["Clear", "☀️"], 1: ["Mostly clear", "🌤️"], 2: ["Partly cloudy", "⛅"], 3: ["Overcast", "☁️"], 45: ["Fog", "🌫️"], 48: ["Freezing fog", "🌫️"], 51: ["Light drizzle", "🌦️"], 53: ["Drizzle", "🌦️"], 55: ["Heavy drizzle", "🌧️"], 56: ["Freezing drizzle", "🌧️"], 57: ["Freezing drizzle", "🌧️"], 61: ["Light rain", "🌦️"], 63: ["Rain", "🌧️"], 65: ["Heavy rain", "🌧️"], 66: ["Freezing rain", "🌧️"], 67: ["Freezing rain", "🌧️"], 71: ["Light snow", "🌨️"], 73: ["Snow", "🌨️"], 75: ["Heavy snow", "❄️"], 77: ["Snow grains", "🌨️"], 80: ["Showers", "🌦️"], 81: ["Showers", "🌧️"], 82: ["Violent showers", "⛈️"], 85: ["Snow showers", "🌨️"], 86: ["Snow showers", "🌨️"], 95: ["Thunderstorm", "⛈️"], 96: ["Thunderstorm, hail", "⛈️"], 99: ["Thunderstorm, hail", "⛈️"] };
-  const wmo = (c) => WMO[c] || ["—", "🌡️"];
-  const tC = (c) => (U.metric ? `${Math.round(c)}°C` : `${Math.round((c * 9) / 5 + 32)}°F`);
-  const tDeg = (c) => (U.metric ? `${Math.round(c)}°` : `${Math.round((c * 9) / 5 + 32)}°`);
-  const wind = (kmh) => (U.metric ? `${Math.round(kmh)} km/h` : `${Math.round(kmh * 0.621371)} mph`);
-  const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
-  const from = (d) => COMPASS[Math.round(((((d % 360) + 360) % 360) / 22.5)) % 16];
+  const WX = window.WeatherCard;
+  const wmo = (c) => { const x = WX.code(c); return [x.label, x.icon]; };
+  const { temp: tC, deg: tDeg, wind, from } = WX;
   const wxUrl = (pts, extra) => `https://api.open-meteo.com/v1/forecast?${new URLSearchParams({ latitude: pts.map((p) => p.lat.toFixed(3)).join(","), longitude: pts.map((p) => p.lon.toFixed(3)).join(","), timezone: "auto", ...extra })}`;
   // Kept on the phone per card (not per place), so offline still shows the
   // last forecast for that card wherever the phone is now.
   const wxSavedAt = { t: 0 };
-  async function weather(pts, extra, key, force) {
+  async function weather(pts, extra, key, force, savedOnly) {
     const wasOff = net.offline;
     try {
-      const r = await getJson(wxUrl(pts, extra), { retry: force || !wasOff, wait: force ? 10000 : 0, key: `${key}-${S.ride.id}` });
+      const r = await getJson(wxUrl(pts, extra), { retry: force || !wasOff, wait: force ? 10000 : 0, key: `${key}-${S.ride.id}`, savedOnly });
       wxSavedAt.t = getJson.lastAt; // 0 when fresh
       return Array.isArray(r) ? r : [r];
     } catch (e) {
+      wxSavedAt.t = 0;
       return null;
     } finally {
       net.offline = wasOff; // a weather hiccup alone doesn't make the page offline
     }
+  }
+  // The official weather service of the country the spot is in, told from the
+  // forecast's time zone. US and Canada open on the spot (warnings are on
+  // that page), the others on their warnings page or front page. Anywhere else: the WMO's page of official warnings worldwide.
+  const LOCAL = {
+    NZ: ["MetService", "https://www.metservice.com/warnings/home"], AU: ["Bureau of Meteorology", "https://www.bom.gov.au/weather-and-climate/warnings-and-alerts"],
+    US: ["National Weather Service", (p) => `https://forecast.weather.gov/MapClick.php?lat=${p.lat.toFixed(3)}&lon=${p.lon.toFixed(3)}`],
+    CA: ["Environment Canada", (p) => `https://weather.gc.ca/en/location/index.html?coords=${p.lat.toFixed(3)}%2C${p.lon.toFixed(3)}`],
+    GB: ["Met Office", "https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings"], IE: ["Met Éireann", "https://www.met.ie/warnings/today"], FR: ["Météo-France", "https://vigilance.meteofrance.fr/fr"], DE: ["DWD", "https://www.dwd.de/EN/"],
+    AT: ["GeoSphere Austria", "https://www.geosphere.at/en"], CH: ["MeteoSwiss", "https://www.meteoswiss.admin.ch/"], IT: ["Meteo Aeronautica", "https://www.meteoam.it/"], ES: ["AEMET", "https://www.aemet.es/en/eltiempo/prediccion/avisos"],
+    PT: ["IPMA", "https://www.ipma.pt/en/otempo/prev-sam/"], NL: ["KNMI", "https://www.knmi.nl/"], BE: ["RMI", "https://www.meteo.be/en/belgium"], DK: ["DMI", "https://www.dmi.dk/"], SE: ["SMHI", "https://www.smhi.se/en/weather/warnings-and-forecasts/warnings-and-advisories"], FI: ["FMI", "https://en.ilmatieteenlaitos.fi/"],
+    IS: ["Icelandic Met Office", "https://en.vedur.is/"], CZ: ["CHMI", "https://www.chmi.cz/"], SI: ["ARSO", "https://meteo.arso.gov.si/met/en/"], HR: ["DHMZ", "https://meteo.hr/index_en.php"],
+    JP: ["JMA", "https://www.jma.go.jp/jma/indexe.html"], ZA: ["South African Weather Service", "https://www.weathersa.co.za/"], CL: ["Meteochile", "https://www.meteochile.gob.cl/"], AR: ["SMN", "https://www.smn.gob.ar/"], MX: ["SMN", "https://smn.conagua.gob.mx/es"], NO: ["MET Norway", "https://www.yr.no/en/weather-warnings"],
+  };
+  const ZONES = {
+    NZ: "Pacific/Auckland Pacific/Chatham",
+    CA: "America/St_Johns America/Halifax America/Glace_Bay America/Moncton America/Goose_Bay America/Blanc-Sablon America/Toronto America/Montreal America/Nipigon America/Thunder_Bay America/Iqaluit America/Pangnirtung America/Atikokan America/Winnipeg America/Rainy_River America/Resolute America/Rankin_Inlet America/Regina America/Swift_Current America/Edmonton America/Cambridge_Bay America/Yellowknife America/Inuvik America/Vancouver America/Creston America/Dawson_Creek America/Fort_Nelson America/Whitehorse America/Dawson",
+    US: "America/New_York America/Detroit America/Chicago America/Menominee America/Denver America/Boise America/Phoenix America/Los_Angeles America/Anchorage America/Juneau America/Sitka America/Metlakatla America/Yakutat America/Nome America/Adak America/Puerto_Rico Pacific/Honolulu",
+    GB: "Europe/London", IE: "Europe/Dublin", FR: "Europe/Paris", DE: "Europe/Berlin Europe/Busingen", AT: "Europe/Vienna", CH: "Europe/Zurich", IT: "Europe/Rome", ES: "Europe/Madrid Africa/Ceuta Atlantic/Canary",
+    PT: "Europe/Lisbon Atlantic/Madeira Atlantic/Azores", NL: "Europe/Amsterdam", BE: "Europe/Brussels", DK: "Europe/Copenhagen", SE: "Europe/Stockholm", FI: "Europe/Helsinki Europe/Mariehamn", IS: "Atlantic/Reykjavik", CZ: "Europe/Prague", SI: "Europe/Ljubljana", HR: "Europe/Zagreb",
+    JP: "Asia/Tokyo", ZA: "Africa/Johannesburg", CL: "America/Santiago America/Coyhaique America/Punta_Arenas Pacific/Easter", NO: "Europe/Oslo",
+    MX: "America/Mexico_City America/Cancun America/Merida America/Monterrey America/Matamoros America/Chihuahua America/Ciudad_Juarez America/Ojinaga America/Mazatlan America/Bahia_Banderas America/Hermosillo America/Tijuana",
+  };
+  function country(tz = "") {
+    if (tz.startsWith("Australia/")) return "AU";
+    if (tz.startsWith("America/Argentina/")) return "AR";
+    if (/^America\/(Indiana|Kentucky|North_Dakota)\//.test(tz)) return "US";
+    return Object.keys(ZONES).find((c) => ZONES[c].split(" ").includes(tz));
+  }
+  function localLink(p, w) {
+    const c = country(w?.timezone);
+    const [name, url] = LOCAL[c] || ["WMO world warnings", "https://severeweather.wmo.int/"];
+    return `<div class="wx-local" data-out="${esc(typeof url === "function" ? url(p) : url)}" data-tip="${LOCAL[c] ? "The official weather service here" : "Official weather warnings from around the world"}">For severe weather info: <b>${name}</b></div>`;
+  }
+  const hasSignal = () => navigator.onLine && !net.offline;
+  // Only links while there's signal; without it they're hidden.
+  function markLinks() {
+    const on = hasSignal();
+    document.querySelectorAll("#cards [data-out]").forEach((el) => {
+      if (on) { el.setAttribute("role", "link"); el.tabIndex = 0; el.title = el.dataset.tip; } else ["role", "tabindex", "title"].forEach((n) => el.removeAttribute(n));
+    });
   }
   const hourIdx = (w, key, hh) => (w?.hourly?.time || []).indexOf(`${key}T${String(hh).padStart(2, "0")}:00`);
 
@@ -239,7 +308,8 @@
     return s + "</svg>";
   }
 
-  // The picture on top of the ride's card: opens the live map.
+  // The picture on top of the ride's card: opens the live map on the whole
+  // route, icons off (map-init.js).
   function picture(kind, now) {
     const { R } = S;
     const ends = [[0, "start"], [R.totalM, "end"]];
@@ -253,7 +323,7 @@
       spec.days = days.map((d) => d.color);
     }
     const drawing = ridePicture(R, kind === "live" ? now : null, kind === "finished" ? S.days : undefined);
-    return `<a class="pic" href="${mapLink()}" aria-label="Open the live map">${miniBox(drawing, spec)}</a>`;
+    return `<a class="pic" href="${mapLink()}&view=route" aria-label="See the whole route on the live map">${miniBox(drawing, spec)}</a>`;
   }
 
   // ---------- mini maps (real map tiles) ----------
@@ -261,18 +331,89 @@
   // the copy the planner saved on this phone when there is one (so it works
   // with no signal), else straight from the Worker. No map library or no
   // map: the plain drawing stays.
-  const MAPS = { list: [], archives: null, gen: 0 };
+  // Pieces read from the Worker are kept too (PIECES), so the same little map
+  // is drawn from the phone next time.
+  const MAPS = { list: [], archives: null, key: "", gen: 0 };
+  const PIECES = "studio-maps-v1", PIECES_MAX = 600, MAP_CHECK_MS = 24 * 3600e3;
   const mapsOk = () => typeof maplibregl !== "undefined" && typeof pmtiles !== "undefined" && typeof basemaps !== "undefined";
   // Why the last try showed no map (shown as the drawing's tooltip on a
   // computer, to help find the cause).
   MAPS.why = [];
+  // The map libraries load on the side, so the cards don't wait for them.
+  const libsLoaded = () => (mapsOk() || document.readyState === "complete" ? Promise.resolve() : new Promise((ok) => window.addEventListener("load", ok, { once: true })));
+
+  // A map file on the Worker, read in pieces that stay on this phone. All
+  // pieces of a file carry the same ETag; when the map is built again it
+  // changes, and that file's pieces are dropped.
+  const pieceUrl = (url, from, to) => `${url}?bytes=${from}-${to}`;
+  async function dropPieces(box, url) {
+    for (const r of await box.keys(url, { ignoreSearch: true })) await box.delete(r);
+  }
+  function keptSource(url, box) {
+    let tag = null;
+    return {
+      getKey: () => url,
+      async getBytes(offset, length, signal, etag) {
+        const key = pieceUrl(url, offset, offset + length - 1);
+        const hit = await box.match(key);
+        if (hit) { tag = hit.headers.get("x-etag") || undefined; return { data: await hit.arrayBuffer(), etag: tag }; }
+        const res = await fetch(url, { signal, cache: "no-store", headers: { Range: `bytes=${offset}-${offset + length - 1}` } });
+        if (res.status !== 206) { res.body?.cancel().catch(() => {}); throw new Error(res.status === 404 ? "no map built for this route yet" : `no map pieces (${res.status})`); }
+        tag = res.headers.get("ETag") || undefined;
+        if (etag && tag && tag !== etag) { // built again since the first piece: start over
+          await dropPieces(box, url);
+          throw new pmtiles.EtagMismatch("map built again");
+        }
+        const data = await res.arrayBuffer();
+        box.put(key, new Response(data.slice(0), { headers: { "x-etag": tag || "", "x-saved-at": String(Date.now()) } })).catch(() => {});
+        return { data, etag: tag };
+      },
+    };
+  }
+  // Once a day, after the maps are drawn: has this file been built again? Costs one byte.
+  async function checkPieces(box, url) {
+    const first = await box.match(pieceUrl(url, 0, 16383));
+    if (!first || Date.now() - (Number(first.headers.get("x-saved-at")) || 0) < MAP_CHECK_MS) return false;
+    const res = await fetch(url, { cache: "no-store", headers: { Range: "bytes=0-0" } });
+    const now = res.headers.get("ETag"), had = first.headers.get("x-etag");
+    if (res.status !== 206) return false;
+    if (now && now !== had) { await dropPieces(box, url); return true; }
+    await box.put(pieceUrl(url, 0, 16383), new Response(await first.arrayBuffer(), { headers: { "x-etag": had || "", "x-saved-at": String(Date.now()) } }));
+    return false;
+  }
+  async function tidyPieces() {
+    if (net.offline || MAPS.tidied) return;
+    MAPS.tidied = true;
+    try {
+      const box = await caches.open(PIECES);
+      const all = await box.keys();
+      for (const r of all.slice(0, Math.max(0, all.length - PIECES_MAX))) await box.delete(r); // oldest first
+      let newer = false;
+      for (const r of S.routes) newer = (await checkPieces(box, tileUrl(r))) || newer;
+      if (newer) { MAPS.key = ""; MAPS.archives = null; }
+    } catch (e) { /* next time */ }
+  }
+  // The kit's Worker serves maps from this copy's GitHub repo, at the same
+  // address the planner uses (so the planner's saved copies are found here too).
+  const TILES_REPO = /\.github\.io$/i.test(location.hostname) ? `${location.hostname.split(".")[0]}/${location.pathname.split("/").filter(Boolean)[0] || ""}` : "";
+  const tileUrl = (r) => `${API}/tiles/${TILES_REPO}/${S.ride.id}--${r.meta.id}.pmtiles`;
+
   async function openArchive(url, name, cache) {
     const fromBlob = (blob) => new pmtiles.PMTiles(new pmtiles.FileSource(new File([blob], name)));
     const hit = cache && (await cache.match(url));
     if (hit) return fromBlob(await hit.blob());
-    if (net.offline) return null;
-    // Online: read just the parts needed (HTTP ranges).
-    try { const a = new pmtiles.PMTiles(url); await a.getHeader(); return a; } catch (e) { MAPS.why.push(`ranges: ${e.message}`); }
+    // Just the parts needed: from this phone, else the Worker (HTTP ranges).
+    let box = null;
+    try { box = await caches.open(PIECES); } catch (e) { /* no Cache Storage */ }
+    if (net.offline && !(box && (await box.match(pieceUrl(url, 0, 16383))))) return null;
+    try {
+      const a = new pmtiles.PMTiles(box ? keptSource(url, box) : url);
+      await a.getHeader();
+      return a;
+    } catch (e) {
+      MAPS.why.push(`ranges: ${e.message}`);
+      if (net.offline || /no map built/.test(e.message)) return null;
+    }
     // Some connections and browsers refuse ranges through the Worker: fetch
     // the whole extract once instead, and keep it where the planner keeps its
     // maps (so the planner and the next visit use it too).
@@ -282,23 +423,59 @@
     if (cache) cache.put(url, new Response(blob, { headers: { "Content-Type": "application/octet-stream" } })).catch(() => {});
     return fromBlob(blob);
   }
-  // The kit's Worker serves maps from this copy's GitHub repo, at the same
-  // address the planner uses (so the planner's saved copies are found here too).
-  const TILES_REPO = /\.github\.io$/i.test(location.hostname) ? `${location.hostname.split(".")[0]}/${location.pathname.split("/").filter(Boolean)[0] || ""}` : "";
-  async function mapArchives() {
-    if (MAPS.archives) return MAPS.archives;
+  function mapArchives() {
+    const key = `${S.ride.id} ${S.routes.map((r) => `${r.meta.id}@${r.meta.version || ""}`).join(" ")}`;
+    if (MAPS.key === key && MAPS.opening) return MAPS.opening;
+    MAPS.key = key;
+    MAPS.opening = openArchives().then((out) => {
+      if (out.length < S.routes.length && MAPS.key === key) MAPS.key = ""; // some missing: look again next time
+      return out;
+    });
+    return MAPS.opening;
+  }
+  async function openArchives() {
     let cache = null;
     try { cache = await caches.open("plan-data-v1"); } catch (e) { /* no Cache Storage */ }
-    const out = [];
     MAPS.why = [];
-    for (const r of S.routes) {
-      const url = `${API}/tiles/${TILES_REPO}/${S.ride.id}--${r.meta.id}.pmtiles`;
+    const all = await Promise.all(S.routes.map(async (r) => {
       try {
-        const a = await openArchive(url, `${S.ride.id}--${r.meta.id}.pmtiles`, cache);
-        if (a) { await a.getHeader(); out.push(a); }
-      } catch (e) { MAPS.why.push(`${r.meta.name || r.meta.id}: ${e.message}`); }
+        const a = await openArchive(tileUrl(r), `${S.ride.id}--${r.meta.id}.pmtiles`, cache);
+        if (a) await a.getHeader();
+        return a;
+      } catch (e) { MAPS.why.push(`${r.meta.name || r.meta.id}: ${e.message}`); return null; }
+    }));
+    return (MAPS.archives = all.filter(Boolean));
+  }
+  // Could this map file have that square? (Its box touches the file's area.)
+  async function reaches(a, z, x, y) {
+    const n = 2 ** z, lon = (i) => (i / n) * 360 - 180, lat = (i) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * i) / n))) * 180) / Math.PI;
+    const h = await a.getHeader();
+    return !(lon(x) > h.maxLon || lon(x + 1) < h.minLon || lat(y + 1) > h.maxLat || lat(y) < h.minLat);
+  }
+  async function hasSquare(archives, z, x, y) {
+    for (const a of archives) {
+      try { if ((await reaches(a, z, x, y)) && (await a.getZxy(z, x, y))?.data) return true; } catch (e) { /* not from this one */ }
     }
-    return (MAPS.archives = out);
+    return false;
+  }
+  // A ride's map files hold only the squares around its routes, so a little map
+  // that reaches past them had gray gaps. For each missing square: the zoom of
+  // the nearest bigger square around it that is there, to draw underneath.
+  async function zoomsBelow(map, archives, width, height) {
+    const heads = await Promise.all(archives.map((a) => a.getHeader()));
+    const z = Math.max(0, Math.min(Math.floor(map.getZoom()), Math.max(...heads.map((h) => h.maxZoom))));
+    const c = maplibregl.MercatorCoordinate.fromLngLat(map.getCenter()), px = 512 * 2 ** map.getZoom(), n = 2 ** z;
+    const range = (mid, size) => { const at = (v) => Math.floor((mid + v / px) * n), out = []; for (let i = at(-size / 2); i <= at(size / 2); i++) out.push(i); return out; };
+    const zooms = new Set();
+    for (const y of range(c.y, height)) {
+      if (y < 0 || y >= n) continue;
+      for (const x0 of range(c.x, width)) {
+        const x = ((x0 % n) + n) % n;
+        if (await hasSquare(archives, z, x, y)) continue;
+        for (let up = 1; up <= z; up++) if (await hasSquare(archives, z - up, x >> up, y >> up)) { zooms.add(z - up); break; }
+      }
+    }
+    return [...zooms].sort((p, q) => p - q);
   }
   function studioProtocol(params, abort) {
     const m = /^studiomap:\/\/g(\d+)(?:\/(\d+)\/(\d+)\/(\d+))?/.exec(params.url);
@@ -309,6 +486,7 @@
         data: {
           ...(await archives[0].getTileJson(`studiomap://g${m[1]}`)),
           tiles: [`studiomap://g${m[1]}/{z}/{x}/{y}`],
+          bounds: undefined, // the first file's area; the ride's other files reach further
           minzoom: Math.min(...headers.map((h) => h.minZoom)),
           maxzoom: Math.max(...headers.map((h) => h.maxZoom)),
         },
@@ -317,6 +495,7 @@
     const [z, x, y] = [m[2], m[3], m[4]].map(Number);
     return (async () => {
       for (const a of archives) {
+        if (!(await reaches(a, z, x, y))) continue; // another route's area
         try { const r = await a.getZxy(z, x, y, abort.signal); if (r && r.data) return { data: new Uint8Array(r.data) }; } catch (e) { if (abort.signal.aborted) throw e; }
       }
       return { data: new Uint8Array() };
@@ -325,19 +504,25 @@
   const lineOf = (R, m0, m1) => [pointAt(R, m0), ...R.pts.filter((p) => p.m > m0 && p.m < m1), pointAt(R, m1)].map((p) => [p.lon, p.lat]);
   // Fill every [data-minimap] box on the page with a little, still map.
   async function drawMiniMaps() {
-    MAPS.list.forEach((m) => { try { m.remove(); } catch (e) { /* gone */ } });
-    MAPS.list = [];
-    const boxes = [...document.querySelectorAll("[data-minimap]")];
+    await libsLoaded();
+    MAPS.list = MAPS.list.filter((m) => {
+      if (m.getContainer().isConnected) return true;
+      try { m.remove(); } catch (e) { /* gone */ }
+      return false;
+    });
+    const todo = () => [...document.querySelectorAll("[data-minimap]")].filter((b) => !b.querySelector(".mm"));
+    let boxes = todo();
     const noMap = (why) => boxes.forEach((b) => (b.title = `Map not shown: ${why}`));
     if (!boxes.length || !S.R) return;
     if (!mapsOk()) return noMap("the map library didn't load (blocked or no signal)");
     const archives = await mapArchives();
     if (!archives.length) return noMap(MAPS.why.join("; ") || (net.offline ? "offline, and the planner hasn't saved this route's map" : "no map for this ride's routes")); // keep the drawings
+    boxes = todo(); // the page may have changed meanwhile
     if (!MAPS.proto) { maplibregl.addProtocol("studiomap", studioProtocol); MAPS.proto = true; }
     const gen = ++MAPS.gen;
     const R = S.R;
     for (const box of boxes) {
-      if (!document.body.contains(box)) continue;
+      if (!document.body.contains(box) || box.querySelector(".mm")) continue;
       const spec = JSON.parse(box.dataset.minimap);
       const lines = [];
       const add = (m0, m1, kind) => { if (m1 > m0 + 1) lines.push({ type: "Feature", properties: { kind }, geometry: { type: "LineString", coordinates: lineOf(R, m0, m1) } }); };
@@ -351,12 +536,18 @@
       holder.className = "mm";
       box.appendChild(holder);
       try {
+        const map = new maplibregl.Map({ container: holder, bounds: [[minX, minY], [maxX, maxY]], fitBoundsOptions: { padding: 22 }, interactive: false, attributionControl: false, fadeDuration: 0 });
+        MAPS.list.push(map);
+        const below = await zoomsBelow(map, archives, holder.clientWidth, 220).catch(() => []); // 220: a little over the tallest box
+        if (!holder.isConnected) continue;
+        const land = (source, prefix) => basemaps.layers(source, basemaps.namedFlavor("light"), { lang: "en" }).filter((l) => l.type !== "symbol" && !(prefix && l.type === "background")).map((l) => ({ ...l, id: prefix + l.id }));
+        const [paper, ...main] = land("protomaps", "");
         const style = {
           // No labels or icons on these little maps, so no fonts or sprites to fetch: works offline.
           version: 8,
-          sources: { protomaps: { type: "vector", url: `studiomap://g${gen}`, attribution: "© OpenStreetMap · Protomaps" }, lines: { type: "geojson", data: { type: "FeatureCollection", features: lines } }, dots: { type: "geojson", data: { type: "FeatureCollection", features: dots } } },
+          sources: { protomaps: { type: "vector", url: `studiomap://g${gen}` }, ...Object.fromEntries(below.map((z) => [`below${z}`, { type: "vector", tiles: [`studiomap://g${gen}/{z}/{x}/{y}`], minzoom: 0, maxzoom: z }])), lines: { type: "geojson", data: { type: "FeatureCollection", features: lines } }, dots: { type: "geojson", data: { type: "FeatureCollection", features: dots } } },
           layers: [
-            ...basemaps.layers("protomaps", basemaps.namedFlavor("light"), { lang: "en" }).filter((l) => l.type !== "symbol"),
+            paper, ...below.flatMap((z) => land(`below${z}`, `below${z}-`)), ...main,
             { id: "casing", type: "line", source: "lines", filter: ["!=", ["get", "kind"], "route"], layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": 7 } },
             { id: "route", type: "line", source: "lines", filter: ["==", ["get", "kind"], "route"], layout: { "line-join": "round" }, paint: { "line-color": "#1e4fb4", "line-width": 2.5, "line-opacity": 0.75 } },
             { id: "ahead", type: "line", source: "lines", filter: ["==", ["get", "kind"], "ahead"], layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#8a949a", "line-width": 4 } },
@@ -366,10 +557,13 @@
             { id: "dots", type: "circle", source: "dots", paint: { "circle-radius": ["match", ["get", "kind"], "now", 7, 5.5], "circle-color": ["match", ["get", "kind"], "start", "#3ccb6a", "now", "#ffb347", "end", "#e0592a", "#ffffff"], "circle-stroke-color": ["match", ["get", "kind"], "now", "#ff6a2b", "#ffffff"], "circle-stroke-width": 2 } },
           ],
         };
-        const map = new maplibregl.Map({ container: holder, style, bounds: [[minX, minY], [maxX, maxY]], fitBoundsOptions: { padding: 22 }, interactive: false, attributionControl: { compact: true }, fadeDuration: 0 });
+        const credit = document.createElement("span");
+        credit.className = "mm-credit";
+        credit.textContent = "© OpenStreetMap · Protomaps";
+        holder.append(credit);
         map.on("load", () => { box.classList.add("has-map"); box.removeAttribute("title"); });
         map.on("error", (e) => { (window.__studioMapErrors = window.__studioMapErrors || []).push(String(e && e.error && e.error.message || e)); });
-        MAPS.list.push(map);
+        map.setStyle(style);
       } catch (e) { holder.remove(); } // no WebGL: the drawing stays
     }
   }
@@ -383,34 +577,54 @@
   async function load() {
     if (!API) return empty('Ride Studio isn\'t connected yet. Open the <a href="guide/">setup guide</a>.');
     let cfg = null;
+    // Private maps (viewkey.js): only the Worker's /config says so.
     try { cfg = await getJson(`${API}/config`); } catch (e) { /* offline with nothing saved yet */ }
-    if (cfg?.private && !net.offline && window.trackerUnlock) await window.trackerUnlock(cfg);
+    if (cfg?.private && !net.offline && !net.savedOnly && window.trackerUnlock) await window.trackerUnlock(cfg);
+    // The ride on screen is almost surely the one: ask for it along with the
+    // list, not after it. The answers are used below if it still is.
+    const ahead = {};
+    if (S.ride && !net.savedOnly && !net.offline) {
+      const u = `${API}/rides/${encodeURIComponent(S.ride.id)}`;
+      ahead[u] = getJson(u);
+      if (S.ride.status === "live") ahead[`${u}/track`] = getJson(`${u}/track`);
+      Object.values(ahead).forEach((p) => p.catch(() => {}));
+    }
+    const ask = (u) => ahead[u] || getJson(u);
     let rides;
     try { rides = await getJson(`${API}/rides`); } catch (e) {
+      if (net.savedOnly || net.shown) throw e;
       return empty(net.offline ? "No signal, and nothing saved on this phone yet. Open Ride Studio once with signal and it keeps the ride for offline use." : `Couldn't load your rides (${esc(e.message)}).`);
     }
+    if (!rides.length && net.savedOnly) throw new Error("no rides saved");
     if (!rides.length) return empty('No rides yet. Make one in the <a href="routes.html">Workshop</a>: + New ride.');
     const st = (r) => (r.archived ? "archived" : r.startUtc && Date.parse(r.startUtc) <= Date.now() ? "live" : "planned");
     const want = new URLSearchParams(location.search).get("ride");
+    if (net.savedOnly && want && !rides.some((r) => r.id === want)) throw new Error("another ride is saved");
     const pick = rides.find((r) => r.id === want)
       || rides.find((r) => st(r) === "live")
       || rides.filter((r) => st(r) === "planned").sort((a, b) => String(a.startUtc || a.startDate || "9").localeCompare(String(b.startUtc || b.startDate || "9")))[0]
       || rides.slice().sort((a, b) => String(b.startUtc).localeCompare(String(a.startUtc)))[0];
-    const ride = await getJson(`${API}/rides/${encodeURIComponent(pick.id)}`);
+    const ride = await ask(`${API}/rides/${encodeURIComponent(pick.id)}`);
     ride.status = st(ride);
     const visible = (ride.routes || []).filter((r) => r.visible !== false && r.role !== "alt");
+    let track = null, trail = null;
+    // Together, not one after the other.
+    const tracks = ride.status === "planned" ? [] : [
+      ask(`${API}/rides/${ride.id}/track${ride.status === "archived" ? `?v=${ride.version}` : ""}`).then((t) => (track = t)).catch(() => {}), // none saved
+      ride.trailPoints > 0 && getJson(`${API}/rides/${ride.id}/trail?v=${ride.trailVersion || ride.version}`).then((t) => (trail = t)).catch(() => {}),
+    ];
     const routes = (await Promise.all(visible.map(async (r) => {
       try { return { meta: r, geo: await getJson(`${API}/rides/${ride.id}/routes/${r.id}?v=${r.version || ride.version}`) }; } catch (e) { return null; }
     }))).filter(Boolean);
-    let track = { features: [] }, trail = [];
-    if (ride.status !== "planned") {
-      try { track = await getJson(`${API}/rides/${ride.id}/track${ride.status === "archived" ? `?v=${ride.version}` : ""}`); } catch (e) { /* none saved */ }
-      if (ride.trailPoints > 0) try { trail = await getJson(`${API}/rides/${ride.id}/trail?v=${ride.trailVersion || ride.version}`); } catch (e) { /* none saved */ }
-    }
-    loadedAt = Date.now();
-    Object.assign(S, { cfg, ride, routes, track, trail });
+    await Promise.all(tracks);
+    // A first look with part of it missing would show wrong numbers: wait for the rest.
+    if (net.savedOnly && (routes.length < visible.length || (ride.status !== "planned" && (!track || (ride.trailPoints > 0 && !trail))))) throw new Error("not all saved");
+    if (!net.savedOnly) loadedAt = Date.now();
+    Object.assign(S, { cfg, ride, routes, track: track || { features: [] }, trail: trail || [] });
     compute();
     render();
+    net.shown = true;
+    if (net.savedOnly) return loadWeather({ savedOnly: true });
     if (!net.offline) ls.set(`studio.fresh.${ride.id}`, String(Date.now()));
     loadWeather();
     needsYou();
@@ -457,15 +671,44 @@
   // ---------- render ----------
   function empty(html) {
     $("ride-name").textContent = "Ride Studio";
-    $("cards").innerHTML = `<div class="empty">${html}</div>`;
+    paint(`<div class="empty">${html}</div>`);
+  }
+
+  // Puts the cards on the page. The same as what's there: nothing moves.
+  // Otherwise little maps that haven't changed are kept, and so is the
+  // thoughts card, where the rider may be typing.
+  let painted = null;
+  function paint(html) {
+    const box = $("cards");
+    if (html === painted) return;
+    painted = html;
+    const fresh = document.createElement("div");
+    fresh.innerHTML = html;
+    const drawn = new Map([...box.querySelectorAll(".has-map[data-minimap]")].map((b) => [b.dataset.minimap, b]));
+    fresh.querySelectorAll("[data-minimap]").forEach((b) => {
+      const old = drawn.get(b.dataset.minimap);
+      if (old) { drawn.delete(b.dataset.minimap); b.replaceWith(old); }
+    });
+    const needs = $("needs"), slot = fresh.querySelector("#needs");
+    if (needs?.childElementCount && slot && !net.offline) slot.replaceWith(needs); // until it's checked again
+    const mine = TH.card?.parentElement === box ? TH.card : null;
+    [...box.children].forEach((c) => c !== mine && c.remove());
+    const parts = [...fresh.children];
+    if (mine) { mine.before(parts.shift()); mine.after(...parts); } else box.append(...parts);
   }
 
   function setNet() {
     const el = $("net");
     el.hidden = false;
-    if (net.offline) {
-      const t = net.savedAt ? `saved data from ${clock(net.savedAt, Intl.DateTimeFormat().resolvedOptions().timeZone)}${Date.now() - net.savedAt > 20 * 3600e3 ? ` ${new Date(net.savedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}` : "saved data";
+    markLinks();
+    const at = net.savedAt ? `${clock(net.savedAt, Intl.DateTimeFormat().resolvedOptions().timeZone)}${Date.now() - net.savedAt > 20 * 3600e3 ? ` ${new Date(net.savedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}` : "";
+    if (net.savedOnly) {
+      el.className = "net wait";
+      el.textContent = `Saved${at ? ` at ${at}` : ""} · checking for news`;
+    } else if (net.offline || net.failed) {
+      const t = at ? `saved data from ${at}` : "saved data";
       el.className = "net off";
+      if (!net.offline) return void (el.textContent = `Couldn't update · ${t}`);
       el.textContent = `Offline · ${t}${S.phone ? ", position from your phone" : ""}`;
     } else {
       el.className = "net";
@@ -480,14 +723,14 @@
     setNet();
     if (!S.R) {
       $("ride-pill").hidden = true;
-      $("cards").innerHTML = `<div class="empty">This ride has no route yet. Add one in the <a href="routes.html">Workshop</a> and Send to Public Map.</div>`;
+      paint(`<div class="empty">This ride has no route yet. Add one in the <a href="routes.html">Workshop</a> and Send to Public Map.</div>`);
       return;
     }
     if (ride.status === "live") renderLive();
     else if (ride.status === "planned") renderPlanned();
     else renderFinished();
     placeThoughts();
-    drawMiniMaps().catch(() => {});
+    drawMiniMaps().then(() => { if (!net.savedOnly) setTimeout(tidyPieces, 5000); }).catch(() => {});
     footer();
   }
 
@@ -533,11 +776,11 @@
     if (rest) {
       t += `<div class="note"><b>Rest day.</b>${more ? " Tomorrow starts from here." : ""} Your map shows it too. If you ride more than ${fmtD(window.Progress.RIDING_DAY_M, true)}, today counts as a riding day again.</div>`;
     } else if (over) {
-      t += `<div class="note">Done for today, stopped at ${clock(over.t, S.tz)}.${more && next === now ? " Tomorrow starts from here." : ""}${end ? "" : " Set a daily plan in Base Camp to see where tomorrow ends, and a finish date."}</div>`;
+      t += `<div class="note">Done for today, stopped at ${clock(over.t, S.tz)}.${more && next === now ? " Tomorrow starts from here." : ""}${end ? "" : ` ${SET_PLAN} to see where tomorrow ends, and a finish date.`}</div>`;
     } else if (end) {
       const left = end.m - now;
       t += `<div class="note">${planText(plan)}${left > 300 ? ` About ${fmtD(left)} left in today's plan.` : ""}</div>`;
-    } else t += `<div class="note">Set a daily plan in Base Camp to see where today and tomorrow end, and a finish date.</div>`;
+    } else t += `<div class="note">${SET_PLAN} to see where today and tomorrow end, and a finish date.</div>`;
     out.push(t + "</a>");
 
     // ----- Tomorrow at a glance -----
@@ -552,7 +795,7 @@
 
     // ----- Needs you (signed in only) -----
     out.push(`<div id="needs"></div>`);
-    $("cards").innerHTML = out.join("");
+    paint(out.join(""));
   }
 
   // Tomorrow / Day 1: map, numbers, profile, weather at both ends, sun.
@@ -588,7 +831,7 @@
     if (hasPlan(plan)) out.push(dayCard("Day 1 at a glance", startKey ? keyLabel(startKey) : "", 0, dayEnd(R, plan, 0), startKey || Geo.dateKey(Date.now(), S.tz), "wx-day1"));
     out.push(rideCard(0, 1, null));
     out.push(`<div id="needs"></div>`);
-    $("cards").innerHTML = out.join("");
+    paint(out.join(""));
   }
 
   function renderFinished() {
@@ -599,7 +842,7 @@
     stats.forEach((s) => (list += `<div class="dayrow"><i style="background:${s.color}"></i><b>Day ${s.n}</b><span class="bar" style="background:${s.color};width:${Math.max(4, (s.meters / maxM) * 100).toFixed(0)}%"></span><span class="d">${fmtD(s.meters, true)}</span><span class="c">↑ ${fmtE(s.up)}</span></div>`));
     list += "</section>";
     const c = finishedCard();
-    $("cards").innerHTML = list + c + `<div id="needs"></div>`;
+    paint(list + c + `<div id="needs"></div>`);
   }
 
   // ---------- weather into the cards ----------
@@ -625,24 +868,69 @@
     return last ? { lon: last.geometry.coordinates[0], lat: last.geometry.coordinates[1], words: "where you last pinged" } : null;
   }
 
+  // The weather card, the same as the live map's, opened from a card's weather
+  // box. Drawn from the forecast the box shows, so it opens without signal too.
+  const wxCards = {}; // box id → { title, sub, draw(box, at), at }
+  let wxDlg = null;
+  function drawWx(id) {
+    const c = wxCards[id];
+    wxDlg.dataset.wx = id;
+    wxDlg.querySelector("h2").innerHTML = `${c.title}<small>${esc(c.sub)}</small>`;
+    c.draw(wxDlg.querySelector(".wx-card"), c.at);
+  }
+  function openWx(id) {
+    if (!wxDlg) {
+      wxDlg = document.createElement("dialog");
+      wxDlg.className = "wx-dlg";
+      wxDlg.setAttribute("aria-labelledby", "wx-h");
+      wxDlg.innerHTML = '<header><h2 id="wx-h"></h2><button type="button" class="x" aria-label="Close weather">×</button></header><div class="wx-card"></div>';
+      wxDlg.addEventListener("click", (e) => { if (e.target === wxDlg || e.target.closest(".x")) wxDlg.close(); });
+      document.body.appendChild(wxDlg);
+    }
+    drawWx(id);
+    if (!wxDlg.open) wxDlg.showModal();
+    wxDlg.scrollTop = 0;
+  }
+
   let wxTurn = 0; // only the newest load may write to the cards
   // force: try the network even when the page is showing saved data.
   // gpsError: why the refresh circle couldn't get the phone's position.
-  async function loadWeather({ force = false, gpsError = "" } = {}) {
+  // savedOnly: just the last forecast, while the page is still checking for news.
+  async function loadWeather({ force = false, gpsError = "", savedOnly = false } = {}) {
     const turn = ++wxTurn;
+    // The last forecast at once, then the new one.
+    if (!force && !savedOnly && !net.offline) await fillWeather(turn, { savedOnly: true });
+    await fillWeather(turn, { force, gpsError, savedOnly });
+  }
+  async function fillWeather(turn, { force = false, gpsError = "", savedOnly = false }) {
     const { R, ride, todayKey } = S;
+    if (!R) return;
     const plan = ride.dayPlan;
-    const asOf = () => (wxSavedAt.t ? `Forecast as of ${clock(wxSavedAt.t, Intl.DateTimeFormat().resolvedOptions().timeZone)} (needs signal to update)` : null);
-    const put = (id, html) => { const el = $(id); if (el && turn === wxTurn) el.innerHTML = html; };
+    const asOf = () => (wxSavedAt.t ? `Forecast as of ${clock(wxSavedAt.t, Intl.DateTimeFormat().resolvedOptions().timeZone)} (${savedOnly ? "updating" : "needs signal to update"})` : null);
+    // card: what tapping the box opens, if the forecast has enough in it.
+    const put = (id, html, card = null) => {
+      const el = $(id);
+      if (!el || turn !== wxTurn || (savedOnly && !wxSavedAt.t)) return; // nothing saved: "Loading…" stays
+      if (savedOnly && el.dataset.at >= wxSavedAt.t) return; // that one, or a newer one, is showing
+      const at = wxSavedAt.t || Date.now();
+      el.innerHTML = html;
+      el.dataset.at = at;
+      if (card) wxCards[id] = { ...card, at }; else delete wxCards[id];
+      el.closest(".wx").classList.toggle("opens", !!card);
+      const row = card && el.querySelector(".wx-row");
+      if (row) { row.dataset.wx = id; row.setAttribute("role", "button"); row.tabIndex = 0; }
+      markLinks();
+      if (wxDlg?.open && wxDlg.dataset.wx === id && card) drawWx(id);
+    };
     const noWx = (id) => put(id, `<div class="wx-row"><span class="wx-ic">🌡️</span><div><b>No forecast saved</b><small>Needs signal; open Ride Studio with signal to keep one</small></div></div>`);
     if (ride.status === "live") {
       const here = weatherPlace();
-      const say = (icon, title, small) => put("wx-today", `<div class="wx-row"><span class="wx-ic">${icon}</span><div><b>${title}</b><small>${small}</small></div></div>`);
+      const say = (icon, title, small, more = "", card = null) => put("wx-today", `<div class="wx-row"><span class="wx-ic">${icon}</span><div><b>${title}</b><small>${small}</small></div></div>${more}`, card);
       if (here) {
-        const w = (await weather([here], { current: "temperature_2m,weather_code,wind_speed_10m,wind_direction_10m", daily: "temperature_2m_max,temperature_2m_min", forecast_days: "1" }, "wx-today", force))?.[0];
+        const w = (await weather([here], WX.VARS.now, "wx-today", force, savedOnly))?.[0];
         if (w?.current) {
           const [label, icon] = wmo(w.current.weather_code);
-          say(icon, `${tC(w.current.temperature_2m)} · ${label.toLowerCase()}`, (asOf() || `Wind ${wind(w.current.wind_speed_10m)} from the ${from(w.current.wind_direction_10m)}, ${here.words}`) + (gpsError ? `. ${gpsError}` : ""));
+          say(icon, `${tC(w.current.temperature_2m)} · ${label.toLowerCase()}`, (asOf() || `Wind ${wind(w.current.wind_speed_10m)} from the ${from(w.current.wind_direction_10m)}, ${here.words}`) + (gpsError ? `. ${gpsError}` : ""), localLink(here, w), WX.canNow(w) && { title: "Today's weather", sub: here.words, draw: (box, at) => WX.now(box, w, { at, stopped: !!liveDay().over, from: Date.now() }) });
         } else say("🌡️", "No forecast saved", "Needs signal; tap the circle when you have some");
       } else say("🌡️", "No weather yet", gpsError || "Tap the circle for the weather where you are");
     }
@@ -660,7 +948,8 @@
     }
     const m1 = dayEnd(R, plan, m0).m;
     const a = pointAt(R, m0), b = pointAt(R, m1);
-    const ws = await weather([a, b], { hourly: "temperature_2m,wind_speed_10m,wind_direction_10m", daily: "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max", forecast_days: "16" }, id, force);
+    const ws = await weather([a, b], { ...WX.VARS.day, forecast_days: "16" }, id, force, savedOnly);
+    if (savedOnly && !(ws?.length === 2 && ws.every((w) => w.daily?.time?.includes(key)))) return;
     if (!ws || ws.length < 2) return noWx(id);
     const di = (w) => (w.daily?.time || []).indexOf(key);
     const [wa, wb] = ws, ia = di(wa), ib = di(wb);
@@ -673,8 +962,13 @@
     const am = at(wa, 8), pm = at(wb, 15);
     const wtxt = (h) => (h.ws < 5 ? "calm" : `${from(h.wd)} ${wind(h.ws)}`);
     const where2 = (m) => `${U.distUnit() === "mi" ? "mile" : "km"} ${numD(m)}`;
+    const morning = `Morning, ${where2(m0)}`, afternoon = `Afternoon, ${where2(m1)}`;
+    const card = am && pm && ws.every(WX.canDay) && {
+      title: id === "wx-day1" ? "Day 1's weather" : "Tomorrow's weather", sub: keyLabel(key),
+      draw: (box, at) => WX.day(box, key, [{ title: morning, forecast: wa, ride: [7, 12], show: [5, 12] }, { title: afternoon, forecast: wb, ride: [13, 18], show: [13, 23] }], { at }),
+    };
     put(id, `<div class="wx-row"><span class="wx-ic">${icon}</span><div><b>${tDeg(lo)}–${tC(hi)} · ${label.toLowerCase()}</b><small>${rain}% chance of rain${asOf() ? ` · ${asOf()}` : ""}</small></div></div>`
-      + (am && pm ? `<div class="wx-ends"><div><span>Morning, ${where2(m0)}</span><b>${tC(am.t)}, ${wtxt(am)}</b></div><div><span>Afternoon, ${where2(m1)}</span><b>${tC(pm.t)}, ${wtxt(pm)}</b></div></div>` : ""));
+      + (am && pm ? `<div class="wx-ends"><div><span>${morning}</span><b>${tC(am.t)}, ${wtxt(am)}</b></div><div><span>${afternoon}</span><b>${tC(pm.t)}, ${wtxt(pm)}</b></div></div>` : "") + localLink(a, wa), card);
   }
 
   // ---------- your thoughts on the day (signed in on this phone) ----------
@@ -706,7 +1000,7 @@
     const id = S.ride.id, first = $("cards").firstElementChild;
     if (!first || S.ride.status === "planned" || !ls.get("admin.pw")) return;
     if (TH.ride !== id) Object.assign(TH, { ride: id, card: null, data: null, at: 0 });
-    if (TH.card) first.after(TH.card);
+    if (TH.card && first.nextElementSibling !== TH.card) first.after(TH.card);
     const draw = (data) => {
       if (TH.ride !== id || !data?.messages) return;
       if (TH.card) { // the same card with newer words
@@ -727,7 +1021,7 @@
     };
     const saved = () => { try { return JSON.parse(ls.get(`studio.thoughts.${id}`) || "null"); } catch (e) { return null; } };
     if (!TH.card) draw(saved());
-    if (net.offline || Date.now() - TH.at < 30000) return;
+    if (net.offline || net.savedOnly || Date.now() - TH.at < 30000) return;
     TH.at = Date.now();
     // A Worker without messages answers 404: no card.
     fetch(`${API}/rides/${encodeURIComponent(id)}/social`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) { draw(d); if (TH.data) keepThoughts(); } }).catch(() => {});
@@ -741,8 +1035,8 @@
     const auth = { Authorization: `Bearer ${pw}` };
     const get = (u, h) => fetch(u, { headers: h, cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const repo = /\.github\.io$/i.test(location.hostname) ? `${location.hostname.split(".")[0]}/${location.pathname.split("/").filter(Boolean)[0] || ""}` : "";
-    const [at, mine, latest, maps] = await Promise.all([
-      get(`${API}/admin/autotrack`, auth), get("version.json"), get(KIT_RELEASE), get(`${API}/admin/build-maps?repo=${encodeURIComponent(repo)}`, auth),
+    const [at, mine, latest, keys] = await Promise.all([
+      get(`${API}/admin/autotrack`, auth), get("version.json"), get(KIT_RELEASE), KeyDates.load({ api: API, pw, repo }),
     ]);
     const items = [];
     // Straight to the ride's "Days and recorded tracks" in Base Camp, which adds them.
@@ -754,10 +1048,7 @@
     });
     const newer = (x, y) => { const a = String(x).split(".").map(Number), b = String(y).split(".").map(Number); for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); return false; };
     if (mine && latest && newer(latest.version, mine.version)) items.push([`Update available: version ${latest.version}`, "Open Base Camp ›", "admin.html"]);
-    if (maps?.tokenExpires) {
-      const left = Math.ceil((Date.parse(maps.tokenExpires) - Date.now()) / 86400000);
-      if (left <= 30) items.push([left > 0 ? `GitHub token expires in ${left} day${left === 1 ? "" : "s"}` : "GitHub token has expired", "Open Base Camp ›", "admin.html"]);
-    }
+    KeyDates.due(keys).forEach((x) => items.push([x.text, "How to renew ›", x.link]));
     box.outerHTML = items.length
       ? `<section class="card needs" id="needs"><h2>Needs you</h2>${items.map(([t, act, href]) => `<a href="${href}"><span>${esc(t)}</span><b>${act}</b></a>`).join("")}</section>`
       : `<div class="allgood" id="needs"><b>Needs you</b><span>Nothing right now · updates, recorded rides and keys checked just now</span></div>`;
@@ -770,6 +1061,7 @@
     if (!f) { f = document.createElement("p"); f.id = "studio-ver"; f.className = "ver"; $("home").appendChild(f); }
     if (versionText == null) {
       versionText = "";
+      f.textContent = ls.get("studio.ver") || "Ride Studio";
       try { const v = await (await fetch("version.json", { cache: "no-cache" })).json(); versionText = v.version ? `Ride Studio ${v.version}` : ""; } catch (e) { /* offline the first time, or no version file */ }
       if (versionText) ls.set("studio.ver", versionText); else versionText = ls.get("studio.ver");
     }
@@ -794,6 +1086,16 @@
   }
   document.addEventListener("click", (e) => { if (e.target.closest("#btn-gps")) { e.preventDefault(); e.stopPropagation(); phoneGps(true); } }, true);
 
+  // "Set a daily plan": straight to it, in the ride's settings.
+  const toPlan = (e) => {
+    if (!e.target.closest?.(".to-plan") || (e.type === "keydown" && e.key !== "Enter")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    location.href = `admin.html?to=plan${S.ride ? `#ride=${encodeURIComponent(S.ride.id)}` : ""}`;
+  };
+  document.addEventListener("click", toPlan, true);
+  document.addEventListener("keydown", toPlan, true);
+
   // ---------- the weather card's refresh circle ----------
   let wxBusy = false;
   async function refreshWeather() {
@@ -815,6 +1117,23 @@
   }
   // Capture phase: the circle sits inside a card that's a link.
   document.addEventListener("click", (e) => { if (e.target.closest("#btn-wx")) { e.preventDefault(); e.stopPropagation(); refreshWeather(); } }, true);
+
+  // The rest of the weather box (not its circle or "?"): the weather card, or the
+  // local service on its own line. Inside a card that's a link too, so also in
+  // the capture phase.
+  const tapWx = (e) => {
+    if ((e.type === "keydown" && e.key !== "Enter" && e.key !== " ") || !e.target.closest || e.target.closest("#btn-wx, .qa-wrap")) return;
+    const out = hasSignal() && e.target.closest("[data-out]");
+    const id = !out && e.target.closest(".wx")?.querySelector("[data-wx]")?.dataset.wx;
+    if (!out && !wxCards[id]) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (out) window.open(out.dataset.out, "_blank", "noopener"); else openWx(id);
+  };
+  document.addEventListener("click", tapWx, true);
+  document.addEventListener("keydown", tapWx, true);
+  window.addEventListener("online", markLinks);
+  window.addEventListener("offline", markLinks);
 
   // ---------- today's square: rest day or riding day ----------
   let restDlg = null;
@@ -868,8 +1187,18 @@
   document.addEventListener("click", (e) => { if (e.target.closest("#btn-today")) { e.preventDefault(); e.stopPropagation(); askRest(); } }, true);
 
   // ---------- go ----------
+  // The ride as saved on this phone, then the news.
   async function start() {
-    try { await load(); } catch (e) { console.error(e); empty(`Something went wrong loading your ride (${esc(e.message)}).`); }
+    net.savedOnly = true;
+    try { await load(); } catch (e) { /* nothing saved yet, or not all of it */ }
+    net.savedOnly = false;
+    const savedAt = net.savedAt;
+    net.savedAt = 0;
+    try { await load(); } catch (e) {
+      console.error(e);
+      if (!net.shown) empty(`Something went wrong loading your ride (${esc(e.message)}).`);
+      else { net.failed = true; net.savedAt = savedAt; setNet(); net.failed = false; needsYou(); }
+    }
     // Shown from saved data: keep trying, and swap in fresh data when it comes.
     if (net.offline) retry();
   }
@@ -890,11 +1219,63 @@
   window.addEventListener("online", () => net.offline && retry());
   document.addEventListener("tracker:units-changed", () => S.R && (render(), loadWeather(), needsYou()));
   // A live ride: quietly refresh every 5 minutes while the page is open.
-  setInterval(() => { if (document.visibilityState === "visible" && S.ride?.status === "live" && !net.offline && !writing()) load().catch(() => {}); }, 5 * 60 * 1000);
+  setInterval(() => { if (document.visibilityState === "visible" && S.ride?.status === "live" && !net.offline && !writing()) load().catch(() => {}).then(() => net.offline && retry()); }, 5 * 60 * 1000);
   // Coming back to the page (or the app) refreshes it too, if it's been a while.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && S.ride?.status === "live" && !net.offline && !writing() && Date.now() - loadedAt > 60000) load().catch(() => {});
   });
+  // ---------- a newer Ride Studio has arrived (sw-app.js) ----------
+  // This page opened from its saved copy. The message comes once the newer page
+  // and all its files are saved, and lists them: the same as this one's, and
+  // there's nothing to say. A tap opens the newer one, which then says so.
+  const FILES = "studio.files", TAPPED = "studio.update-tapped";
+  // Asked when needed: the page's last scripts come after this one.
+  const myFiles = () => [...document.querySelectorAll("script[src], link[rel=stylesheet]")].map((x) => x.src || x.href).filter((u) => u.startsWith(location.origin));
+  const tapped = { // for this tab only, and only until it has opened again
+    set(on) { try { if (on) sessionStorage.setItem(TAPPED, "1"); else sessionStorage.removeItem(TAPPED); } catch (e) { /* private mode */ } },
+    get() { try { return !!sessionStorage.getItem(TAPPED); } catch (e) { return false; } },
+  };
+  function updateNote(text, act) {
+    let b = $("studio-new");
+    if (!b) { b = document.createElement("button"); b.id = "studio-new"; b.type = "button"; $("net").after(b); }
+    b.className = act ? "" : "says";
+    b.disabled = !act;
+    b.textContent = text;
+    b.onclick = act || null;
+    return b;
+  }
+  function openUpdate() {
+    updateNote("Loading the update…");
+    tapped.set(true);
+    setTimeout(() => { tapped.set(false); updateNote("The update couldn't load. Tap here to try again.", openUpdate); }, 15000); // still this page
+    location.reload();
+  }
+  let fileFailed = false;
+  window.addEventListener("error", (e) => { if (e.target.tagName === "SCRIPT" && e.target.src.startsWith(location.origin)) fileFailed = true; }, true);
+  // Everything has loaded: is this another Ride Studio than last time?
+  function afterUpdate() {
+    const asked = tapped.get(), now = myFiles().join(" "), before = ls.get(FILES);
+    tapped.set(false);
+    if (fileFailed || (asked && now === before)) {
+      if (asked) updateNote("The update couldn't load. Tap here to try again.", openUpdate);
+      return;
+    }
+    ls.set(FILES, now);
+    // No list from last time, but used before: that was a version without this note.
+    if (now === before || !(before || usedBefore)) return;
+    const b = updateNote("✅ Ride Studio is up to date");
+    setTimeout(() => { if (b.classList.contains("says")) b.remove(); }, 10000);
+  }
+  const usedBefore = !!ls.get("studio.ver");
+  if (document.readyState === "complete") afterUpdate(); else window.addEventListener("load", afterUpdate, { once: true });
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (e) => {
+      if (e.data?.type !== "studio-updated" || e.data.files.every((u) => myFiles().includes(u))) return;
+      const b = $("studio-new");
+      if (!b || b.classList.contains("says") && !tapped.get()) updateNote("Ride Studio has an update. Tap here to load it.", openUpdate);
+    });
+    navigator.serviceWorker.startMessages();
+  }
   window.__studio = S; // for debugging
   window.__studioMaps = MAPS;
   start();

@@ -5,8 +5,8 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>One-tap maps and updates · Ride Studio guide</title>
-<link rel="stylesheet" href="../css/setup.css?v=202612210400" />
-<link rel="stylesheet" href="../css/guide.css?v=202612310500" />
+<link rel="stylesheet" href="../css/setup.css?v=202612312350" />
+<link rel="stylesheet" href="../css/guide.css?v=202612312350" />
 <link rel="manifest" href="../app.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
 <link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
@@ -18,12 +18,48 @@
 <div class="g-shell">
   <aside class="g-side" id="g-side"></aside>
   <main class="guide g-main">
-    <p class="g-crumb">Setup · step 7</p>
-    <h1><span class="n">7</span> One-tap maps and updates</h1>
+    <p class="g-crumb">Recommended</p>
+    <h1>One-tap maps and updates</h1>
     <section class="step">
-      <p>With this, <b>Base Camp</b> updates everything with one tap, and the planner's <b>Build maps now</b> starts by itself. Allow about 15 minutes, once; a phone works too.</p>
-      <p><b>You can <a href="first-ride.html">skip this for now</a>, but we highly recommend it. It makes future updates and changes simple, especially while you're on the road.</b></p>
-      <p>If you skip it, come back any time. Until then those buttons send you to GitHub, and you paste new Worker code into Cloudflare yourself.</p>
+      <p><b>Did GitHub finish your setup (<a href="connect.html">step 5</a>)? Then you already have one-tap updates, and there's nothing to do here.</b></p>
+      <p>Set up by hand, or before step 5 did it? Now and then there's a new version of Ride Studio. Here's how an update goes each way. Pick one to see its steps.</p>
+      <div class="choice">
+        <div class="opt"><input type="radio" name="updhow" value="tap" id="upd-tap" checked />
+          <div><label for="upd-tap"><b>One tap</b> (recommended)</label>
+            <ul>
+              <li>Base Camp says <b>Update available</b>. Tap <b>Update</b>.</li>
+              <li>Leave the page open for 2 or 3 minutes, then reload.</li>
+              <li><b>Basically, a little more work now, and a lot less later.</b></li>
+            </ul>
+            <p class="hint">Works from your phone, even in the middle of a ride. About 15 minutes to set up, once, and two keys to renew once a year. The planner's <b>Build maps now</b> is one tap too.</p></div></div>
+        <div class="opt"><input type="radio" name="updhow" value="hand" id="upd-hand" />
+          <div><label for="upd-hand"><b>By hand</b></label>
+            <ul>
+              <li>Base Camp says <b>Update available</b>. Tap <b>Update</b>, and it gives you a link to GitHub.</li>
+              <li>On GitHub, start the update, wait about 2 minutes, then reload Base Camp.</li>
+              <li>If the Worker's code changed too, on a computer, copy the new Worker code (from GitHub) and paste it into Cloudflare, then deploy it.</li>
+              <li>Back in Base Camp, check that it worked.</li>
+              <li><b>Basically, a little less work now, and a lot more later.</b></li>
+            </ul>
+            <p class="hint">Nothing to set up. About 5 minutes for each update, and about 5 more at a computer when the Worker's code changed. That isn't every update.</p></div></div>
+      </div>
+
+      <div class="up-hand">
+        <h2>Each time there's an update</h2>
+        <p>Nothing to do now. When Base Camp says <b>Update available</b>:</p>
+        <ol>
+          <li>In <a class="bc" href="../admin.html">Base Camp</a>, tap <b>Update</b>, then the link to GitHub. It opens <a data-gh="actions/workflows/update.yml" href="https://github.com/" target="_blank" rel="noopener"><b>Get Ride Studio updates</b></a>.</li>
+          <li>Tap <b>Run workflow</b>, then the green <b>Run workflow</b> in the box that opens. Wait for the green check mark (you may need to refresh).</li>
+          <li>Wait another minute, then reload Base Camp. If it says <b>✅ Up to date</b> under <b>Tools and settings</b>, you're done.</li>
+          <li>If it says <b>One more step to finish the update</b>, the Worker's code changed. On a computer, open <a data-gh="blob/main/worker/worker.js" href="https://github.com/" target="_blank" rel="noopener"><b>the new Worker code</b></a> in your copy on GitHub, and click the copy button above the code. (Base Camp has a <b>Copy the new Worker code</b> button too, under <b>Or just paste the code this time</b>. It's the same code.)</li>
+          <li>In <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Cloudflare</a>, open your Worker → <b>Edit code</b>. Select all the old code, paste the new code over it, then <b>Deploy</b>.</li>
+          <li>Back in Base Camp, open <b>Or just paste the code this time</b> and tap <b>Check</b>.</li>
+        </ol>
+        <p>Until you do the Worker's part, everything works as before, without the features that need it. The planner's <b>Build maps now</b> also sends you to GitHub.</p>
+        <p>You can come back and set up one-tap updates any time.</p>
+      </div>
+
+      <div class="up-tap">
       <p class="aside"><b>Paste each thing before you copy the next one.</b> A new copy replaces the last, and both keys below are shown only once. The steps are in the order that keeps them safe.</p>
 
       <details id="update" style="margin:14px 0 20px"><summary><b>Already using Ride Studio?</b> Your order to finish this update</summary>
@@ -49,7 +85,7 @@
         <li><b>Token name:</b> <span class="copyline"><code>Ride Studio</code><button class="copy" data-copy="Ride Studio">Copy</button></span><br /><b>Expiration:</b> up to a year (Base Camp reminds you 30 days before). <b>Repository access:</b> <b>Only select repositories</b> → your Ride Studio copy.</li>
         <li><b>Permissions</b> → <b>Repository permissions</b> → <b>Actions</b>: <b>Read and write</b>. Nothing else.</li>
         <li><b>Generate token</b>, then copy it.</li>
-        <li>In <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Cloudflare</a>: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>. <b>Paste the token into the Value box first</b>, and tick <b>Secret</b> (<a href="worker.html#secret-pic">picture</a>).</li>
+        <li>In <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Cloudflare</a>: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <b>+ Add Variable</b>. <b>Paste the token into the Value box first</b>, and tick <b>Secret</b> (<a href="by-hand.html#secret-pic">picture</a>).</li>
         <li>Now copy the name, and paste it into the Variable name box: <span class="copyline"><code>GITHUB_TOKEN</code><button class="copy" data-copy="GITHUB_TOKEN">Copy</button></span>. Then <b>Deploy</b>.</li>
       </ol>
       </details>
@@ -63,10 +99,10 @@
         <li>In the list below it, find <b>Individual Workers</b> and choose <b>Editor</b>.</li>
         <li><b>Token expiration:</b> <b>1 year</b>. Leave <b>Client IP address filtering</b> empty.</li>
         <li><b>Review token</b> → <b>Create token</b>, then copy the key. Leave that page open until the key is saved in the next step.</li>
-        <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a> in your copy on GitHub. <b>Paste the key into the Secret box first.</b></li>
+        <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a> in your copy on GitHub. On a phone, scroll to the bottom of the page for the <b>Name</b> and <b>Secret</b> boxes. <b>Paste the key into the Secret box first.</b></li>
         <li>Now copy the name, paste it into the Name box, and tap <b>Add secret</b>: <span class="copyline"><code>CLOUDFLARE_API_TOKEN</code><button class="copy" data-copy="CLOUDFLARE_API_TOKEN">Copy</button></span></li>
         <li>In Cloudflare, open <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>Workers &amp; Pages</b></a> and copy the <b>Account ID</b> (under Account Details).</li>
-        <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a> again. Paste the ID into the Secret box first.</li>
+        <li>Open <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>New repository secret</b></a> again. On a phone, scroll to the bottom of the page for the <b>Name</b> and <b>Secret</b> boxes. Paste the ID into the Secret box first.</li>
         <li>Then copy the name, paste it into the Name box, and tap <b>Add secret</b>: <span class="copyline"><code>CLOUDFLARE_ACCOUNT_ID</code><button class="copy" data-copy="CLOUDFLARE_ACCOUNT_ID">Copy</button></span></li>
       </ol>
 
@@ -89,10 +125,11 @@
         <ul id="checks-token" class="checks"></ul>
         <p class="ok g-done" id="done-s7" hidden>✓ One-tap updates are ready. Next: <a href="first-ride.html">your first ride</a>. Already riding? Back to <a class="bc" href="../admin.html">Base Camp</a>.</p>
       </div>
-      <h2>Once a year</h2>
-      <p>Both run out after a year; your map and rides carry on as normal. For the GitHub token, Base Camp reminds you. For the Cloudflare key, put a reminder in your calendar: when it runs out, an update stops with a message and changes nothing. Make a new key (Part B, steps 1 to 6), then in your copy on GitHub: <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → the pencil beside <b>CLOUDFLARE_API_TOKEN</b>, paste it and save.</p>
+      <h2 id="yearly">Once a year</h2>
+      <p>Both run out after a year; your map and rides carry on as normal. Ride Studio reminds you about the GitHub token by itself, and about the Cloudflare key once you <a href="how-to.html#cloudflare-key">save its end date</a>. How to has the steps: <a href="how-to.html#github-key">renew the GitHub key</a> and <a href="how-to.html#cloudflare-key">renew the Cloudflare key</a>.</p>
+      </div>
 
-    <button class="ai" data-step="9">Ask an AI</button>
+    <button class="ask" type="button">Stuck? Ask Evan</button>
     </section>
     <nav class="g-next" id="g-next" aria-label="Back and next"></nav>
     <footer class="foot"><p>Nothing typed in this guide is sent anywhere except the checks in step 6, which ask your own Worker, Google, and Garmin or SPOT (or iCloud), and Check this step on this page, which asks your Worker and starts a check on GitHub. Your admin password is never stored here.</p></footer>
@@ -100,10 +137,10 @@
 </div>
 <div id="toast" class="toast" hidden></div>
 <script src="../settings.js"></script>
-<script src="../js/guide.js?v=202612310300"></script>
-<script src="../js/setup.js?v=202612310600"></script>
+<script src="../js/guide.js?v=202612312350"></script>
+<script src="../js/setup.js?v=202612312350"></script>
 <script src="../js/feedback.js?v=202612200946"></script>
-<script src="../js/app.js?v=202612310600"></script>
-<script src="../js/feedback-button.js?v=202612310300"></script>
+<script src="../js/app.js?v=202612312350"></script>
+<script src="../js/feedback-button.js?v=202612312350"></script>
 </body>
 </html>

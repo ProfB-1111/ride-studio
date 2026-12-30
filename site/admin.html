@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="robots" content="noindex" />
 <title>Base Camp · Ride Studio</title>
+<link rel="stylesheet" href="css/looks.css?v=202612312350" />
 <style>
   :root {
-    --bg: #14181a; --panel: #1d2326; --line: #2f383c; --text: #e7e9e5; --muted: #9aa4a8;
-    --accent: #c76b3e; --main: #3b82c4; --alt: #9cc3e6; --ok: #4caf6a; --bad: #e0675a;
+    /* from css/looks.css, which the How to steps use too */
+    --bg: var(--bc-bg); --panel: var(--bc-panel); --line: var(--bc-line); --text: var(--bc-text); --muted: var(--bc-muted);
+    --accent: #c76b3e; --main: var(--bc-main); --alt: var(--bc-alt); --ok: var(--bc-ok); --bad: var(--bc-bad);
     --font: "Helvetica Neue", Arial, sans-serif; --mono: "SFMono-Regular", Consolas, monospace;
   }
   * { box-sizing: border-box; min-width: 0; }
@@ -70,8 +72,12 @@
   .pill.live { background: var(--ok); color: #0b1a10; }
   .pill.planned { background: var(--main); color: #fff; }
   .pill.archived { background: var(--line); color: var(--muted); }
-  .token-note { border-color: #e0a43a; margin-bottom: 10px; }
-  .update-note { border-color: #4a7be0; margin-bottom: 10px; }
+  .banner.token-note { border-color: var(--bc-due); margin-bottom: 10px; }
+  .key-due + .key-due { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .key-due p { margin: 4px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; }
+  .key-due p > * { display: inline-flex; align-items: center; min-height: 40px; }
+  .key-due .back { font: inherit; padding: 0; color: var(--alt); text-decoration: underline; }
+  .banner.update-note { border-color: var(--strip-line); margin-bottom: 10px; }
   .update-note h3 { margin: 0 0 4px; font-size: 1rem; }
   .update-note ul, .update-note ol { margin: 6px 0; padding-left: 20px; }
   .update-note ol li { margin: 6px 0; }
@@ -113,21 +119,26 @@
   .muted { color: var(--muted); }
   details { margin-top: 10px; }
   summary { cursor: pointer; color: var(--muted); min-height: 40px; display: flex; align-items: center; }
-  .next-ride { border: 1px solid #3b5a8f; background: #17222e; border-radius: 12px; padding: 14px 16px; margin: 4px 0 6px; }
+  .next-ride { border: 1px solid #3b5a8f; background: #17222e; border-radius: 12px; padding: 14px 16px; margin: 18px 0 6px; scroll-margin-top: calc(12px + env(safe-area-inset-top, 0px)); }
   .next-ride h2 { margin: 0; color: var(--text); font-size: 1.05rem; }
   .next-ride .nr-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
   .nr-units { display: inline-flex; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
   .nr-units button { min-height: 34px; padding: 4px 12px; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 0.85rem; }
   .nr-units button.on { background: var(--main); color: #fff; }
-  .next-ride .nr-sub { color: var(--muted); font-size: 0.88rem; margin: 2px 0 10px; }
   .next-ride .nr-grid { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
   .next-ride .nr-grid > b { grid-column: 1 / -1; font-size: 0.9rem; font-weight: 600; margin-top: 6px; }
-  .next-ride .nr-grid span { color: var(--muted); font-size: 0.85rem; }
+  .next-ride .nr-grid > span { color: var(--muted); font-size: 0.85rem; }
   .next-ride .nr-grid input { min-height: 42px; padding: 8px 10px; }
+  .next-ride .nr-b { display: block; margin-top: 12px; color: var(--text); font-size: 0.9rem; font-weight: 600; }
+  .next-ride select { max-width: 280px; }
+  .edit-rides { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px 16px; margin: 4px 0 6px; border-color: var(--bc-blue-line); border-radius: 12px; background: var(--bc-blue); text-align: left; font-weight: 400; }
+  .edit-rides b, .edit-rides small { display: block; }
+  .edit-rides b { font-size: 1.05rem; }
+  .edit-rides small { margin-top: 2px; color: var(--muted); font-size: 0.88rem; }
+  .edit-rides i { color: var(--alt); font: 1.6rem/1 var(--font); }
   .next-ride .stepper { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
   .next-ride .stepper button { width: 44px; min-height: 40px; padding: 0; font-size: 1.2rem; }
   .next-ride .stepper output { min-width: 2ch; text-align: center; font-weight: 700; font-size: 1.1rem; }
-  .next-ride .nr-foot { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; }
   .rides-h { margin-top: 18px; }
   .bc-close { display: grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--muted); }
   .bc-close:hover, .bc-close:focus-visible { color: var(--text); border-color: #3d5660; outline: none; }
@@ -149,6 +160,15 @@
   .tool-list a small { color: var(--muted); font-size: 0.82rem; }
   #view-ride.is-new > :not(.back):not(h1):not(#ride-banner):not(#ride-form) { display: none; }
   #view-ride.is-new #ride-banner { color: var(--muted); font-size: 0.9rem; }
+  .tool-list:has(.acct-key) { overflow: visible; } /* the ? opens over the edge */
+  .tool-list:has(.acct-key) > a:first-child { border-radius: 11px 11px 0 0; }
+  .tool-list:has(.acct-key) > a:last-child { border-radius: 0 0 11px 11px; margin-bottom: 0; border-bottom: 0; }
+  .tool-list a:has(+ .acct-key:not(:empty)) { border-bottom: 0; padding-bottom: 2px; min-height: 0; margin-bottom: 0; }
+  .acct-key:not(:empty) { display: flex; align-items: center; min-height: 36px; padding: 0 14px 6px; border-bottom: 1px solid var(--line); font-size: 0.82rem; }
+  .acct-date { color: var(--text); }
+  .acct-date.soon { color: var(--bc-due); }
+  .acct-date.bad { color: var(--bad); }
+  .tool-list .acct-key a { display: inline; padding: 0; margin: 0; border: 0; color: var(--alt); text-decoration: underline; background: none; }
   .tool-list a:hover { background: #232b2e; }
   .tools-sub { margin: 20px 0 2px; font-size: 1rem; }
   .tools-hint { margin: 0; }
@@ -156,6 +176,9 @@
   .worker-update .row { margin: 12px 0 0; }
   .wu-state { font-weight: 700; font-size: 1.05rem; }
   .wu-state.ok { color: var(--ok); }
+  /* An update is ready: the same blue as the kit's "Update available" strip */
+  .wu-state.ready { color: var(--strip-text); }
+  .worker-update:has(.wu-state.ready:not([hidden])) { border-color: var(--strip-line); background: var(--strip); }
   .wu-state + #wu-msg:not([hidden]) { margin-top: 4px; }
   #wu-back { margin-top: 10px; font-size: 0.9rem; }
   #wu-back p { margin-top: 8px; }
@@ -184,7 +207,18 @@
   .so-name label { flex: 1; min-width: 180px; }
   .so-name input { margin-top: 4px; background: var(--bg); }
   .so-name .so-soft, .so-name b { align-self: center; }
-  .so-list { max-height: 420px; overflow-y: auto; }
+  .so-card .so-msg p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } /* all of it in the window */
+  .so-all { display: block; min-height: 40px; margin: 4px 0 -8px; padding: 0; border: 0; background: none; color: var(--alt); font: inherit; font-size: 0.92rem; text-decoration: underline; text-underline-offset: 2px; }
+  .so-window { box-sizing: border-box; width: min(640px, 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); border: 0; background: var(--panel); color: var(--text); }
+  .so-window[open] { display: flex; flex-direction: column; }
+  .so-window::backdrop { background: rgb(0 0 0 / 0.6); }
+  .so-window header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: max(14px, env(safe-area-inset-top)) 0 6px; }
+  .so-window h2 { margin: 0; font-size: 1.25rem; }
+  .so-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--bg); color: var(--text); }
+  .so-x svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  .so-window > p { flex: none; margin: 0 0 8px; }
+  .so-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .so-msg.gone { align-items: center; }
   .so-msg { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
   .so-msg:first-child { border-top: 0; }
   .so-msg > div { flex: 1; }
@@ -209,7 +243,7 @@
 .setup-notice { position: relative; z-index: 50; background: #fff3cd; color: #3b2f00; padding: 12px 16px; font: 15px/1.4 system-ui, sans-serif; border-bottom: 1px solid #e0c97a; }
 .setup-notice a { color: #1e4fb4; font-weight: 600; }
 </style>
-<link rel="stylesheet" href="css/social.css?v=202612310300" />
+<link rel="stylesheet" href="css/social.css?v=202612312350" />
 <link rel="manifest" href="app.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
 <link rel="apple-touch-icon" href="icons/rider-apple-180.png" />
@@ -241,8 +275,7 @@
     <div id="update-note" class="banner update-note" hidden></div>
     <div id="token-note" class="banner token-note" hidden></div>
     <div id="social-home"></div>
-    <section id="next-ride" class="next-ride" hidden></section>
-    <div id="ride-cards" hidden></div><button id="btn-new" type="button" hidden></button>
+    <button id="btn-edit-rides" class="edit-rides" type="button"><span><b>Edit rides</b><small>Daily plan, name, dates, photos, routes and recorded tracks</small></span><i aria-hidden="true">›</i></button>
     <div id="import-box"></div>
 
     <div class="privacy" id="privacy">
@@ -277,12 +310,10 @@
       </div>
       <div id="qr-big" hidden role="dialog" aria-label="QR code to follow my ride"><div class="qr-big-code"></div><p>Scan to follow my ride</p><p class="qr-big-hint">Tap anywhere to close</p></div>
       <nav class="tool-list" aria-label="Tools">
-        <a href="#" data-rs-install="rider" hidden><span>Install the Ride Studio app</span><small>Tabs for Studio, Map, Album, Plan, Workshop and Go (Base Camp is the gear on Studio)</small></a>
-        <a href="#" data-rs-install="plan" hidden><span>Install the Ride planner app</span><small>Just the planner, with its own icon: opens straight to it and works with no signal</small></a>
-        <a href="guide/album.html"><span>Set up a photo album</span><small>Google Drive or iCloud, step by step, with a check that your link works</small></a>
-        <a data-mapshare-link href="https://share.garmin.com/" target="_blank" rel="noopener"><span>Garmin MapShare ↗</span><small>Garmin's own page, the backup</small></a>
-        <a href="guide/change.html"><span>Switch a device or service</span><small>New GPS device (Garmin inReach or SPOT), a different map (free or Google), photos from Google Drive or iCloud, or finished rides from Garmin Connect or Ride with GPS. Shows only the steps to switch; your rides stay.</small></a>
-        <a href="guide/"><span>Help and setup guide</span><small>Every setup step, optional extras, updating, and what each page does, with Check my setup to test everything again</small></a>
+        <a href="guide/how-to.html"><span>How to</span><small>Update, renew a key, change a password, or switch your device, map or photos</small></a>
+        <a href="guide/"><span>Setup guide</span><small>The setup from the start, and what each page does</small></a>
+        <a href="#" data-rs-install="rider" hidden><span>Install the Ride Studio app</span><small>All of Ride Studio, with its own icon</small></a>
+        <a href="#" data-rs-install="plan" hidden><span>Install the Ride planner app</span><small>Only the planner. Works with no signal</small></a>
       </nav>
       <h3 class="tools-sub">Update</h3>
       <div id="worker-update" class="banner worker-update">
@@ -298,17 +329,28 @@
           <p id="wu-back-one" class="hint" hidden>First: <button id="wu-undo" type="button" class="small">Undo the Cloudflare part</button><br>If that fixed it, stop here.</p>
           <p class="hint"><span id="wu-back-then"></span><span id="wu-back-web"></span></p>
         </details>
+        <p class="hint"><a href="change-log.html">Change log</a></p>
       </div>
       <h3 class="tools-sub">Your accounts</h3>
       <p class="hint tools-hint">Where Ride Studio's parts live. Each opens on its own site.</p>
       <nav class="tool-list" aria-label="Your accounts">
+        <a data-mapshare-link href="https://share.garmin.com/" target="_blank" rel="noopener"><span>Garmin MapShare ↗</span><small>Garmin's own map of you</small></a>
         <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener"><span>Cloudflare ↗</span><small>Your Worker: its settings, secret keys and ride storage</small></a>
+        <div class="acct-key" data-key="cloudflare"></div>
         <a id="github-link" href="https://github.com/" target="_blank" rel="noopener"><span>GitHub ↗</span><small>Your Ride Studio's website files, settings.js and offline map builds</small></a>
+        <div class="acct-key" data-key="github"></div>
         <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener"><span>Google Cloud ↗</span><small>Your Google key, only if you use Google maps or Drive photos</small></a>
       </nav>
       <p class="hint">Send feedback: <span class="feedback-links"></span></p>
       <p class="hint"><span id="kit-version"></span> <button id="btn-logout" class="back" type="button" style="font:inherit;color:var(--alt);text-decoration:underline">Sign out</button></p>
     </section>
+  </section>
+
+  <!-- Every ride, to pick the one to edit -->
+  <section id="view-rides" hidden>
+    <button class="back" type="button" id="btn-rides-back">‹ Base Camp</button>
+    <h1>Edit rides</h1>
+    <div id="ride-cards"></div>
   </section>
 
   <!-- Ride editor -->
@@ -324,6 +366,21 @@
       <label for="f-start">Start date</label>
       <input id="f-start" type="date" />
       <p id="start-hint" class="hint"></p>
+
+      <section id="day-plan" class="next-ride" aria-labelledby="nr-h">
+        <div class="nr-top"><h2 id="nr-h">Daily plan</h2><div class="nr-units" role="group" aria-label="Units"><button type="button" data-u="imperial">mi</button><button type="button" data-u="metric">km</button></div></div>
+        <div class="nr-grid">
+          <b>Distance per day (<span id="nr-du">mi</span>)</b>
+          <span>from</span><input id="nr-d0" type="number" inputmode="numeric" min="0" step="any" aria-label="Distance per day, from" /><span>to</span><input id="nr-d1" type="number" inputmode="numeric" min="0" step="any" aria-label="Distance per day, to" />
+          <b>Climbing per day (<span id="nr-eu">ft</span>)</b>
+          <span>from</span><input id="nr-e0" type="number" inputmode="numeric" min="0" step="any" aria-label="Climbing per day, from" /><span>to</span><input id="nr-e1" type="number" inputmode="numeric" min="0" step="any" aria-label="Climbing per day, to" />
+        </div>
+        <b class="nr-b">Rest days per week</b>
+        <div class="stepper"><button type="button" id="nr-minus" aria-label="One fewer rest day">−</button><output id="nr-rest" aria-live="polite"></output><button type="button" id="nr-plus" aria-label="One more rest day">+</button></div>
+        <label for="nr-week" class="nr-b">Weeks start on</label>
+        <select id="nr-week"></select>
+        <p class="hint">Only used for the "at a glance" cards (the week start sets the calendar rows), and you can change it any time. Each day ends at the top distance or the top climbing, whichever comes first.</p>
+      </section>
 
       <label for="f-photos">Photo folder</label>
       <input id="f-photos" type="url" placeholder="Google Drive folder link (or iCloud Shared Album link)" autocomplete="off" />
@@ -409,17 +466,18 @@
 <script src="js/feedback.js?v=202612200946"></script>
 <script src="js/units.js?v=202612191340"></script>
 <script>window.tracker = {};</script>
-<script src="js/photos.js?v=202612310300"></script>
+<script src="js/photos.js?v=202612312350"></script>
 <script src="js/ride-list.js?v=202612310300"></script>
 <script src="js/social.js?v=202612310300"></script>
-<script src="js/thoughts.js?v=202612310300"></script>
-<script src="js/admin-social.js?v=202612310400"></script>
-<script src="js/admin.js?v=202612310600"></script>
+<script src="js/thoughts.js?v=202612312350"></script>
+<script src="js/admin-social.js?v=202612312350"></script>
+<script src="js/key-dates.js?v=202612312350"></script>
+<script src="js/admin.js?v=202612312350"></script>
 <script src="js/vendor/qrcode.js?v=202612190440"></script>
 <script src="js/follow-qr.js?v=202612191315"></script>
   <script src="js/ios.js?v=202612181140"></script>
-<script src="js/app.js?v=202612310600"></script>
-<script src="js/qtip.js?v=202612292000"></script>
-<script src="js/feedback-button.js?v=202612310300"></script>
+<script src="js/app.js?v=202612312350"></script>
+<script src="js/qtip.js?v=202612312350"></script>
+<script src="js/feedback-button.js?v=202612312350"></script>
 </body>
 </html>

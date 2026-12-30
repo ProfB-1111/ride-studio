@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>How to · Ride Studio guide</title>
+<link rel="stylesheet" href="../css/setup.css?v=202612312350" />
+<link rel="stylesheet" href="../css/guide.css?v=202612312350" />
+<link rel="stylesheet" href="../css/looks.css?v=202612312350" />
+<link rel="manifest" href="../app.webmanifest" />
+<meta name="theme-color" content="#0e1714" />
+<link rel="apple-touch-icon" href="../icons/rider-apple-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Ride Studio" />
+</head>
+<body data-page="how-to.html">
+<div class="g-shell">
+  <aside class="g-side" id="g-side"></aside>
+  <main class="guide g-main">
+    <div id="how-list">
+      <p class="g-crumb">For when Ride Studio is already set up</p>
+      <h1>How to</h1>
+      <p>Pick what you want to do. Tap a <span class="q" aria-hidden="true">?</span> for more help with a step.</p>
+      <h2>Updates</h2>
+      <ul class="how-jobs">
+        <li><a href="#update"><b>Update with one tap</b><small>If one-tap updates are set up</small></a></li>
+        <li><a href="#update-by-hand"><b>Update by hand</b><small>If one-tap updates aren't set up, or didn't work</small></a></li>
+        <li><a href="#undo"><b>Undo the last update</b><small>Go back to the version before it</small></a></li>
+        <li><a href="one-tap.html"><b>Set up one-tap updates</b><small>About 15 minutes, once</small></a></li>
+      </ul>
+      <h2>GPS device</h2>
+      <ul class="how-jobs">
+        <li><a href="#to-garmin"><b>Switch to a Garmin inReach</b><small>From a SPOT, or to a different inReach account</small></a></li>
+        <li><a href="#to-spot"><b>Switch to a SPOT <span class="tag-beta">beta</span></b><small>From a Garmin inReach</small></a></li>
+      </ul>
+      <h2>Map</h2>
+      <ul class="how-jobs">
+        <li><a href="#to-google"><b>Switch to Google Maps</b><small>Google asks for a card, and a ride tracker stays inside its free allowance</small></a></li>
+        <li><a href="#to-free"><b>Switch to the free map</b><small>No card, no billing</small></a></li>
+      </ul>
+      <h2>Photos and finished rides</h2>
+      <ul class="how-jobs">
+        <li><a href="#photos"><b>Change where a ride's photos come from</b><small>Google Drive or iCloud. Each ride has its own album</small></a></li>
+        <li><a href="#garmin-connect"><b>Add finished rides from Garmin Connect</b><small>Also how to renew that key once a year</small></a></li>
+        <li><a href="recorded-tracks.html"><b>Add finished rides from Ride with GPS</b><small>Its own page: four keys to copy</small></a></li>
+        <li><a href="#stop-garmin"><b>Stop adding rides from Garmin Connect</b><small>Rides already added stay</small></a></li>
+        <li><a href="#stop-rwgps"><b>Stop adding rides from Ride with GPS</b><small>Rides already added stay</small></a></li>
+      </ul>
+      <h2>Keys and passwords</h2>
+      <ul class="how-jobs">
+        <li><a href="#github-key"><b>Renew the GitHub key</b><small>Once a year. Ride Studio reminds you</small></a></li>
+        <li><a href="#cloudflare-key"><b>Renew the Cloudflare key</b><small>Once a year. Ride Studio can remind you</small></a></li>
+        <li><a href="#password"><b>Change your Base Camp password</b><small>Or make a new one if you forgot it</small></a></li>
+        <li><a href="#private"><b>Make your map private</b><small>Or change the password family and friends use</small></a></li>
+      </ul>
+      <h2>Something isn't working</h2>
+      <ul class="how-jobs">
+        <li><a href="#no-position"><b>My position isn't on the map</b></a></li>
+        <li><a href="#no-photos"><b>My photos aren't showing</b></a></li>
+        <li><a href="#check"><b>Something else</b><small>Let Ride Studio find it</small></a></li>
+      </ul>
+    </div>
+
+    <article class="how" id="update" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Update with one tap</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>Open <a class="bc" href="../admin.html">Base Camp</a>. When it says <span class="nb"><b class="look strip">Update available</b>,</span> tap <span class="nb"><b class="look go">Update</b>.</span> <button class="q" type="button" data-pop="p-noupdate" aria-label="More help: no Update button">?</button></li>
+          <li>Leave the page open for 2 or 3 minutes.</li>
+          <li>Tap <b>Reload this page</b>.</li>
+        </ol>
+        <p class="how-done"><b>It worked if:</b> <a class="bc" href="../admin.html">Base Camp</a> says <b class="look ok">✅ Up to date</b> under <b>Tools and settings</b>. If it says <b class="look strip">One more step</b> instead, <a href="#update-by-hand">update by hand</a> from step 4.</p>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="update-by-hand" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Update by hand</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>Open <a data-gh="actions/workflows/update.yml" href="https://github.com/" target="_blank" rel="noopener"><b>Get Ride Studio updates</b></a> in your copy on GitHub. <button class="q" type="button" data-pop="p-copy" aria-label="More help: your copy on GitHub">?</button></li>
+          <li>Tap <b>Run workflow</b>, then the green <b>Run workflow</b> in the box that opens. Wait for the green check mark. <button class="q" type="button" data-pop="p-run" aria-label="More help: starting it on GitHub">?</button></li>
+          <li>Wait another minute, then reload <a class="bc" href="../admin.html">Base Camp</a>. If it says <b class="look ok">✅ Up to date</b> under <b>Tools and settings</b>, you're done.</li>
+          <li>If it says <b class="look strip">One more step to finish the update</b>: on a computer, open <a data-gh="blob/main/worker/worker.js" href="https://github.com/" target="_blank" rel="noopener"><b>the new Worker code</b></a> and click the copy button above the code. <button class="q" type="button" data-pop="p-code" aria-label="More help: copying the code">?</button></li>
+          <li>In Cloudflare, open <a data-cf href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>your Worker</b></a> → <b>Edit code</b>. Select all the old code, paste the new code over it, then <b>Deploy</b>. <button class="q" type="button" data-pop="p-paste" aria-label="More help: pasting the code">?</button></li>
+          <li>Reload <a class="bc" href="../admin.html">Base Camp</a>.</li>
+        </ol>
+        <p class="how-done"><b>It worked if:</b> <a class="bc" href="../admin.html">Base Camp</a> says <b class="look ok">✅ Up to date</b> under <b>Tools and settings</b>.</p>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="undo" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Undo the last update</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>Open <a class="bc" href="../admin.html">Base Camp</a> → <b>Tools and settings</b> → <span class="nb"><b class="look text">Undo last update</b>.</span></li>
+          <li>If you see <b>Undo the Cloudflare part</b>, tap it. If that fixed it, stop here.</li>
+          <li>Open <a data-gh="actions/workflows/undo-update.yml" href="https://github.com/" target="_blank" rel="noopener"><b>Undo last update</b></a> on GitHub. Tap <b>Run workflow</b>, then the green <b>Run workflow</b>. <button class="q" type="button" data-pop="p-undo" aria-label="More help: a red cross">?</button></li>
+          <li>Wait for the green check mark, then a minute more, and reload Ride Studio.</li>
+        </ol>
+        <p class="how-done"><b>It worked if:</b> The version number at the bottom of Base Camp is the older one. Your rides and photos are untouched.</p>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="to-garmin" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Switch to a Garmin inReach</h1>
+      <section class="step">
+        <p class="aside">Do this between rides, not during one. Your rides, photos and passwords stay.</p>
+        <ol class="how-steps">
+          <li>At <a href="https://explore.garmin.com" target="_blank" rel="noopener"><b>explore.garmin.com</b></a>, turn <b>MapShare</b> on. <button class="q" type="button" data-pop="p-mapshare" aria-label="More help: MapShare">?</button></li>
+          <li>In Cloudflare, open <a data-cf href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>your Worker</b></a> → <b>Settings</b> → <b>Runtime variables and secrets</b>. <button class="q" type="button" data-pop="p-vars" aria-label="More help: your Worker's settings">?</button></li>
+          <li>If <code>SPOT_FEED_ID</code> or <code>SPOT_FEED_PASSWORD</code> is there, delete it.</li>
+          <li>Tap <b>+ Add Variable</b>. <b>Value</b> box: your MapShare name. <b>Variable name</b> box: paste this name. <span class="copyline"><code>MAPSHARE_ID</code><button class="copy" data-copy="MAPSHARE_ID">Copy</button></span><br>Already there? Tap <b>Edit</b> and change its value instead.</li>
+          <li>Tap <b>Deploy</b>.</li>
+          <li>Open <a data-gh="edit/main/site/settings.js" href="https://github.com/" target="_blank" rel="noopener"><b>settings.js</b></a> on GitHub. Put your MapShare name between the quotes after <code>mapshareId</code>. Then <b>Commit changes…</b> → <b>Commit changes</b>. <button class="q" type="button" data-pop="p-settings" aria-label="More help: settings.js">?</button></li>
+          <li>Open <a href="check.html"><b>Check my setup</b></a>, type your Base Camp password, and tap the blue button.</li>
+        </ol>
+        <p class="how-done"><b>It worked if:</b> It says your MapShare is <b>found</b>.</p>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="to-spot" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Switch to a SPOT <span class="tag-beta">beta</span></h1>
+      <section class="step">
+        <p class="aside">Do this between rides, not during one. Your rides, photos and passwords stay.</p>
+        <ol class="how-steps">
+          <li>At <a href="https://www.findmespot.com" target="_blank" rel="noopener"><b>findmespot.com</b></a>, make an <b>XML Feed</b> and copy its Feed ID. <button class="q" type="button" data-pop="p-spot" aria-label="More help: the XML Feed">?</button></li>
+          <li>In Cloudflare, open <a data-cf href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>your Worker</b></a> → <b>Settings</b> → <b>Runtime variables and secrets</b>. <button class="q" type="button" data-pop="p-vars" aria-label="More help: your Worker's settings">?</button></li>
+          <li>Tap <b>+ Add Variable</b>. <b>Value</b> box: paste the Feed ID. Leave <b>Secret</b> unticked.</li>
+          <li><b>Variable name</b> box: paste this name. <span class="copyline"><code>SPOT_FEED_ID</code><button class="copy" data-copy="SPOT_FEED_ID">Copy</button></span></li>
+          <li>If <code>MAPSHARE_ID</code> or <code>MAPSHARE_PASSWORD</code> is there, delete it. Then <b>Deploy</b>.</li>
+          <li>Same Worker → <b>Settings</b> → <b>Trigger events</b> → <b>+ Add</b> → <b>Cron Triggers</b> → <b>Hourly</b> → <b>Add</b>. <button class="q" type="button" data-pop="p-cron" aria-label="More help: why every hour">?</button></li>
+          <li>Open <a data-gh="edit/main/site/settings.js" href="https://github.com/" target="_blank" rel="noopener"><b>settings.js</b></a> on GitHub. Delete the name between the quotes after <code>mapshareId</code>, and leave the quotes. Then <b>Commit changes…</b> → <b>Commit changes</b>. <button class="q" type="button" data-pop="p-settings" aria-label="More help: settings.js">?</button></li>
+          <li>Open <a href="check.html"><b>Check my setup</b></a>, type your Base Camp password, and tap the blue button.</li>
+        </ol>
+        <p class="how-done"><b>It worked if:</b> It says <b>SPOT feed found</b>.</p>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="to-google" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Switch to Google Maps</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>In <a href="https://console.cloud.google.com/billing" target="_blank" rel="noopener"><b>Google Cloud → Billing</b></a>, link a billing account. <button class="q" type="button" data-pop="p-billing" aria-label="More help: billing">?</button></li>
+          <li>In the <a href="https://console.cloud.google.com/apis/library" target="_blank" rel="noopener"><b>API Library</b></a>, search for each of these and tap <b>Enable</b>:<br><span class="copyline"><code>Maps JavaScript API</code><button class="copy" data-copy="Maps JavaScript API">Copy</button></span><br><span class="copyline"><code>Places API (New)</code><button class="copy" data-copy="Places API (New)">Copy</button></span></li>
+          <li>Open <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener"><b>Credentials</b></a> and tap your key's name. <button class="q" type="button" data-pop="p-newkey" aria-label="More help: no key yet">?</button></li>
+          <li>Under <b>API restrictions</b>, tick <b>Maps JavaScript API</b> and <b>Places API (New)</b> too, then <b>Save</b>.</li>
+          <li>Tap <b>Show key</b> and copy the key.</li>
+          <li>In Cloudflare, open <a data-cf href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>your Worker</b></a> → <b>Settings</b> → <b>Runtime variables and secrets</b>. <button class="q" type="button" data-pop="p-vars" aria-label="More help: your Worker's settings">?</button></li>
+          <li>Tap <b>+ Add Variable</b>. <b>Value</b> box: paste the key. Leave <b>Secret</b> unticked.</li>
+          <li><b>Variable name</b> box: paste this name. <span class="copyline"><code>GOOGLE_MAPS_KEY</code><button class="copy" data-copy="GOOGLE_MAPS_KEY">Copy</button></span></li>
+          <li>Tap <b>Deploy</b>.</li>
+        </ol>
+        <p class="how-done"><b>It worked if:</b> Your map opens as a Google map. It can take about 5 minutes.</p>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="to-free" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Switch to the free map</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>In Cloudflare, open <a data-cf href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>your Worker</b></a> → <b>Settings</b> → <b>Runtime variables and secrets</b>. <button class="q" type="button" data-pop="p-vars" aria-label="More help: your Worker's settings">?</button></li>
+          <li>Only if your photos are in Google Drive and <code>GOOGLE_DRIVE_KEY</code> isn't there: tap <b>+ Add Variable</b>, paste the value of <code>GOOGLE_MAPS_KEY</code> into the Value box, then paste this name: <span class="copyline"><code>GOOGLE_DRIVE_KEY</code><button class="copy" data-copy="GOOGLE_DRIVE_KEY">Copy</button></span></li>
+          <li>Delete <code>GOOGLE_MAPS_KEY</code>.</li>
+          <li>Tap <b>Deploy</b>.</li>
+        </ol>
+        <p class="how-done"><b>It worked if:</b> Your map opens as the free map.</p>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="photos" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Change where a ride's photos come from</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>Copy the link to the new folder or album: <b>Google Drive</b> <button class="q" type="button" data-pop="p-drive" aria-label="More help: a Google Drive folder">?</button> or <b>iCloud</b> <span class="tag-beta">beta</span> <button class="q" type="button" data-pop="p-icloud" aria-label="More help: an iCloud album">?</button></li>
+          <li>In <a class="bc" href="../admin.html">Base Camp</a>, tap <span class="nb"><a class="look blue" href="../admin.html#rides">Edit rides</a>,</span> then the ride.</li>
+          <li>Paste the link into <b>Photo folder</b>.</li>
+          <li>Tap <span class="nb"><b class="look go">Save</b>.</span></li>
+        </ol>
+        <p class="how-done"><b>It worked if:</b> The new photos show in the <b class="look tab" data-tab="album">Album</b> tab within a few minutes. If not, <a href="album.html">check your album link</a>.</p>
+        <p>Only photos taken between the ride's start and end show, on the map and in the Album. The ride also needs GPS pings, because they tell the map where each photo goes.</p>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="garmin-connect" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Add finished rides from Garmin Connect</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>On a computer, open <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener"><b>Garmin Connect → Personal API</b></a> and tap <b>Create Key</b>. Pick the longest time and copy the key. <button class="q" type="button" data-pop="p-gckey" aria-label="More help: the Garmin key">?</button></li>
+          <li>In Cloudflare, open <a data-cf href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>your Worker</b></a> → <b>Settings</b> → <b>Runtime variables and secrets</b>. <button class="q" type="button" data-pop="p-vars" aria-label="More help: your Worker's settings">?</button></li>
+          <li>Renewing? Tap <b>Edit</b> and paste the key over the old one in <code>GARMIN_CONNECT_KEY</code>.<br>New? Tap <b>+ Add Variable</b>, paste the key into the Value box and tick <b>Secret</b>. Then paste this name: <span class="copyline"><code>GARMIN_CONNECT_KEY</code><button class="copy" data-copy="GARMIN_CONNECT_KEY">Copy</button></span></li>
+          <li>Tap <b>Deploy</b>.</li>
+          <li>Open <a class="bc" href="../admin.html">Base Camp</a>. It adds your rides from the last 30 days.</li>
+          <li>Optional: set the key's end date below, and Ride Studio reminds you.</li>
+        </ol>
+        <div class="key-date" data-key="garmin"></div>
+        <p class="how-done"><b>It worked if:</b> Your finished ride shows on the map as the road you rode, not straight lines.</p>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="stop-garmin" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Stop adding rides from Garmin Connect</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>In Cloudflare, open <a data-cf href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>your Worker</b></a> → <b>Settings</b> → <b>Runtime variables and secrets</b>. <button class="q" type="button" data-pop="p-vars" aria-label="More help: your Worker's settings">?</button></li>
+          <li>Delete <code>GARMIN_CONNECT_KEY</code>.</li>
+          <li>Tap <b>Deploy</b>.</li>
+        </ol>
+        <p class="how-done"><b>It worked if:</b> new rides from Garmin Connect no longer show up by themselves.</p>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="stop-rwgps" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Stop adding rides from Ride with GPS</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>In <a class="bc" href="../admin.html">Base Camp</a>, tap <span class="nb"><a class="look blue" href="../admin.html#rides">Edit rides</a>,</span> then the ride.</li>
+          <li>Tap <span class="nb"><b class="look">Disconnect Ride with GPS</b>.</span></li>
+        </ol>
+        <p class="how-done"><b>It worked if:</b> the button says <b class="look">Connect Ride with GPS</b> again.</p>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="github-key" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Renew the GitHub key</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>Open <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener"><b>your GitHub keys</b></a> (GitHub calls them fine-grained tokens) and tap the one for Ride Studio. <button class="q" type="button" data-pop="p-ghkey" aria-label="More help: the key isn't there">?</button></li>
+          <li>Tap <b>Regenerate token</b>, pick the longest expiration, and copy the new key.</li>
+          <li>In Cloudflare, open <a data-cf href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>your Worker</b></a> → <b>Settings</b> → <b>Runtime variables and secrets</b>. <button class="q" type="button" data-pop="p-vars" aria-label="More help: your Worker's settings">?</button></li>
+          <li>Tap <b>Edit</b>, find <code>GITHUB_TOKEN</code>, and put the new key in its Value box.</li>
+          <li>Tap <b>Deploy</b>.</li>
+          <li>Reload this page.</li>
+        </ol>
+        <div class="key-date" data-key="github"></div>
+        <p class="how-done"><b>It worked if:</b> The date above is the new one, and any <b class="look due">reminder</b> in <a class="bc" href="../admin.html">Base Camp</a> is gone.</p>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="cloudflare-key" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Renew the Cloudflare key</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>In Cloudflare, make a new key and copy it. <button class="q" type="button" data-pop="p-cfkey" aria-label="More help: making the key">?</button></li>
+          <li>Open <a data-gh="settings/secrets/actions" href="https://github.com/" target="_blank" rel="noopener"><b>your secrets</b></a> in your copy on GitHub. On a phone, scroll down. <button class="q" type="button" data-pop="p-copy" aria-label="More help: your copy on GitHub">?</button></li>
+          <li>Tap the pencil beside <code>CLOUDFLARE_API_TOKEN</code>.</li>
+          <li>Paste the new key into the box and save.</li>
+          <li>Open <a href="one-tap.html#check"><b>Check this step</b></a>, type your Base Camp password, and tap the blue button. It takes about a minute.</li>
+          <li>Optional: set the new end date below, and Ride Studio reminds you.</li>
+        </ol>
+        <div class="key-date" data-key="cloudflare"></div>
+        <p class="how-done"><b>It worked if:</b> It says <b>Cloudflare accepts the key</b>.</p>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="password" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Change your Base Camp password</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>In Cloudflare, open <a data-cf href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>your Worker</b></a> → <b>Settings</b> → <b>Runtime variables and secrets</b>. <button class="q" type="button" data-pop="p-vars" aria-label="More help: your Worker's settings">?</button></li>
+          <li>Tap <b>Edit</b>, find <code>ADMIN_PASSWORD</code>, and put your new password in its Value box.</li>
+          <li>Tap <b>Deploy</b>.</li>
+          <li>Open <a class="bc" href="../admin.html">Base Camp</a> → <b class="look text">Sign out</b> (at the bottom), then sign in with the new password. <button class="q" type="button" data-pop="p-pw" aria-label="More help: the old password comes back">?</button></li>
+          <li>Do the same on your other devices.</li>
+        </ol>
+        <p class="how-done"><b>It worked if:</b> <a class="bc" href="../admin.html">Base Camp</a> opens with the new password.</p>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="private" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Make your map private</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>Open <a class="bc" href="../admin.html">Base Camp</a> → <b>Who can see your map</b>.</li>
+          <li>Tick <b>Private</b>.</li>
+          <li>Type the password for family and friends, then <span class="nb"><b class="look go">Save password</b>.</span></li>
+          <li>Send them the password. Each person types it once. <button class="q" type="button" data-pop="p-private" aria-label="More help: MapShare and offline maps">?</button></li>
+          <li>Open your map in a private browser window.</li>
+        </ol>
+        <p class="how-done"><b>It worked if:</b> It asks for the password.</p>
+        <p>To make the map public again, untick <b>Private</b>.</p>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="no-position" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>My position isn't on the map</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>Check that your device is on, tracking, and can see the sky.</li>
+          <li>Open your own page at Garmin (<a href="https://share.garmin.com/" data-mapshare target="_blank" rel="noopener"><b>MapShare</b></a>) or SPOT. If you aren't there either, the problem is with the device or its plan, not Ride Studio. <button class="q" type="button" data-pop="p-device" aria-label="More help: the device">?</button></li>
+          <li>In <a class="bc" href="../admin.html">Base Camp</a>, tap <span class="nb"><a class="look blue" href="../admin.html#rides">Edit rides</a>,</span> then the ride. Check that the <b>Start date</b> is today or earlier.</li>
+          <li>Open <a href="check.html"><b>Check my setup</b></a>. It says what to fix.</li>
+        </ol>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="no-photos" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>My photos aren't showing</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>In <a class="bc" href="../admin.html">Base Camp</a>, tap <span class="nb"><a class="look blue" href="../admin.html#rides">Edit rides</a>,</span> then the ride.</li>
+          <li>Check that <b>Photo folder</b> has the link to this ride's folder or album.</li>
+          <li>Check that the folder is shared with <b>Anyone with the link</b>. <button class="q" type="button" data-pop="p-drive" aria-label="More help: sharing the folder">?</button></li>
+          <li>Paste the same link into <a href="album.html"><b>Check my album link</b></a>. It says what to fix.</li>
+          <li>Check that the photos were taken between the ride's start and end, and that the ride has GPS pings. Other photos don't show, on the map or in the Album.</li>
+        </ol>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <article class="how" id="check" hidden>
+      <p class="g-crumb"><a href="#">‹ How to</a></p>
+      <h1>Something else</h1>
+      <section class="step">
+        <ol class="how-steps">
+          <li>Open <a href="check.html"><b>Check my setup</b></a> and start the check.</li>
+          <li>Fix what it marks in red. Each one says how.</li>
+          <li>Still stuck? Tap <b class="look ask-look">Stuck? Ask Evan</b> below.</li>
+        </ol>
+        <button class="ask" type="button">Stuck? Ask Evan</button>
+      </section>
+    </article>
+
+    <!-- What the ? buttons open. One copy each, shared by every job that needs it. -->
+    <div id="how-pops" hidden>
+      <div id="p-vars" data-title="Your Worker's settings"><ol><li>Open <a data-cf href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener"><b>your Worker</b></a> in Cloudflare. If you land on a list, tap the Worker you made for Ride Studio (often <code>ride-studio</code>).</li><li>Tap <b>Settings</b> in the top row.</li><li>Scroll to <b>Runtime variables and secrets</b>.</li></ol><figure class="cf-shot"><img src="../img/cloudflare-secret.png?v=2" width="900" height="511" alt="Cloudflare's form for adding a variable, with the Secret checkbox at the end of the Value box circled in orange." loading="lazy"><figcaption>Passwords and keys: tick <b>Secret</b></figcaption></figure><p>When you add something new, paste the value first and the name second. Copying the name replaces what you copied before.</p><p>A secret is hidden once it's saved, even from you. That's normal.</p></div>
+      <div id="p-noupdate" data-title="No Update button?"><ul><li><b class="look ok">✅ Up to date</b> under <b>Tools and settings</b> means there's nothing to install.</li><li><b class="look">Couldn't check for an update</b>: check your signal and tap <span class="nb"><b class="look">Check again</b>.</span></li><li>It gives you a link to GitHub instead: one-tap updates aren't set up, or the GitHub key ran out. <a href="#update-by-hand">Update by hand</a> this time, then <a href="#github-key">renew the key</a> or <a href="one-tap.html">set up one-tap updates</a>.</li></ul></div>
+      <div id="p-copy" data-title="Your copy on GitHub"><p>The copy of Ride Studio you made in your own GitHub account.</p><ol><li>Sign in to <a href="https://github.com" target="_blank" rel="noopener"><b>GitHub</b></a>.</li><li>Tap your picture, then <b>Your repositories</b>.</li><li>Tap your copy (often <code>ride-studio</code>).</li></ol><p>If GitHub shows a 404 page, you're signed out or in the wrong account.</p></div>
+      <div id="p-run" data-title="Starting it on GitHub"><ol><li>If GitHub asks you to enable workflows, say yes.</li><li>Tap <b>Run workflow</b>.<figure class="cf-shot"><img src="../img/github-run-update.png" width="720" height="180" alt="The Get Ride Studio updates page on GitHub, with the green Run workflow button circled in orange." loading="lazy"></figure></li><li>A box opens. Leave it on <b>main</b> and tap the <b>Run workflow</b> inside it.<figure class="cf-shot"><img src="../img/github-run-box.png" width="473" height="250" alt="The box, with its own green Run workflow button circled in orange." loading="lazy"></figure></li><li>Refresh the page until you see the green check mark.</li></ol><p><b>Red cross?</b> Tap it. It says what went wrong, and nothing was changed.</p></div>
+      <div id="p-code" data-title="Copying the new code"><ol><li>The copy button is above the code, on the right: two small squares.</li><li>No button? <a class="bc" href="../admin.html">Base Camp</a> has a <b>Copy the new Worker code</b> button too, on its update card. It's the same code.</li></ol></div>
+      <div id="p-paste" data-title="Pasting the code"><ol><li>Click once inside the code.</li><li>Select everything: <b>Ctrl+A</b>, or <b>⌘A</b> on a Mac.</li><li>Paste: <b>Ctrl+V</b>, or <b>⌘V</b>.</li><li>Click <b>Deploy</b>, top right.</li></ol><p>Your rides and settings aren't in this code, so they stay.</p></div>
+      <div id="p-undo" data-title="A red cross?"><ol><li>In your copy on GitHub, open <a data-gh="blob/main/.github/workflows/update-worker.yml" href="https://github.com/" target="_blank" rel="noopener"><b>update-worker.yml</b></a>.</li><li>Tap <b>⋯</b> → <b>Delete file</b> → <b>Commit changes…</b> → <b>Commit changes</b>.</li><li>Run <b>Undo last update</b> again.</li></ol></div>
+      <div id="p-mapshare" data-title="Turn MapShare on"><ol><li>Sign in at <a href="https://explore.garmin.com" target="_blank" rel="noopener"><b>explore.garmin.com</b></a>.</li><li>Open <b>Social</b> (or <b>MapShare</b>) and turn MapShare <b>On</b>.</li><li>Leave it without a password.</li><li>Your address looks like <code>share.garmin.com/YourName</code>. Your MapShare name is the part after the slash.</li></ol><p><b>Want to keep a MapShare password?</b> Add it to your Worker too, as a <b>Secret</b> with this name: <span class="copyline"><code>MAPSHARE_PASSWORD</code><button class="copy" data-copy="MAPSHARE_PASSWORD">Copy</button></span></p></div>
+      <div id="p-spot" data-title="Make an XML Feed"><ol><li>Sign in at <a href="https://www.findmespot.com" target="_blank" rel="noopener"><b>findmespot.com</b></a>.</li><li>Open <b>Settings &amp; Billing</b>, scroll to <b>XML Feed</b>, and tap <b>View/Edit</b> → <b>Create XML Feed</b>.</li><li>Pick your SPOT and tick every kind of message. Leave the feed <b>public</b>.</li><li>Tap <b>Create</b>, then <b>View Details</b>, and copy the <b>XML Feed ID</b>.</li></ol><p>SPOT support is new and hasn't been tried with a real SPOT yet.</p></div>
+      <div id="p-cron" data-title="Why every hour?"><p>SPOT only keeps your last 7 days. This lets your Worker save your positions every hour, even when nobody has your map open.</p><p>If it asks for a schedule instead of offering <b>Hourly</b>, paste this: <span class="copyline"><code>13 * * * *</code><button class="copy" data-copy="13 * * * *">Copy</button></span></p></div>
+      <div id="p-settings" data-title="The settings.js file"><p>It holds two things, each between quotes:</p><pre>workerUrl: "https://ride-studio.you.workers.dev",
+mapshareId: "YourName",</pre><p>Change only <code>mapshareId</code>. It makes the Garmin MapShare link on your map. Leave the quotes and commas as they are.</p><p>Your website shows the change after about a minute.</p></div>
+      <div id="p-billing" data-title="Billing in Google Cloud"><ol><li>At the top, check that your Ride Studio project is selected.</li><li>Menu ☰ → <b>Billing</b> → <b>Link a billing account</b>. This is where the card goes.</li></ol><p><b>Want an email if something costs money?</b> <b>Billing</b> → <b>Budgets &amp; alerts</b> → <b>Create budget</b>, <b>Alerts only</b>, amount <b>5</b>.</p></div>
+      <div id="p-newkey" data-title="No key yet?"><ol><li>At the top, choose your Ride Studio project, or make one: <b>New project</b>.</li><li><b>Credentials</b> → <b>Create credentials</b> → <b>API key</b>.</li><li>Tap the new key's name.</li><li><b>Application restrictions</b> → <b>Websites</b> → <b>Add</b>, and paste: <span class="copyline"><code id="referrer">https://YOUR-GITHUB-NAME.github.io/*</code><button class="copy" data-copy-from="referrer">Copy</button></span></li><li><b>API restrictions</b> → <b>Restrict key</b>, then go on with the next step.</li></ol></div>
+      <div id="p-drive" data-title="A Google Drive folder"><ol><li>In <a href="https://drive.google.com" target="_blank" rel="noopener"><b>Google Drive</b></a>, make a folder for the ride.</li><li>Open its menu <b>⋮</b> → <b>Share</b>.</li><li>Under <b>General access</b>, choose <b>Anyone with the link</b>, as <b>Viewer</b>.</li><li>Tap <b>Copy link</b>.</li></ol><p>Your first Drive folder? Ride Studio also needs a Google key: <a href="map.html">setup step 3</a>.</p></div>
+      <div id="p-icloud" data-title="An iCloud Shared Album"><ol><li>In the <b>Photos</b> app: <b>Albums</b> → <b>+</b> → <b>New Shared Album</b>.</li><li>Open the album → <b>⋯</b> → <b>Manage Shared Album</b> → <b>Sharing Options</b> → <b>Anyone with the link</b>.</li><li>Tap <b>Copy Album Link</b>.</li></ol><p><b>Older iPhones:</b> open the album → <b>People</b> → turn on <b>Public Website</b> → <b>Share Link</b> → <b>Copy</b>.</p></div>
+      <div id="p-gckey" data-title="The Garmin Connect key"><ul><li>Garmin shows the key only once. If you lose it, make another.</li><li>It lasts a year at most. Save its end date under the steps, and Ride Studio reminds you.</li><li>Your device has to sync to Garmin Connect first.</li><li>Not using Garmin Connect? <a href="recorded-tracks.html">Ride with GPS works too</a>.</li></ul></div>
+      <div id="p-ghkey" data-title="The key isn't there?"><p>GitHub removes old keys. Make a new one:</p><ol><li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener"><b>New fine-grained personal access token</b></a>.</li><li><b>Token name:</b> <span class="copyline"><code>Base Camp</code><button class="copy" data-copy="Base Camp">Copy</button></span></li><li><b>Expiration:</b> up to a year.</li><li><b>Repository access:</b> <b>Only select repositories</b> → your Ride Studio copy.</li><li><b>Permissions</b> → <b>Repository permissions</b> → <b>Actions</b>: <b>Read and write</b>. Nothing else.</li><li><b>Generate token</b>, and copy it.</li></ol></div>
+      <div id="p-cfkey" data-title="Make a Cloudflare key"><ol><li>Open <a href="https://dash.cloudflare.com/?to=/:account/settings/api-tokens" target="_blank" rel="noopener"><b>Account API tokens</b></a> → <b>Create token</b>.</li><li><b>Token name:</b> <span class="copyline"><code>Update Worker</code><button class="copy" data-copy="Update Worker">Copy</button></span></li><li><b>Permission policies:</b> <b>Start from scratch</b>.</li><li>Open the menu that says <b>Entire Account</b> and choose <b>Specified Workers</b>.<figure class="cf-shot"><img src="../img/cloudflare-specified-workers.png" width="720" height="467" alt="The menu, open, with Specified Workers circled in orange." loading="lazy"></figure></li><li>Tap <b>Select Workers…</b> and pick your Worker.<figure class="cf-shot"><img src="../img/cloudflare-select-worker.png" width="720" height="327" alt="The Select Workers box with ride-studio circled in orange." loading="lazy"></figure></li><li>In the list below, find <b>Individual Workers</b> and choose <b>Editor</b>.</li><li><b>Token expiration:</b> <b>1 year</b>.</li><li><b>Review token</b> → <b>Create token</b>, and copy the key. Keep that page open until you've saved it.</li></ol></div>
+      <div id="p-pw" data-title="The old password comes back?"><p>If you ever run <b>Set up Ride Studio</b> on GitHub again, it puts back the password saved there. To change that one too: open <a data-gh="settings/secrets/actions" href="https://github.com/" target="_blank" rel="noopener"><b>your secrets</b></a>, tap the pencil beside <code>ADMIN_PASSWORD</code>, and type the new one.</p></div>
+      <div id="p-private" data-title="Two extras for a private map"><p><b>Your Garmin MapShare page</b> stays public until you give it a password at <a href="https://explore.garmin.com" target="_blank" rel="noopener"><b>explore.garmin.com</b></a>. Then add the same password to your Worker as a <b>Secret</b> named <span class="copyline"><code>MAPSHARE_PASSWORD</code><button class="copy" data-copy="MAPSHARE_PASSWORD">Copy</button></span></p><p><b>Offline maps in the planner</b> need the family and friends password. Save it as a <a data-gh="settings/secrets/actions/new" href="https://github.com/" target="_blank" rel="noopener"><b>new secret on GitHub</b></a> named <span class="copyline"><code>TRACKER_VIEW_PASSWORD</code><button class="copy" data-copy="TRACKER_VIEW_PASSWORD">Copy</button></span>. If you change the password later, change it there too.</p></div>
+      <div id="p-device" data-title="Is it the device?"><ul><li>Start tracking on the device, and wait for one full interval (often 10 minutes).</li><li>Trees, canyons and buildings can hold up a message.</li><li>Check that the Garmin or SPOT plan is active, and that MapShare is on.</li></ul></div>
+    </div>
+    <dialog id="how-pop" class="how-pop" aria-labelledby="how-pop-title">
+      <div class="how-pop-head"><h2 id="how-pop-title"></h2><button type="button" id="how-pop-x" aria-label="Close">✕</button></div>
+      <div id="how-pop-body"></div>
+    </dialog>
+    <footer class="foot"><p>Nothing on this page is sent anywhere, except a key's end date to your own Worker when you save one. Never the key itself.</p></footer>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="../settings.js"></script>
+<script src="../js/guide.js?v=202612312350"></script>
+<script src="../js/setup.js?v=202612312350"></script>
+<script src="../js/key-dates.js?v=202612312350"></script>
+<script src="../js/how-to.js?v=202612312350"></script>
+<script src="../js/feedback.js?v=202612200946"></script>
+<script src="../js/app.js?v=202612312350"></script>
+<script src="../js/feedback-button.js?v=202612312350"></script>
+</body>
+</html>

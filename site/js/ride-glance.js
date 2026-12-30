@@ -433,7 +433,7 @@ window.RideGlance = function (S, opts = {}) {
         if (dOnly && cOnly) cal = `<div class="note">${dOnly >= cOnly ? "Distance" : "Climbing"} sets the pace on this route: ${fmtD(totalM)} at up to ${fmtD(plan.dist[1])} a day takes ${dOnly} day${dOnly === 1 ? "" : "s"}, while ${fmtE(R.totUp)} at up to ${fmtE10(plan.climb[1])} a day would take ${cOnly}.</div>`;
       }
     } else if (live || !opts.map) {
-      count = `<div class="daycount"><div><b>${live ? `Day ${dayNum}` : "Not started"}</b>${R ? `<small>${fmtD(toGo)} and ${fmtE(climbLeft)} of climbing to go</small>` : ""}${opts.map ? "" : "<small>Set a daily plan in Base Camp for a finish date</small>"}</div></div>`;
+      count = `<div class="daycount"><div><b>${live ? `Day ${dayNum}` : "Not started"}</b>${R ? `<small>${fmtD(toGo)} and ${fmtE(climbLeft)} of climbing to go</small>` : ""}${opts.map ? "" : `<small><span class="to-plan" role="link" tabindex="0">Set a daily plan</span> for a finish date</small>`}</div></div>`;
     }
     if (live && R) {
       const lp = S.last ? Date.parse(S.last.properties.timestamp) : null;

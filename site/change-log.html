@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex" />
+<title>Change log · Ride Studio</title>
+<style>
+  /* Base Camp's colors */
+  :root { --bc-bg: #14181a; --bc-line: #2f383c; --bc-text: #e7e9e5; --bc-muted: #9aa4a8; --bc-alt: #9cc3e6; --bc-ok: #4caf6a; color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; background: var(--bc-bg); color: var(--bc-text); font: 16px/1.45 "Helvetica Neue", Arial, sans-serif; }
+  body { padding: calc(12px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) calc(96px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); }
+  main { max-width: 640px; margin: 0 auto; }
+  a { color: var(--bc-alt); }
+  .back { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+  h1 { font-size: 1.5rem; margin: 4px 0 14px; }
+  section { padding: 14px 0 16px; border-top: 1px solid var(--bc-line); }
+  h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0; font-size: 1.15rem; }
+  h2 time { color: var(--bc-muted); font-size: 0.88rem; font-weight: 400; }
+  h2 .mine { color: var(--bc-ok); font-size: 0.88rem; }
+  h3 { margin: 12px 0 0; color: var(--bc-muted); font-size: 0.92rem; }
+  ul { margin: 6px 0 0; padding-left: 20px; }
+  li { margin: 6px 0; overflow-wrap: anywhere; }
+  #msg { color: var(--bc-muted); }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="admin.html">‹ Base Camp</a>
+  <h1>Change log</h1>
+  <p id="msg" aria-live="polite">Loading…</p>
+  <div id="log"></div>
+</main>
+<script src="js/change-log.js?v=202612312350"></script>
+<script src="js/app.js?v=202612312350"></script>
+<script src="js/feedback-button.js?v=202612312350"></script>
+</body>
+</html>

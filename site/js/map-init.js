@@ -461,16 +461,25 @@ async function initMap() {
     window.tracker.trail = Array.isArray(ride.trail) ? ride.trail : [];
     window.tracker.routeData = { type: "FeatureCollection", features: ride.routes.flatMap((r) => r.data.features) };
     window.tracker.routePolylines = renderRoutes(map, ride.routes);
+    // From the map on Studio's Ride at a glance: the whole route, icons off
+    // (as "Hide photos" does), this once: a reload opens as usual.
+    const asked = new URLSearchParams(location.search);
+    const whole = asked.get("view") === "route";
+    if (whole) {
+      hidePhotos(true);
+      asked.delete("view");
+      history.replaceState(history.state, "", `${location.pathname}?${asked}${location.hash}`);
+    }
     renderTrack(map, trackData);
-    if (!hasRider()) fitToAllData(map, window.tracker.routeData, trackData);
+    if (whole || !hasRider()) fitToAllData(map, window.tracker.routeData, trackData);
     updateStatus();
 
     document.dispatchEvent(new CustomEvent("tracker:data-loaded"));
     updateStatus(); // a rest day depends on what was ridden
     // Opened on one day (a square in Studio's calendar), else on the rider;
     // both need the days drawn by the event above.
-    const asked = new URLSearchParams(location.search);
-    if (openDay(asked.get("day")) || openRestDay(asked.get("rest"))) followRider = false;
+    if (whole) followRider = false;
+    else if (openDay(asked.get("day")) || openRestDay(asked.get("rest"))) followRider = false;
     else fitToRider();
     if (ride.status === "live") startLiveUpdates();
   } catch (err) {

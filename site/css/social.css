@@ -43,8 +43,8 @@
 /* Messages */
 .msgs { max-width: 560px; margin: 0 auto 12px; }
 .msgs-bar { display: none; }
-.msgs-head h2 small { font-size: 15px; font-weight: 400; color: var(--sc-muted); }
-.msgs svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+:is(.msgs-head, .msgs-all) h2 small { font-size: 15px; font-weight: 400; color: var(--sc-muted); }
+:is(.msgs, .msgs-all) svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .msgs-kudos { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; margin-left: auto; padding: 0 13px; border: 1.5px solid var(--sc-amber); border-radius: 10px; background: #2c2417; color: var(--sc-amber); font: 700 14px/1 inherit; font-family: inherit; white-space: nowrap; cursor: pointer; }
 .msgs-kudos svg { width: 20px; height: 20px; }
 .msgs-kudos[aria-pressed="true"] { background: var(--sc-amber); color: #1a0f08; cursor: default; }
@@ -81,7 +81,17 @@ textarea.growing { display: block; min-height: 44px; max-height: min(210px, 35vh
 .msgs-says { color: var(--sc-amber); }
 .msgs-says:empty { display: none; }
 .msgs-web { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-.msgs-list { position: relative; max-height: 430px; overflow-y: auto; margin-top: 4px; scrollbar-width: thin; scrollbar-color: #3b4c45 transparent; }
+.msgs-list { position: relative; margin-top: 4px; scrollbar-width: thin; scrollbar-color: #3b4c45 transparent; }
+.msgs-more { display: block; min-height: 44px; margin: 0 0 -8px; padding: 0 4px; border: 0; background: none; color: var(--sc-amber); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.msgs-more:focus-visible { outline: 2px solid var(--sc-amber); }
+/* All of them, full screen on a phone */
+.msgs-all { box-sizing: border-box; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); border: 0; border-radius: 0; }
+.msgs-all[open] { display: flex; flex-direction: column; }
+html:has(.msgs-all[open]) { overflow: hidden; }
+.msgs-all .msgs-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+.msgs-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--sc-line); border-radius: 50%; background: #0c1512; color: var(--sc-text); cursor: pointer; }
+.msgs-x svg { width: 20px; height: 20px; }
+@media (max-width: 899.98px) { .msgs .msg p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; } } /* a long one is whole in there */
 .msg-day { display: flex; align-items: center; gap: 8px; padding: 12px 4px 4px; font-size: 13.5px; color: var(--sc-soft); }
 .msg-day i { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #fff; }
 .msg-day b { color: var(--sc-text); }
@@ -116,7 +126,7 @@ textarea.growing { display: block; min-height: 44px; max-height: min(210px, 35vh
   .map-wrap .msgs.open .msgs-in { display: flex; flex-direction: column; min-height: 0; padding: 12px; }
   .msgs.open .msgs-close { display: grid; place-items: center; width: 36px; height: 36px; margin-right: -6px; border: 0; border-radius: 8px; background: none; color: var(--sc-text); cursor: pointer; }
   .msgs-close svg { width: 20px; height: 20px; }
-  .map-wrap .msgs-list { flex: 1 1 auto; min-height: 60px; }
+  .map-wrap .msgs-list { flex: 1 1 auto; min-height: 60px; max-height: 430px; overflow-y: auto; }
   .has-msgs .weather-card { top: 76px; right: 60px; width: min(340px, calc(100% - 180px)); max-height: calc(100% - 86px); }
 }
 

@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex" />
 <title>Ride Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&display=swap" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&display=swap" media="print" onload="this.media='all'" />
 <style>
   :root { --bg: #0e1714; --card: #141c1f; --line: #263036; --tile: #1b252a; --text: #eef0ea; --muted: #9fb0a8; --soft: #b7c4be; --orange: #ff6a2b; --amber: #ffb347; --green: #3ccb6a; --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --cond: "Barlow Condensed", "Arial Narrow", sans-serif; color-scheme: dark; }
   [hidden] { display: none !important; }
@@ -33,6 +33,9 @@
   .net::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
   .net.off { padding: 4px 10px; border-radius: 999px; background: #2a2416; border: 1px solid #5a4a30; font-weight: 600; color: #ffd59a; margin-top: -4px; }
   .net.off::before { background: var(--muted); }
+  .net.wait::before { background: var(--amber); }
+  #studio-new { min-height: 44px; padding: 8px 14px; border: 1px solid #2f4f8a; border-radius: 10px; background: #16233a; color: #cfe0ff; font: 600 14px var(--font); text-align: left; cursor: pointer; }
+  #studio-new.says { border-color: #23493a; background: #13251c; color: var(--text); cursor: default; }
   .card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); color: inherit; text-decoration: none; }
   a.card:hover, a.card:focus-visible { border-color: #3d5660; outline: none; }
   .card-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; }
@@ -56,10 +59,21 @@
   @keyframes wx-spin { to { transform: rotate(360deg); } }
   .wx-ends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; }
   .wx-ends span { color: var(--muted); display: block; }
+  .wx [data-out][role="link"], .wx.opens { cursor: pointer; }
+  .wx.opens .wx-row b::after { content: "›"; margin-left: 8px; color: #6b7a74; font-size: 20px; line-height: 1; font-weight: 400; vertical-align: -1px; }
+  .wx [data-wx]:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; border-radius: 6px; }
+  .wx [data-out][role="link"] b::after { content: " ↗"; color: var(--muted); font-weight: 400; }
+  .wx-local { width: fit-content; padding: 8px 0 4px; font-size: 13px; color: var(--soft); }
+  .wx .wx-local b { display: inline; text-decoration: underline; text-underline-offset: 2px; }
+  .wx .wx-local b::after { display: inline-block; white-space: pre; }
+  .wx-ends + .wx-local { padding: 4px 0; }
+  .wx-local:not([role="link"]) { display: none; }
+  .wx [data-out][role="link"]:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; border-radius: 6px; }
   .sun { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; }
   .sun .muted { color: var(--muted); }
   .note { font-size: 13px; color: var(--soft); }
-  .note a { color: var(--amber); }
+  .note a, .to-plan { color: var(--amber); }
+  .to-plan { text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   svg { display: block; width: 100%; height: auto; }
   .fanfare { position: relative; overflow: hidden; padding: 14px 14px 14px 64px; border-radius: 12px; background: linear-gradient(135deg, #3a1d0f, #2a1a10); border: 1px solid #ff6a2b; }
   .fanfare .star { position: absolute; left: 14px; top: 14px; width: 40px; height: 40px; }
@@ -71,6 +85,12 @@
   .rest-dlg p { margin: 8px 0 0; color: var(--soft); }
   .rest-dlg .err { color: #ffcf7a; }
   .rest-dlg a { color: var(--amber); }
+  .wx-dlg { width: min(400px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 0 16px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  .wx-dlg::backdrop { background: rgba(0, 0, 0, 0.55); }
+  .wx-dlg header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0 4px; background: var(--card); }
+  .wx-dlg h2 { margin: 0; font-size: 16px; }
+  .wx-dlg h2 small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .wx-dlg .x { flex: 0 0 auto; width: 44px; height: 44px; margin-right: -12px; border: 0; background: none; color: var(--muted); font-size: 28px; line-height: 1; cursor: pointer; }
   .rest-dlg .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .rest-dlg button { flex: 1 1 auto; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--tile); color: var(--text); font: 600 15px var(--font); cursor: pointer; }
   .rest-dlg .go { background: var(--amber); border-color: var(--amber); color: #1a0f08; }
@@ -88,9 +108,8 @@
   .minimap.has-map { height: 150px; }
   .minimap.tall.has-map { height: 210px; border-radius: 0; }
   .minimap.has-map > svg { visibility: hidden; position: absolute; }
-  .minimap .maplibregl-ctrl-attrib, .minimap .maplibregl-ctrl-attrib-inner { font-size: 9px; line-height: 1.3; }
-  .minimap .maplibregl-ctrl-attrib { margin: 0 4px 4px 0 !important; padding: 1px 4px !important; min-height: 0 !important; }
-  .minimap .maplibregl-ctrl-attrib-button { display: none; }
+  .minimap .mm-credit { position: absolute; right: 4px; bottom: 4px; padding: 1px 6px; border-radius: 8px; background: rgba(255, 255, 255, 0.85); color: #222; font-size: 10px; line-height: 1.3; }
+  .minimap:not(.has-map) .mm-credit { display: none; }
   .ver { margin: 6px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
   .days { padding: 14px 16px 6px; gap: 0; }
   .days h2 { margin: 0 0 6px; font-size: 18px; }
@@ -116,6 +135,7 @@
   .get-app a { color: #ff8a57; font-weight: 600; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
+<link rel="stylesheet" href="css/weather-card.css?v=202612312350" />
 <link rel="stylesheet" href="css/ride-glance.css?v=202612292000" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css" />
 <link rel="manifest" href="app.webmanifest" />
@@ -127,7 +147,7 @@
 </head>
 <body>
 <main id="home" aria-live="polite">
-  <a class="gear" href="admin.html" aria-label="Base Camp: daily plan and settings" title="Base Camp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.4A7.5 7.5 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.5 7.5 0 0 0 2.6 1.5l.4 2.4h4l.4-2.4a7.5 7.5 0 0 0 2.6-1.5l2.4.9 2-3.4z"/></svg>Base Camp</a>
+  <a class="gear" href="admin.html" aria-label="Base Camp: edit rides and settings" title="Base Camp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.4A7.5 7.5 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.5 7.5 0 0 0 2.6 1.5l.4 2.4h4l.4-2.4a7.5 7.5 0 0 0 2.6-1.5l2.4.9 2-3.4z"/></svg>Base Camp</a>
   <div class="top">
     <div><div class="brand">Ride Studio</div><h1 id="ride-name">Loading…</h1></div>
     <div class="top-right"><div id="ride-pill" class="pill" hidden></div></div>
@@ -139,18 +159,20 @@
 <script src="settings.js"></script>
 <script src="js/viewkey.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@photostructure/tz-lookup@11.8.0/tz.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@protomaps/basemaps@5.7.2/dist/basemaps.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/@protomaps/basemaps@5.7.2/dist/basemaps.js"></script>
 <script src="js/units.js?v=202612191340"></script>
 <script src="js/geo.js?v=202612142344"></script>
 <script src="js/progress.js?v=202612292000"></script>
-<script src="js/ride-glance.js?v=202612292000"></script>
+<script src="js/ride-glance.js?v=202612312350"></script>
 <script src="js/social.js?v=202612310300"></script>
-<script src="js/thoughts.js?v=202612310300"></script>
-<script src="js/studio-home.js?v=202612310300"></script>
-<script src="js/app.js?v=202612310600"></script>
-<script src="js/qtip.js?v=202612292000"></script>
-<script src="js/feedback-button.js?v=202612310300"></script>
+<script src="js/thoughts.js?v=202612312350"></script>
+<script src="js/key-dates.js?v=202612312350"></script>
+<script src="js/weather-card.js?v=202612312350"></script>
+<script src="js/studio-home.js?v=202612312350"></script>
+<script src="js/app.js?v=202612312350"></script>
+<script src="js/qtip.js?v=202612312350"></script>
+<script src="js/feedback-button.js?v=202612312350"></script>
 </body>
 </html>

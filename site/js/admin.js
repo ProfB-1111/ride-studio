@@ -27,6 +27,7 @@
       headers: { Authorization: `Bearer ${state.pw}`, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: "no-store",
+      keepalive: method === "DELETE" || path.endsWith("/thoughts"), // a delete still goes through when the page is left
     });
     let data = null;
     try { data = await res.json(); } catch (e) { data = null; }
@@ -44,7 +45,7 @@
   }
 
   function show(view) {
-    ["login", "list", "ride"].forEach((v) => ($(`view-${v}`).hidden = v !== view));
+    ["login", "list", "rides", "ride"].forEach((v) => ($(`view-${v}`).hidden = v !== view));
     $("savebar").hidden = view !== "ride";
     window.scrollTo(0, 0);
   }
@@ -126,6 +127,8 @@
         const want = /^#ride=([a-z0-9-]+)$/.exec(location.hash);
         if (fromWorkshop && want) return openRide(want[1]);
         if (toTracks && want) return openTracks(want[1]);
+        if (toPlan) return openPlan(want && want[1]);
+        if (location.hash === "#rides") return openRides();
         if (fromWorkshop && location.hash === "#new") return openNewRide();
         return openList();
       } catch (e) { $("login-msg").textContent = e.message; }
@@ -138,6 +141,16 @@
   async function openTracks(id) {
     await openRide(id);
     $("tracks").scrollIntoView({ block: "start" });
+  }
+  // From Studio's "Set a daily plan": the plan of the ride being ridden (or the next one).
+  const toPlan = new URLSearchParams(location.search).get("to") === "plan";
+  async function openPlan(id) {
+    if (!id) {
+      try { id = rideOrder(await api("GET", "/rides")).find((r) => statusOf(r) !== "archived")?.id; } catch (e) { /* the list says what's wrong */ }
+    }
+    if (!id) return openRides();
+    await openRide(id);
+    $("day-plan").scrollIntoView({ block: "start" });
   }
 
   $("login-form").addEventListener("submit", async (e) => {
@@ -153,7 +166,7 @@
       store.set("admin.pw", state.pw);
       msg.textContent = "";
       const want = toTracks && /^#ride=([a-z0-9-]+)$/.exec(location.hash);
-      if (want) await openTracks(want[1]); else openList();
+      if (want) await openTracks(want[1]); else if (toPlan) await openPlan((/^#ride=([a-z0-9-]+)$/.exec(location.hash) || [])[1]); else if (location.hash === "#rides") openRides(); else openList();
       atOnOpen();
     } catch (err) {
       msg.className = "hint bad";
@@ -216,29 +229,36 @@
   }).then(renderPrivacy));
 
 
-  // ---------- GitHub token for the planner's "Build maps now" ----------
-  // The Worker reports when its GITHUB_TOKEN secret expires (GitHub sends the
-  // date with every answer). 30 days before, and once it stops working, the
-  // ride list shows how to renew it. No token set up: nothing shown.
-  let tokenChecked = false;
-  async function checkMapToken() {
-    if (tokenChecked) return;
-    tokenChecked = true;
-    let info;
-    try { info = await api("GET", "/admin/build-maps", undefined, { repo: /\.github\.io$/i.test(location.hostname) ? `${location.hostname.split(".")[0]}/${location.pathname.split("/").filter(Boolean)[0] || ""}` : "" }); } catch (e) { return; }
-    const left = info.tokenExpires ? Math.ceil((Date.parse(info.tokenExpires) - Date.now()) / 86400000) : null;
-    const dead = !!info.tokenProblem || (left != null && left <= 0);
-    if (!dead && (left == null || left > 30)) return;
-    const when = info.tokenExpires ? new Date(info.tokenExpires).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+  // ---------- keys that run out soon (js/key-dates.js) ----------
+  // A note at the top 30 days before, and again 5 days before. GitHub's date
+  // comes from GitHub; the others are typed on How to. No dates: nothing shown.
+  let keysChecked = false;
+  async function checkKeys() {
+    if (keysChecked) return;
+    keysChecked = true;
+    const info = await KeyDates.load({ api: state.api, pw: state.pw, repo: /\.github\.io$/i.test(location.hostname) ? `${location.hostname.split(".")[0]}/${location.pathname.split("/").filter(Boolean)[0] || ""}` : "" });
     const el = $("token-note");
-    el.innerHTML = `<b>${dead ? "The GitHub token for “Build maps now” and updates has stopped working" : `The GitHub token for “Build maps now” and updates expires ${when} (in ${left} day${left === 1 ? "" : "s"})`}.</b>
-      ${dead ? "Until it's renewed, the planner's button sends you to GitHub instead (maps are still built once a day)." : "Renew it now and nothing changes for you:"}
-      <ol>
-        <li>On GitHub: <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">Settings → Developer settings → Fine-grained tokens</a> → <b>Ride Studio</b> (or whatever you named it) → <b>Regenerate token</b> (pick a new expiration, up to a year) → copy it.</li>
-        <li>In <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a>: your Worker → <b>Settings</b> → <b>Runtime variables and secrets</b> → <code>GITHUB_TOKEN</code> → <b>Edit</b> → paste → <b>Deploy</b>.</li>
-      </ol>`;
-    el.hidden = false;
+    const draw = () => {
+      const items = KeyDates.due(info);
+      el.hidden = !items.length;
+      el.innerHTML = items.map((x, i) => `<div class="key-due"><b>${x.text}.</b>
+        ${x.key === "github" && x.left < 0 ? "Until it's renewed, updates and the planner's Build maps now start on GitHub instead." : x.canHide ? "Renew it any time before then." : ""}
+        <p><a href="${x.link}">How to renew it</a>${x.canHide ? `<button type="button" class="back" data-hide="${i}">Remind me 5 days before</button>` : ""}</p></div>`).join("");
+      el.querySelectorAll("[data-hide]").forEach((b) => b.addEventListener("click", () => { KeyDates.hide(items[b.dataset.hide]); draw(); }));
+    };
+    draw();
+    // The same dates under Cloudflare and GitHub in Your accounts (the ? is in js/qtip.js).
+    // Not known (no answer, or a Worker from before key dates): no line.
+    document.querySelectorAll(".acct-key").forEach((row) => {
+      const key = row.dataset.key, date = info.dates[key], n = date ? KeyDates.left(date) : null;
+      const how = `guide/how-to.html#${KeyDates.KEYS[key].job}`;
+      row.innerHTML = date
+        ? `<span class="acct-date${n < 0 ? " bad" : n <= KeyDates.FIRST ? " soon" : ""}">Key ${n < 0 ? "ran" : "runs"} out ${KeyDates.show(date)}</span>`
+        : key === "cloudflare" && !info.old && !info.failed ? `<span class="acct-date"><a href="${how}">Add your key's end date</a></span>` : "";
+    });
   }
+  // Back from How to with a new date: the browser may show the page as it was left.
+  addEventListener("pageshow", (e) => { if (e.persisted && state.pw && keysChecked) { keysChecked = false; checkKeys(); } });
 
   // ---------- updates ----------
   // Riders see one thing: "Update". Behind it are two parts:
@@ -293,7 +313,7 @@
       ${noteList(latest.notes, needsWorker && latest.workerNotes)}
       <div class="row"><button id="btn-update" class="primary" type="button">Update</button></div>
       <p class="hint" id="update-msg" aria-live="polite" style="margin:8px 0 0">${time}</p>
-      <p class="hint small" style="margin:6px 0 0">Or on GitHub: ${ghLink("update.yml", "Actions → Get Ride Studio updates → Run workflow")}.</p>`;
+      <p class="hint small" style="margin:6px 0 0"><a href="guide/how-to.html#update-by-hand">How to update by hand</a></p>`;
     el.hidden = false;
     $("btn-update").addEventListener("click", () => startUpdate(needsWorker));
   }
@@ -308,8 +328,8 @@
     } catch (e) {
       btn.disabled = false;
       if (/set up|GITHUB_TOKEN/i.test(e.message)) {
-        msg.innerHTML = `One-tap updates need the optional GitHub token (setup guide: <a href="guide/one-tap.html">One-tap maps and updates</a>). For now: ${ghLink("update.yml", "open it on GitHub")} and tap <b>Run workflow</b>.`;
-      } else msg.innerHTML = `${esc(e.message)}. You can also ${ghLink("update.yml", "run it on GitHub")}.`;
+        msg.innerHTML = `One-tap updates aren't set up, or their GitHub key ran out. <a href="guide/how-to.html#update-by-hand"><b>How to update by hand</b></a>`;
+      } else msg.innerHTML = `${esc(e.message)}. <a href="guide/how-to.html#update-by-hand"><b>How to update by hand</b></a>`;
       return;
     }
     const t0 = Date.now();
@@ -395,6 +415,8 @@
       return false;
     }
   }
+  // Back from How to with a new date: the browser may show the page as it was left.
+  addEventListener("pageshow", (e) => { if (e.persisted && state.pw && keysChecked) { keysChecked = false; checkKeys(); } });
 
   // ---------- the Worker's part, and the Update box (Tools and settings) ----------
   // With setup step 7 done, Base Camp puts new Worker code into Cloudflare by
@@ -416,6 +438,7 @@
     $("wu-state").textContent = line;
     $("wu-state").hidden = !line;
     $("wu-state").classList.toggle("ok", now === "ok");
+    $("wu-state").classList.toggle("ready", !wait && now === "ready");
     $("wu-msg").innerHTML = [text, box.msg].filter(Boolean).join(" ");
     $("wu-msg").hidden = !$("wu-msg").innerHTML;
     $("wu-see").hidden = wait || now !== "ready";
@@ -504,10 +527,32 @@
   // ---------- ride list ----------
   async function openList() {
     show("list");
-    checkMapToken();
+    checkKeys();
     checkUpdates();
     renderPrivacy();
     location.hash = "";
+    try {
+      state.rides = await api("GET", "/rides");
+    } catch (e) {
+      toast(e.message, true);
+      return;
+    }
+    renderImport();
+    AdminSocial.home(social, state.rides);
+  }
+
+  // ---------- Edit rides: every ride, the one being ridden first ----------
+  // Riding now, then coming up (soonest first), then finished (newest first).
+  function rideOrder(rides) {
+    const RANK = { live: 0, planned: 1, archived: 2 }, day = (r) => String(r.startUtc || r.startDate || "");
+    return [...rides].sort((a, b) => {
+      const s = statusOf(a);
+      return RANK[s] - RANK[statusOf(b)] || (s === "planned" ? (day(a) || "9").localeCompare(day(b) || "9") : day(b).localeCompare(day(a)));
+    });
+  }
+  async function openRides() {
+    show("rides");
+    location.hash = "rides";
     const cards = $("ride-cards");
     cards.textContent = "Loading…";
     try {
@@ -520,10 +565,10 @@
     if (!state.rides.length) {
       const p = document.createElement("p");
       p.className = "muted";
-      p.textContent = "No rides yet. Tap New ride to plan one.";
+      p.innerHTML = 'No rides yet. Make one in the <a href="routes.html">Workshop</a>.';
       cards.appendChild(p);
     }
-    state.rides.forEach((r) => {
+    rideOrder(state.rides).forEach((r) => {
       const status = statusOf(r);
       const card = document.createElement("button");
       card.type = "button";
@@ -533,114 +578,24 @@
       b.appendChild(pill(status));
       const meta = document.createElement("div");
       meta.className = "meta";
-      meta.textContent = r.startDate ? `Starts ${r.startDate}` : "No start date yet";
+      const day = r.startDate && new Date(r.startDate + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      meta.textContent = day ? `${status === "planned" ? "Starts" : "Started"} ${day}` : "No start date yet";
       card.append(b, meta);
       card.addEventListener("click", () => openRide(r.id));
       cards.appendChild(card);
     });
-    renderImport();
-    renderNextRide();
-    AdminSocial.home(social, state.rides);
   }
+  $("btn-edit-rides").addEventListener("click", openRides);
+  $("btn-rides-back").addEventListener("click", openList);
+
   // What admin-social.js (messages, thoughts, Rides, highlight photo) uses from here.
   const social = { api, toast, busy, armThen, saved: (ride) => (state.ride = ride) };
-
-  // ---------- upcoming ride: the daily plan for the Studio home ----------
-  // Distance and climbing per day (ranges; the top numbers set the day's end,
-  // whichever comes first) and rest days per week. Only the "at a glance"
-  // cards on the Studio home use them.
-  async function renderNextRide() {
-    const box = $("next-ride");
-    const now = Date.now();
-    const live = state.rides.find((r) => statusOf(r) === "live");
-    const next = live || state.rides.filter((r) => statusOf(r) === "planned").sort((a, b) => String(a.startUtc || a.startDate || "9").localeCompare(String(b.startUtc || b.startDate || "9")))[0];
-    if (!next) { box.hidden = true; return; }
-    let ride;
-    try { ride = await api("GET", `/rides/${encodeURIComponent(next.id)}`); } catch (e) { box.hidden = true; return; }
-    const U = window.Units;
-    const metric = () => !!(U && U.metric);
-    const toD = (m) => (m == null ? "" : String(Math.round(metric() ? m / 1000 : m / 1609.344)));
-    const toE = (m) => (m == null ? "" : String(Math.round(metric() ? m : m * 3.28084)));  // 0.1 m storage keeps whole feet exact
-    const fromD = (v) => (v === "" || !(Number(v) > 0) ? null : Number(v) * (metric() ? 1000 : 1609.344));
-    const fromE = (v) => (v === "" || !(Number(v) > 0) ? null : Number(v) / (metric() ? 1 : 3.28084));
-    const plan = ride.dayPlan || {};
-    // What's in the form, in metres: kept across mi/km switches, so 70 mi
-    // shows as 113 km and comes back as 70 mi (only typed values are re-read).
-    const draft = { d0: plan.dist?.[0] ?? null, d1: plan.dist?.[1] ?? null, e0: plan.climb?.[0] ?? null, e1: plan.climb?.[1] ?? null };
-    const readForm = () => {
-      if (!$("nr-d0")) return;
-      [["d0", toD, fromD], ["d1", toD, fromD], ["e0", toE, fromE], ["e1", toE, fromE]].forEach(([k, to, from]) => {
-        const v = $(`nr-${k}`).value;
-        if (v !== to(draft[k])) draft[k] = from(v);
-      });
-    };
-    let rest = plan.rest ?? 1;
-    let weekStart = Number.isInteger(plan.weekStart) ? plan.weekStart : null; // null: from the phone
-    const when = live ? (ride.startDate ? `Started ${new Date(ride.startDate + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : "") : ride.startDate ? `Starts ${new Date(ride.startDate + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : "No start date yet";
-    const draw = () => {
-      const dU = metric() ? "km" : "mi", eU = metric() ? "m" : "ft";
-      box.innerHTML = `<div class="nr-top"><h2></h2><div class="nr-units" role="group" aria-label="Units"><button type="button" data-u="imperial">mi</button><button type="button" data-u="metric">km</button></div></div><p class="nr-sub"></p>
-      <div class="nr-grid">
-        <b>Daily plan: distance (${dU})</b>
-        <span>from</span><input id="nr-d0" type="number" inputmode="numeric" min="0" step="1" /><span>to</span><input id="nr-d1" type="number" inputmode="numeric" min="0" step="1" />
-        <b>Daily plan: climbing (${eU})</b>
-        <span>from</span><input id="nr-e0" type="number" inputmode="numeric" min="0" step="${metric() ? 50 : 100}" /><span>to</span><input id="nr-e1" type="number" inputmode="numeric" min="0" step="${metric() ? 50 : 100}" />
-      </div>
-      <b style="display:block;margin-top:12px;font-size:0.9rem;font-weight:600">Rest days per week</b>
-      <div class="stepper"><button type="button" id="nr-minus" aria-label="One fewer rest day">−</button><output id="nr-rest" aria-live="polite"></output><button type="button" id="nr-plus" aria-label="One more rest day">+</button></div>
-      <label for="nr-week" style="margin-top:12px;color:var(--text);font-weight:600;font-size:0.9rem">Weeks start on</label>
-      <select id="nr-week" style="max-width:280px"></select>
-      <p class="hint">Only used for the "at a glance" cards on the Studio home (the week start sets the calendar rows), and you can change it any time. Each day ends at the top distance or the top climbing, whichever comes first.</p>
-      <div class="nr-foot"><button id="nr-save" class="primary small" type="button">Save plan</button><span id="nr-msg" class="hint"></span></div>`;
-      box.querySelector("h2").textContent = `${live ? "Riding now" : "Upcoming ride"}: ${ride.name}`;
-      box.querySelector(".nr-sub").textContent = when;
-      $("nr-d0").value = toD(draft.d0); $("nr-d1").value = toD(draft.d1);
-      $("nr-e0").value = toE(draft.e0); $("nr-e1").value = toE(draft.e1);
-      box.querySelectorAll("[data-u]").forEach((b) => {
-        const on = (b.dataset.u === "metric") === metric();
-        b.classList.toggle("on", on);
-        b.setAttribute("aria-pressed", String(on));
-        // mi/km: the same setting as the map's, remembered on this device.
-        b.addEventListener("click", () => { if (on || !U) return; readForm(); U.set(b.dataset.u === "metric"); draw(); });
-      });
-      const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-      const auto = U && U.weekStartAuto ? U.weekStartAuto() : 1;
-      $("nr-week").innerHTML = `<option value="">Automatic (${DAYS[auto]})</option>` + DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join("");
-      $("nr-week").value = weekStart == null ? "" : String(weekStart);
-      $("nr-week").addEventListener("change", () => (weekStart = $("nr-week").value === "" ? null : Number($("nr-week").value)));
-      const showRest = () => ($("nr-rest").value = $("nr-rest").textContent = String(rest));
-      showRest();
-      $("nr-minus").addEventListener("click", () => { rest = Math.max(0, rest - 1); showRest(); });
-      $("nr-plus").addEventListener("click", () => { rest = Math.min(3, rest + 1); showRest(); });
-      $("nr-save").addEventListener("click", (e) => busy(e.currentTarget, async () => {
-        readForm();
-        const d = [draft.d0, draft.d1], c = [draft.e0, draft.e1];
-        if (d[0] != null && d[1] != null && d[0] > d[1]) throw new Error("The distance 'from' is more than 'to'");
-        if (c[0] != null && c[1] != null && c[0] > c[1]) throw new Error("The climbing 'from' is more than 'to'");
-        if (d[1] == null && c[1] == null) throw new Error("Fill in at least the top distance or the top climbing");
-        const saved = await api("PUT", `/admin/rides/${encodeURIComponent(ride.id)}`, { dayPlan: { dist: d[1] != null ? d : null, climb: c[1] != null ? c : null, rest, weekStart } });
-        if (!saved.dayPlan) { $("nr-msg").textContent = "Your Worker doesn't keep the plan yet: paste the latest Worker code into Cloudflare (Update steps above), then save again."; $("nr-msg").className = "hint bad"; return; }
-        $("nr-msg").textContent = "✓ Saved";
-        $("nr-msg").className = "hint ok";
-      }));
-    };
-    draw();
-    box.hidden = false;
-  }
 
   // Your GitHub copy: owner.github.io/repo/… → github.com/owner/repo
   {
     const m = location.hostname.match(/^([^.]+)\.github\.io$/), repo = location.pathname.split("/").filter(Boolean)[0];
     if (m && repo && $("github-link")) $("github-link").href = `https://github.com/${m[1]}/${repo}`;
   }
-
-  $("btn-new").addEventListener("click", (e) =>
-    busy(e.currentTarget, async () => {
-      const ride = await api("POST", "/admin/rides", { name: "New ride" });
-      await openRide(ride.id);
-      $("f-name").select();
-    }),
-  );
 
   // (Kept from the original tracker: imports old static trips; none here.)
   function renderImport() {
@@ -694,10 +649,10 @@
   // Rides are made, picked and edited from the Route workshop; it opens this
   // editor with ?from=workshop, and leaving the editor goes back there.
   const fromWorkshop = new URLSearchParams(location.search).get("from") === "workshop";
-  const backLabel = fromWorkshop ? "‹ Workshop" : "‹ Base Camp";
+  const backLabel = fromWorkshop ? "‹ Workshop" : "‹ Edit rides";
   function leaveRide(id) {
     if (fromWorkshop) { location.href = `routes.html${id ? `?ride=${encodeURIComponent(id)}` : ""}`; return; }
-    openList();
+    openRides();
   }
   $("btn-back").textContent = backLabel;
   // A blank editor: nothing is made until Save. Routes, recorded tracks and
@@ -740,10 +695,78 @@
     $("f-interval").value = r.intervalMin || 10;
     $("f-photos").value = folderLink(r.photosFolderId);
     $("f-note").value = r.note || "";
+    plan.fill(r.dayPlan);
     setDirty(false);
   }
 
+  // ---------- the ride's daily plan ----------
+  // Distance and climbing per day (ranges; the top numbers set the day's end,
+  // whichever comes first), rest days per week and the first day of the week.
+  // Only the "at a glance" cards use them. Saved with the rest of the form.
+  const plan = (() => {
+    const U = window.Units, FIELDS = ["d0", "d1", "e0", "e1"];
+    const metric = () => !!(U && U.metric);
+    const to = (k, m) => (m == null ? "" : String(Math.round(k[0] === "d" ? (metric() ? m / 1000 : m / 1609.344) : metric() ? m : m * 3.28084))); // 0.1 m storage keeps whole feet exact
+    const from = (k, v) => (v === "" || !(Number(v) > 0) ? null : k[0] === "d" ? Number(v) * (metric() ? 1000 : 1609.344) : Number(v) / (metric() ? 1 : 3.28084));
+    // What's in the form, in metres: kept across mi/km switches, so 70 mi
+    // shows as 113 km and comes back as 70 mi (only typed values are re-read).
+    let draft = {}, rest = 1, changed = false, restTouched = false;
+    const read = () => FIELDS.forEach((k) => {
+      const v = $(`nr-${k}`).value;
+      if (v !== to(k, draft[k])) draft[k] = from(k, v);
+    });
+    function draw() {
+      $("nr-du").textContent = metric() ? "km" : "mi";
+      $("nr-eu").textContent = metric() ? "m" : "ft";
+      FIELDS.forEach((k) => ($(`nr-${k}`).value = to(k, draft[k])));
+      $("nr-rest").textContent = String(rest);
+      $("day-plan").querySelectorAll("[data-u]").forEach((b) => {
+        const on = (b.dataset.u === "metric") === metric();
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+    }
+    const touch = () => { changed = true; setDirty(true); };
+    // mi/km: the same setting as the map's, remembered on this device.
+    $("day-plan").querySelectorAll("[data-u]").forEach((b) => b.addEventListener("click", () => { read(); U.set(b.dataset.u === "metric"); draw(); }));
+    FIELDS.forEach((k) => $(`nr-${k}`).addEventListener("input", touch));
+    $("nr-week").addEventListener("change", () => { restTouched = true; touch(); });
+    [["nr-minus", -1], ["nr-plus", 1]].forEach(([id, by]) => $(id).addEventListener("click", () => {
+      const was = rest;
+      rest = Math.min(3, Math.max(0, rest + by));
+      if (rest !== was) { restTouched = true; $("nr-rest").textContent = String(rest); touch(); }
+    }));
+    const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    $("nr-week").innerHTML = `<option value="">Automatic (${DAYS[U && U.weekStartAuto ? U.weekStartAuto() : 1]})</option>` + DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join("");
+    return {
+      fill(p) {
+        p = p || {};
+        draft = { d0: p.dist?.[0] ?? null, d1: p.dist?.[1] ?? null, e0: p.climb?.[0] ?? null, e1: p.climb?.[1] ?? null };
+        rest = p.rest ?? 1;
+        $("nr-week").value = Number.isInteger(p.weekStart) ? String(p.weekStart) : "";
+        changed = restTouched = false;
+        draw();
+      },
+      // What to save: undefined when it wasn't touched, null for an emptied plan.
+      value() {
+        if (!changed) return undefined;
+        read();
+        const d = [draft.d0, draft.d1], c = [draft.e0, draft.e1];
+        if (d[0] != null && d[1] != null && d[0] > d[1]) throw new Error("The distance 'from' is more than 'to'");
+        if (c[0] != null && c[1] != null && c[0] > c[1]) throw new Error("The climbing 'from' is more than 'to'");
+        if (d[1] == null && c[1] == null) {
+          if (d[0] != null || c[0] != null || restTouched) throw new Error("Daily plan: fill in at least the top distance or the top climbing");
+          return null;
+        }
+        const week = $("nr-week").value;
+        return { dist: d[1] != null ? d : null, climb: c[1] != null ? c : null, rest, weekStart: week === "" ? null : Number(week) };
+      },
+      saved() { changed = restTouched = false; },
+    };
+  })();
+
   function renderRide() {
+    $("day-plan").hidden = !state.isNew && statusOf(state.ride) === "archived"; // a finished ride has no days left to plan
     if (state.isNew) {
       $("ride-title").textContent = "New ride";
       $("ride-banner").textContent = "Give it a name (the rest can wait), then Save. Routes, recorded tracks and its status come after that.";
@@ -824,6 +847,7 @@
       const startDate = $("f-start").value || null;
       const intervalMin = Number($("f-interval").value);
       if (!(intervalMin >= 1 && intervalMin <= 240)) throw new Error("Update interval must be 1–240 minutes");
+      const dayPlan = plan.value();
       if (state.isNew) {
         const name = $("f-name").value.trim();
         if (!name) { $("f-name").focus(); throw new Error("Give the ride a name first"); }
@@ -839,7 +863,9 @@
         startUtc: startUtcFor(startDate, state.ride),
         photosFolderId: folder,
         note: $("f-note").value,
+        ...(dayPlan === undefined ? {} : { dayPlan }),
       });
+      plan.saved();
       setDirty(false);
       renderRide();
       toast("Saved");
@@ -1826,7 +1852,11 @@
   // Open straight to a ride if the URL says so (#ride=<id>).
   window.addEventListener("hashchange", () => {
     const m = /^#ride=([a-z0-9-]+)$/.exec(location.hash);
-    if (m && state.pw && (!state.ride || state.ride.id !== m[1])) openRide(m[1]);
+    if (m && state.pw && (!state.ride || state.ride.id !== m[1] || $("view-ride").hidden)) return openRide(m[1]);
+    // The phone's back button: ride → Edit rides → Base Camp.
+    if (!state.pw || state.dirty) return;
+    if (location.hash === "#rides" && $("view-rides").hidden) openRides();
+    if (!location.hash && !fromWorkshop && $("view-list").hidden) openList();
   });
 
   const initialHash = location.hash;

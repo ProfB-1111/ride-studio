@@ -20,7 +20,7 @@ Pages you get:
 3. Wait about a minute, then open the setup guide in your browser:
    `https://YOUR-GITHUB-NAME.github.io/YOUR-REPOSITORY-NAME/site/guide/`
 
-The setup guide takes it from there. If you use an AI helper (Claude, ChatGPT), attach `AI_HELPER.txt` from this repository at the start of the chat so it knows how the tracker works.
+The setup guide takes it from there. Stuck? Tap **Stuck? Ask Evan** at the bottom of the step. Evan makes Ride Studio, and no GitHub account is needed for it. Questions are public, so never include passwords, keys or your Worker address.
 
 ## Private or public
 
@@ -51,13 +51,13 @@ Either way, each finished ride inside one of your rides' dates is added exactly 
 
 ## Ride Studio as an app
 
-**Ride Studio home** (`site/studio.html`) shows your current ride at a glance: today (ridden, weather, sunset), tomorrow (distance, climbing, forecast at both ends), and the whole ride (progress, days left, finish date). Set a daily plan (distance and climbing ranges, rest days per week) on Base Camp; rest days you've taken are found from days with no tracking. Tap a day to open it in the planner with A and B set; tap the ride to open the map. It opens with no signal too, from data saved on the phone.
+**Ride Studio home** (`site/studio.html`) shows your current ride at a glance: today (ridden, weather, sunset), tomorrow (distance, climbing, forecast at both ends), and the whole ride (progress, days left, finish date). Set a daily plan (distance and climbing ranges, rest days per week) in Base Camp → **Edit rides** → the ride; rest days you've taken are found from days with no tracking. Tap a day to open it in the planner with A and B set; tap the ride to open the map. It opens with no signal too, from data saved on the phone.
 
 On a phone, open Base Camp → Tools and settings and tap **Install the Ride Studio app**: one app on your home screen with tabs for Studio, Map, Album, Plan, Workshop and Go. Base Camp (`site/admin.html`, the password page where you set up rides and settings) opens from the gear on the Studio tab. In a normal browser the pages look as before. People following your ride get their own, simpler app: **Download the RideTracker app** on the live map puts the map and photo album on their phone, as **RideTracker** (two tabs). On iPhone an installed app keeps its own sign-ins, so sign in to Base Camp and download planner maps once inside it.
 
 ## Changing a service later
 
-Switching from Garmin to SPOT, from the free map to Google Maps, between photo sources, or between Garmin Connect and Ride with GPS doesn't mean setting up again: Base Camp → **Switch a device or service** (or `site/guide/change.html`) shows what your Ride Studio uses now and only the steps to switch, including which old settings to delete.
+Switching from Garmin to SPOT, from the free map to Google Maps, between photo sources, or between Garmin Connect and Ride with GPS doesn't mean setting up again: Base Camp → Tools and settings → **How to** (`site/guide/how-to.html`) has the steps for each, including which old settings to delete.
 
 ## Feedback
 

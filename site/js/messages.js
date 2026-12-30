@@ -2,17 +2,20 @@
  * messages.js — the Messages box on the live map: everyone's messages, the
  * rider's own (and thoughts on the day) in orange, and kudos for today.
  *
- * Phone: a card under the map. Computer: a bar over the map's right side that
- * folds out; it and the weather card take turns.
+ * Phone: a card under the map with the newest five (or the picked day's), so a
+ * swipe always moves the page; all of them open full screen. Computer: a bar
+ * over the map's right side that folds out, with everything in it; it and the
+ * weather card take turns.
  */
 (function () {
+  const LAST = 5; // on the phone's card
   const $ = (id) => document.getElementById(id);
-  const box = $("messages"), list = $("msgs-list"), form = $("msgs-form"), kudos = $("msgs-kudos");
+  const box = $("messages"), list = $("msgs-list"), form = $("msgs-form"), kudos = $("msgs-kudos"), more = $("msgs-more"), all = $("msgs-all"), allList = $("msgs-all-list");
   const wide = matchMedia("(min-width: 900px)");
   const COLORS = ["#7cc7ff", "#9ff0b8", "#d3b8ff", "#ff9d7a", "#ffd166", "#8fe3dc", "#ffb3d1"];
   const BIKE = '<svg viewBox="0 0 46 34" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="23" r="7.5"/><circle cx="35" cy="23" r="7.5"/><path d="M11 23 18 11h12l5 12M18 11l5 12H11m12 0 7-12M15 7h6m9 4-1.5-5H33"/></g></svg>';
   const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14c-1.6-1.6-2-3.2-2-6.5a5 5 0 0 0-10 0c0 3.3-.4 4.9-2 6.5zM10 20.2h4M12 5.5V3.8"/></svg>';
-  let open = false, sig = "", wantDay = null, asked = location.hash === "#messages";
+  let open = false, sig = "", wantDay = null, picked = null, asked = location.hash === "#messages";
 
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -105,7 +108,7 @@
     $("msgs-last").textContent = last ? `${last.name}: ${last.text}` : "Post the first message";
 
     who(d.rider);
-    const now = JSON.stringify([d.messages, d.kudos, today, S().startKey, (window.tracker.days || []).map((x) => [x.key, x.color])]);
+    const now = JSON.stringify([wide.matches, picked, d.messages, d.kudos, today, S().startKey, (window.tracker.days || []).map((x) => [x.key, x.color])]);
     if (now !== sig) {
       sig = now;
       const days = new Map();
@@ -115,14 +118,34 @@
         days.get(key).push({ ...m, key });
       });
       Object.keys(d.kudos).forEach((k) => { if (!days.has(k)) days.set(k, []); });
-      const was = list.scrollHeight, top = list.scrollTop;
-      list.replaceChildren(...[...days].sort((a, b) => b[0].localeCompare(a[0])).flatMap(([key, msgs]) => [dayLine(key, d.kudos[key]), ...msgs.map(one)]));
-      if (!days.size) list.append(el("p", "sc-note", "No messages yet. Be the first!"));
-      if (top > 10) list.scrollTop = top + list.scrollHeight - was; // reading further down: stay there
+      byDay = days;
+      fill(list, wide.matches ? days : few(days));
+      if (all.open) fill(allList, days);
+      if (wide.matches) list.tabIndex = 0; else list.removeAttribute("tabindex"); // only where it scrolls
+      list.setAttribute("aria-label", wide.matches ? "All messages, newest first" : "Newest messages");
+      more.hidden = wide.matches || !d.messages.length;
+      $("msgs-all-n").textContent = d.messages.length || "";
     }
     if (looking()) markSeen();
     toDay();
     if (asked) { asked = false; setTimeout(openUp, 300); }
+  }
+
+  let byDay = new Map(); // day → its messages
+  function fill(l, days) {
+    const was = l.scrollHeight, top = l.scrollTop;
+    l.replaceChildren(...rows(days, RideSocial.data().kudos));
+    if (!l.children.length) l.append(el("p", "sc-note", "No messages yet. Be the first!"));
+    if (top > 10) l.scrollTop = top + l.scrollHeight - was; // reading further down: stay there
+  }
+  const rows = (days, given) => [...days].sort((a, b) => b[0].localeCompare(a[0]))
+    .flatMap(([key, msgs]) => [dayLine(key, given[key]), ...(msgs.length || key !== picked ? msgs.map(one) : [el("p", "sc-note", "No messages for this day.")])]);
+  // The phone's card: the picked day's newest, else the newest of all.
+  function few(days) {
+    if (picked) return new Map([[picked, (days.get(picked) || []).slice(0, LAST)]]);
+    const newest = [...days.values()].flat().sort((a, b) => b.t - a.t).slice(0, LAST), out = new Map();
+    newest.forEach((m) => out.set(m.key, [...(out.get(m.key) || []), m]));
+    return out;
   }
 
   const looking = () => !box.hidden && (open || !wide.matches);
@@ -133,12 +156,31 @@
 
   // A day picked in the calendar or on the map: its line, or the nearest before it.
   function toDay() {
-    if (!wantDay || !looking()) return;
-    const lines = [...list.querySelectorAll(".msg-day")];
-    const line = lines.find((x) => x.dataset.day <= wantDay) || lines[lines.length - 1];
+    if (!wantDay || !open || !wide.matches) return;
+    scrollToDay(list, wantDay);
     wantDay = null;
-    if (line) list.scrollTop += line.getBoundingClientRect().top - list.getBoundingClientRect().top;
   }
+  function scrollToDay(l, day) {
+    const lines = [...l.querySelectorAll(".msg-day")];
+    const line = lines.find((x) => x.dataset.day <= day) || lines[lines.length - 1];
+    if (line) l.scrollTop += line.getBoundingClientRect().top - l.getBoundingClientRect().top;
+  }
+
+  // ---------- all of them, full screen (phones) ----------
+  // The phone's back button closes it too.
+  const back = () => { if (all.open) all.close(); };
+  const closeAll = () => { if (history.state?.msgsAll) history.back(); else back(); };
+  more.addEventListener("click", () => {
+    all.showModal();
+    allList.scrollTop = 0;
+    fill(allList, byDay);
+    if (picked) scrollToDay(allList, picked);
+    history.pushState({ msgsAll: true }, "");
+    window.addEventListener("popstate", back);
+  });
+  $("msgs-all-close").addEventListener("click", closeAll);
+  all.addEventListener("cancel", (e) => { e.preventDefault(); closeAll(); });
+  all.addEventListener("close", () => { window.removeEventListener("popstate", back); allList.replaceChildren(); });
 
   // ---------- who is writing ----------
   let renaming = false;
@@ -218,6 +260,7 @@
       text.dispatchEvent(new Event("input"));
       showEmojis(false);
       renaming = false;
+      picked = null; // yours is with the newest
       list.scrollTop = 0;
       render();
       list.scrollTop = 0;
@@ -266,5 +309,5 @@
   });
   document.addEventListener("social:changed", render);
   document.addEventListener("tracker:days-drawn", render);
-  document.addEventListener("tracker:day-selected", (e) => { wantDay = e.detail.dayKey; toDay(); });
+  document.addEventListener("tracker:day-selected", (e) => { wantDay = picked = e.detail.dayKey; if (window.tracker.ride) render(); });
 })();

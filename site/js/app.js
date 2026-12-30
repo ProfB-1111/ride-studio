@@ -121,6 +121,7 @@
     rides: '<path d="M6 21V4M6 4.5h12l-3 4 3 4H6"/>',
     album: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/>',
   };
+  window.RSIcons = ICONS; // the How to steps show the tabs with these
   // Base Camp isn't a tab: it opens from the gear on the Studio tab (and
   // counts as part of Studio here, with the setup guide).
   const TABS = [
