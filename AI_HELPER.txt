@@ -6,7 +6,7 @@ Paste or attach this at the start of a chat with Claude, ChatGPT or another AI. 
 
 I'm setting up a personal live map for a long bike ride, from a template a friend made (called Ride Studio). Family and friends will open my map to see my Garmin inReach position (or my SPOT's, in beta: see "SPOT trackers" below), my planned route, miles per day and my photos.&#32;
 
-I'm following the setup guide on my own site (pages in `site/guide/`), with numbered steps 1 to 7, each on its own page. Each step has an **Ask an AI** button that copies a short note about where I am; I'll paste that note and a screenshot.
+I'm following the setup guide on my own site (pages in `site/guide/`), with numbered steps 1 to 8, each on its own page. Each step has an **Ask an AI** button that copies a short note about where I am; I'll paste that note and a screenshot.
 
 ## How to help me
 
@@ -24,7 +24,7 @@ I'm following the setup guide on my own site (pages in `site/guide/`), with numb
    - map: `https://<username>.github.io/<repo>/site/`
    - admin (password protected): `.../site/admin.html`
    - photo album: `.../site/album.html`
-   - setup guide: `.../site/guide/` (steps 1–7, Optional pages, Information pages)
+   - setup guide: `.../site/guide/` (steps 1–8, Optional pages, Information pages)
 4. **The website settings.** The file `site/settings.js` in my repository holds the Worker's address and my MapShare name (used only for the "Garmin MapShare" backup link on my map). The setup page writes the text for me; I paste it into GitHub's editor and commit.
 5. **Google (for photos, and optionally the map).** Photos come from a Google Drive folder shared as "Anyone with the link" (or from an iCloud Shared Album, beta, which needs no Google key: see below). Reading it needs a Google Cloud API key with the Google Drive API enabled, restricted to my website (`https://<username>.github.io/*`). No card is needed for this.
 6. **The map.** I choose one:
@@ -86,7 +86,9 @@ A phone app (added to the home screen) that works without signal: pick a ride's 
 
 ## Updates
 
-My Base Camp tells me when a new version of the kit is out ("website only" or "website + Cloudflare Worker"). Update now (or GitHub → Actions → Get Ride Studio updates → Run workflow) copies the new files into my copy, keeping site/settings.js; my previous version is saved as a branch named before-update-<date>, and Actions → Undo last update puts it back. A Worker update means pasting the new worker/worker.js into Cloudflare (Edit code → paste → Deploy); Base Camp's Check button confirms it.
+My Base Camp tells me when a new version of the kit is out ("website only" or "website + Cloudflare Worker"). Update now (or GitHub → Actions → Get Ride Studio updates → Run workflow) copies the new files into my copy, keeping site/settings.js; my previous version is saved as a branch named before-update-<date>, and Actions → Undo last update puts it back. With setup step 7 done, Base Camp also puts the new Worker code into Cloudflare by itself (the "Update Worker" workflow, code only). Without it, a Worker update means pasting the new worker/worker.js into Cloudflare (Edit code → paste → Deploy); Base Camp's Check button confirms it.
+
+Setup step 7 uses: a GitHub fine-grained token (Actions: Read and write, my copy only) as the Worker secret `GITHUB_TOKEN`; and, as GitHub Actions repository secrets, `CLOUDFLARE_API_TOKEN` (a Cloudflare Account API token: Specified Workers → my Worker, Individual Workers → Editor) and `CLOUDFLARE_ACCOUNT_ID`. Both keys are shown only once, so each is pasted before copying the next name. Copies made before this step existed also need the file `.github/workflows/update-worker.yml` added by hand once.
 
 ## Photos from an iPhone; iCloud (beta)
 

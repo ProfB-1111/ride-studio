@@ -13,7 +13,8 @@ body { background: var(--bg); color: var(--text); font: 15px/1.4 var(--font); di
 
 .abar { display: flex; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); }
 .abar .back { color: var(--text); text-decoration: none; font-weight: 600; white-space: nowrap; padding: 8px 4px; }
-.abar select { flex: 1; font: 600 14px var(--font); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 40px; }
+.abar h1 { flex: 1; margin: 0 6px; font: 700 17px/1.25 var(--font); overflow-wrap: anywhere; }
+.abar select { flex: 0 1 260px; font: 600 14px var(--font); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 40px; }
 
 .alayout { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .viewer { flex: 1 1 55%; min-height: 0; display: flex; flex-direction: column; background: #0d1011; }
@@ -28,6 +29,8 @@ body { background: var(--bg); color: var(--text); font: 15px/1.4 var(--font); di
 .nav button i { font: 700 24px/1 var(--font); margin-top: -3px; }
 @media (min-width: 700px) { .nav button { width: auto; padding: 0 14px; } }
 .nav button:disabled { opacity: 0.3; cursor: default; }
+.vote { display: none; }
+.votes-on .vote { display: block; }
 .caption { flex: 1; text-align: center; font-size: 0.88rem; }
 .count { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
@@ -77,3 +80,30 @@ body { background: var(--bg); color: var(--text); font: 15px/1.4 var(--font); di
   html.rs-fb-on body { overflow: visible; min-height: calc(100vh + 68px); min-height: calc(100dvh + 68px); }
   html.rs-fb-on .alayout { flex: 1 0 0; }
 }
+
+/* Phone: the name and the menu on lines of their own; the heart beside the
+   photo's time, and the two buttons under them. */
+@media (max-width: 899px) {
+  .abar { position: relative; flex-wrap: wrap; gap: 0 8px; }
+  .abar .past-rides { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 4px); left: calc(max(10px, env(safe-area-inset-left)) + 72px); margin: 0; } /* in the top row: the photo keeps its room */
+  .abar .fm-open { order: 1; }
+  .abar h1 { order: 2; flex: 1 0 100%; margin: 0 4px 6px; }
+  .abar select { order: 3; flex: 1 0 100%; }
+}
+@media (max-width: 699px) {
+  .nav.votes-on { flex-wrap: wrap; }
+  .votes-on .caption { order: 1; flex: 1 0 55%; text-align: left; }
+  .votes-on .vote { order: 2; }
+  .votes-on button:is(#prev, #next) { order: 3; flex: 1 0 40%; width: auto; min-height: 42px; }
+}
+
+/* Favorites: a grid in place of the photo and the map */
+.show-favs .alayout { display: none; }
+.favs { flex: 1; min-height: 0; overflow-y: auto; padding: 12px max(12px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.favs p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+#favs-reel { margin-bottom: 2px; color: var(--text, #eef0ea); }
+#favs-reel:empty { display: none; }
+.favs p button { padding: 6px 0; border: 0; background: none; color: #ffb347; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.favs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(155px, 21vw)), 1fr)); gap: 10px; }
+.favs-grid .fav { height: auto; aspect-ratio: 1; }
+@media (min-width: 900px) { .favs-grid .fav { aspect-ratio: 3 / 2; } }

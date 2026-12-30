@@ -49,6 +49,13 @@
  *   /rides/<id>/trail               recorded device track: [[unixSec, lon, lat, ele?], …] sorted by time
  *   /rides/<id>/icloud              the ride's iCloud Shared Album (beta; photosFolderId "icloud-<token>"):
  *                                   {name, items: [{id, name, video, utcTime, approxTime, thumb, big, play, width, height}]}
+ *   /rides/<id>/social              messages, kudos per day and votes per photo (see "Messages, kudos
+ *                                   and photo votes" further down);  /rides/<id>/votes: the votes alone
+ *
+ * Public (POST), for everyone following:
+ *   /rides/<id>/messages            {device, name, text}
+ *   /rides/<id>/kudos               {device, day}      one per browser per day, live rides only
+ *   /rides/<id>/votes               {device, photos}   all the photos this browser has a heart on
  *
  * Admin (Authorization: Bearer <ADMIN_PASSWORD>):
  *   GET    /admin/check
@@ -60,6 +67,9 @@
  *                                             Actions read & write) {repo?}
  *   GET/PUT /admin/rides/:id/notes            private notes for the planner {notes, sources, clear?}
  *   POST/GET /admin/update                    same, for the "Get Ride Studio updates" workflow
+ *   POST   /admin/update-worker {what: "update"|"undo"|"check", repo?}   start the "Update Worker" workflow
+ *   GET    /admin/update-worker               its latest run, plus {id, title}; status "off" (no GITHUB_TOKEN)
+ *                                             or "missing" (this copy has no such workflow yet)
  *   GET    /admin/build-maps                  latest run of that workflow {status, conclusion, created, url,
  *                                             tokenExpires (ISO or null), tokenProblem?}
  *   POST   /admin/rides                       create  {name, startDate, startUtc, intervalMin, photosFolderId, note}
@@ -84,6 +94,12 @@
  *   POST   /admin/autotrack/<src>/done/<id> {ride, points, raw}   Base Camp added it: log it
  *   POST   /admin/rwgps/connect {back}        → {url} to send the browser to Ride with GPS's sign-in
  *   POST   /admin/rwgps/disconnect            forget (and revoke) the Ride with GPS connection
+ *   GET/PUT /admin/rider {name}               the rider's name on messages, thoughts and picks
+ *   POST   /admin/rides/<id>/messages         the rider's own message {text}
+ *   PUT    /admin/rides/<id>/thoughts         the rider's thoughts on a day {day, text}; no text removes them
+ *   DELETE /admin/rides/<id>/messages/<mid>   take any message away
+ *   PUT    /admin/rides/<id> also takes hidden (not in Rides), highlight ([up to 3 photo ids, first one largest] | null) and
+ *                                             card (what the Rides page draws)
  */
 
 // Only this MapShare page can be read through the proxy (set from the
@@ -129,6 +145,11 @@ export default {
         requireKv(env);
         if (parts[1] === "webhook" && request.method === "POST") return await rwgpsWebhook(request, env, ctx);
         if (parts[1] === "callback" && request.method === "GET") return await rwgpsCallback(env, ctx, url);
+      }
+      if (parts[0] === "rides" && parts.length === 3 && request.method === "POST") {
+        requireKv(env);
+        await requireViewer(request, env, url); // a private tracker: only with the password
+        return await socialPost(request, env, await getRide(env, parts[1]), parts[2]);
       }
       if (request.method !== "GET") throw httpError(405, "GET only");
       if (parts[0] === "config" && parts.length === 1) return json(await publicConfig(env), 200, { "Cache-Control": "no-store" });
@@ -196,6 +217,9 @@ async function handlePublic(request, env, ctx, url, p) {
     if (!folder.startsWith(ICLOUD_PREFIX)) throw httpError(404, "This ride's photos aren't an iCloud album");
     return cached(new Request(`https://cache.local/icloud/${folder}`), ctx, async () => ({ body: await icloudAlbum(folder.slice(ICLOUD_PREFIX.length)), maxAge: ICLOUD_CACHE_SECONDS }));
   }
+  if ((p[1] === "social" || p[1] === "votes") && p.length === 2) {
+    return json(await socialPublic(env, ride, p[1] === "votes"), 200, { "Cache-Control": "no-store" });
+  }
 
   if (p[1] === "track" && p.length === 2) {
     if (ride.archived) {
@@ -235,6 +259,7 @@ async function handleAdmin(request, env, url, p) {
   if (p[0] === "build-maps" && p.length === 1) return json(await buildMaps(request, env, url, m), 200, { "Cache-Control": "no-store" });
   // Same, for the "Get Ride Studio updates" workflow (Base Camp's Update button).
   if (p[0] === "update" && p.length === 1) return json(await buildMaps(request, env, url, m, "update.yml"), 200, { "Cache-Control": "no-store" });
+  if (p[0] === "update-worker" && p.length === 1) return json(await updateWorker(request, env, url, m), 200, { "Cache-Control": "no-store" });
   // Viewer password: GET → { private }, PUT { password } turns it on (or
   // changes it), PUT { password: null } turns it off.
   if (p[0] === "viewer" && p.length === 1) {
@@ -251,6 +276,16 @@ async function handleAdmin(request, env, url, p) {
       await env.RIDES.put("viewer", JSON.stringify({ salt, hash: await sha256Hex(salt + pw) }));
       return json({ private: true });
     }
+  }
+  // The rider's name on messages.
+  if (p[0] === "rider" && p.length === 1) {
+    if (m === "PUT") {
+      const name = oneLine((await readJson(request)).name);
+      if ([...name].length > NAME_MAX) throw httpError(400, `Keep the name under ${NAME_MAX} letters`);
+      if (name) await env.RIDES.put("rider", name); else await env.RIDES.delete("rider");
+      return json({ name });
+    }
+    return json({ name: (await env.RIDES.get("rider")) || "" });
   }
   // Recorded tracks by themselves (beta): Garmin Connect / Ride with GPS.
   if (p[0] === "autotrack") return await atAdmin(request, env, url, p, m);
@@ -353,11 +388,16 @@ async function handleAdmin(request, env, url, p) {
         env.RIDES.delete(`trail:${ride.id}`),
         env.RIDES.delete(`ride:${ride.id}`),
         env.RIDES.delete(`notes:${ride.id}`),
+        socialDelete(env, ride),
       ]);
       await writeIndex(env, (await getIndex(env)).filter((r) => r.id !== ride.id));
       return json({ ok: true });
     }
   }
+
+  if (p[2] === "thoughts" && p.length === 3 && m === "PUT") return json(await saveThoughts(env, ride, await readJson(request)));
+  if (p[2] === "messages" && p.length === 3 && m === "POST") return json(await riderMessage(env, ride, await readJson(request)), 201);
+  if (p[2] === "messages" && p.length === 4 && m === "DELETE") return json(await deleteMessage(env, ride, p[3]));
 
   if (p[2] === "routes" && p[3] && p.length === 4) {
     const rid = p[3];
@@ -401,6 +441,7 @@ async function handleAdmin(request, env, url, p) {
     ride.archived = true;
     ride.endUtc = end.toISOString();
     ride.trackPoints = track.features.length;
+    ride.card = null;
     await saveRide(env, ride);
     return json(publicRide(ride));
   }
@@ -417,6 +458,7 @@ async function handleAdmin(request, env, url, p) {
     const track = stored && url.searchParams.get("mode") !== "replace" ? mergeTracks(stored, upload) : upload;
     await env.RIDES.put(`track:${ride.id}`, JSON.stringify(track));
     ride.trackPoints = track.features.length;
+    ride.card = null;
     await saveRide(env, ride);
     return json(publicRide(ride));
   }
@@ -428,6 +470,7 @@ async function handleAdmin(request, env, url, p) {
   if (p[2] === "trail" && p.length === 3 && m === "DELETE") {
     await env.RIDES.delete(`trail:${ride.id}`);
     ride.trailPoints = 0;
+    ride.card = null;
     ride.trailVersion = Date.now();
     await saveRide(env, ride);
     return json(publicRide(ride));
@@ -480,12 +523,33 @@ function applyRideFields(ride, body) {
       })
       .sort((a, b) => a.from.localeCompare(b.from));
     ride.trailVersion = Date.now(); // recorded tracks are filtered too
+    ride.card = null;
   }
   if ("photosFolderId" in body) {
     const id = String(body.photosFolderId || "");
     if (id && !/^[A-Za-z0-9_-]{10,130}$/.test(id)) throw httpError(400, "Bad Drive folder or iCloud album id");
     ride.photosFolderId = id || null;
   }
+  // The Rides page: left out of it, the photo chosen for its card, and what the card draws.
+  if ("hidden" in body) ride.hidden = body.hidden === true;
+  if ("highlight" in body) {
+    const picks = (Array.isArray(body.highlight) ? body.highlight : []).filter((id, i, all) => typeof id === "string" && /^[\w;:.+\/=-]{4,100}$/.test(id) && all.indexOf(id) === i).slice(0, 3);
+    ride.highlight = picks.length ? picks : null;
+  }
+  if ("card" in body) ride.card = cleanCard(body.card);
+}
+
+// A finished ride's card, worked out by the rider's browser so that followers
+// don't load the whole ride for it: {m: metres ridden, from, to: first and last
+// riding day, line: [[[lon, lat], …], …]}. Dropped when what was ridden changes.
+function cleanCard(c) {
+  const day = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") ? d : null);
+  if (!c || !(c.m >= 0 && c.m < 1e9) || !Array.isArray(c.line)) return null;
+  let n = 0;
+  const line = c.line.map((part) => (Array.isArray(part) ? part : [])
+    .filter((q) => Array.isArray(q) && Math.abs(q[0]) <= 180 && Math.abs(q[1]) <= 90 && ++n <= 400)
+    .map((q) => [Math.round(q[0] * 1e4) / 1e4, Math.round(q[1] * 1e4) / 1e4])).filter((part) => part.length > 1);
+  return { m: Math.round(c.m), from: day(c.from), to: day(c.to), line };
 }
 
 // Only lets Base Camp reorder, rename, re-role or hide existing routes.
@@ -574,6 +638,11 @@ async function saveRide(env, ride) {
     endUtc: ride.endUtc || null,
     archived: !!ride.archived,
     created: ride.created,
+    // for the Rides page
+    hidden: !!ride.hidden,
+    photosFolderId: ride.photosFolderId || null,
+    highlight: ride.highlight || null,
+    card: (ride.archived && ride.card) || null,
   };
   const list = (await getIndex(env)).filter((r) => r.id !== ride.id);
   list.push(summary);
@@ -613,6 +682,7 @@ async function addTrail(env, ride, points) {
   if (trail.length > MAX_TRAIL_POINTS) throw httpError(413, "Too many recorded-track points for one ride");
   await env.RIDES.put(`trail:${ride.id}`, JSON.stringify(trail));
   ride.trailPoints = trail.length;
+  ride.card = null;
   ride.trailVersion = Date.now();
   await saveRide(env, ride);
   return ride;
@@ -678,6 +748,307 @@ function mergeTracks(a, b) {
   [...a.features, ...b.features].forEach((f) => seen.set(pointKey(f), f)); // later wins
   const features = [...seen.values()].sort((x, y) => x.properties.timestamp.localeCompare(y.properties.timestamp));
   return { type: "FeatureCollection", features };
+}
+
+// ---------- Messages, kudos and photo votes ----------
+//
+// KV can't add one to a number: two people tapping together would both read 5
+// and both write 6. So nothing here is a stored number. Each message, each
+// browser's kudos for a day and each browser's list of votes is a record of its
+// own, which nobody else writes, and the totals are counted from the records:
+//
+//   s:<ride>:m:<id>             a message      metadata {n: name, x: text, t: ms, h: who, scrambled}
+//   s:<ride>:k:<day>:<device>   kudos          metadata {d, w}
+//   s:<ride>:v:<device>:<n>     votes          metadata {p: "photo photo …", d, w}, VOTES_PER_KEY in each
+//   posts:<ride>                the rider's own messages and thoughts, and ids taken away (one writer)
+//   social:<ride>               everything counted up, which is what the pages read
+//
+// Everything sits in the metadata, so one list() reads up to 1,000 records.
+// Pages only read the count, however many people look. It is made again at most
+// every PACE.recount while people tap. A record can take a minute to be seen
+// elsewhere in the world: once things have been quiet for PACE.settle the next
+// visitor's page counts again, and a missed one is picked up then. A tap can
+// show late, never be lost.
+//
+// Cloudflare's free plan allows 1,000 writes and 1,000 lists a day for the whole
+// Worker (from 00:00 UTC). The live track writes nothing, but recorded tracks by
+// themselves (up to about 300 writes on a riding day) and Base Camp do, so all of
+// this together stops at DAY_WRITES and DAY_LISTS. The records say how often
+// each was written today (d, w), the count how often it was made (today).
+const NO_NAME = "The rider"; // on the rider's own messages until Base Camp has a name (KV "rider")
+const DAY_WRITES = 350, DAY_LISTS = 450;
+const PACE = { recount: 30 * 1000, settle: 100 * 1000 };
+const SLOW = { recount: 5 * 60 * 1000, settle: 5 * 60 * 1000 };       // after SLOW_AFTER lists in a day
+const SLOWEST = { recount: 15 * 60 * 1000, settle: 15 * 60 * 1000 };  // when the day is full
+const SLOW_AFTER = 100;
+const REFRESH_MS = { live: 3600 * 1000, other: 24 * 3600 * 1000 }; // count again now and then in any case
+const VOTES_PER_KEY = 70; // 13 bytes each, in 1,024 bytes of metadata
+const MAX_VOTES = 560;
+const MESSAGE_MAX = 300, NAME_MAX = 30, THOUGHTS_MAX = 1000;
+const MESSAGES_PER_HOUR = 12;        // from one connection
+const RIDE_MESSAGES_PER_HOUR = 80;   // from everyone
+const TAPS_PER_HOUR = 60;            // saves of votes or kudos, from one connection
+const LINK = /https?:|www\.|[a-z0-9-]\.(com|net|org|info|biz|ru|cn|xyz|top|shop|site|online|club|link|live|io|co|me|ly|gg|app|dev)(?![a-z0-9])/i;
+
+// What this running copy of the Worker remembers (it may be restarted at any
+// time, and there are several): the newest count, who has been busy, and what
+// was written since the last count ([ride, ms]).
+const socialMem = { counts: new Map(), busy: new Map(), writes: [] };
+const dayNo = (t = Date.now()) => Math.floor(t / 86400000); // the free plan's day, UTC
+
+const socialPrefix = (ride) => `s:${ride.id}:`;
+const newId = () => `${Date.now().toString(36).padStart(9, "0")}${Math.random().toString(36).slice(2, 8).padEnd(6, "0")}`;
+
+const riderName = async (env) => (await env.RIDES.get("rider")) || NO_NAME;
+
+async function socialPosts(env, ride) {
+  return JSON.parse((await env.RIDES.get(`posts:${ride.id}`)) || "null") || { posts: [], gone: [] };
+}
+
+async function socialCount(env, ride) {
+  const kept = JSON.parse((await env.RIDES.get(`social:${ride.id}`)) || "null");
+  const mine = socialMem.counts.get(ride.id);
+  return mine && (!kept || mine.at > kept.at) ? mine : kept;
+}
+
+// Today's use by all rides together, as of each one's last count.
+async function socialToday(env) {
+  const out = { writes: 0, lists: 0 };
+  for (const r of await getIndex(env)) {
+    const count = await socialCount(env, r), t = count?.today;
+    if (t?.day === dayNo()) { out.writes += t.saves + t.counts; out.lists += t.lists; }
+    out.writes += socialMem.writes.filter(([id, at]) => id === r.id && at > (count?.at || 0) && dayNo(at) === dayNo()).length;
+  }
+  out.full = out.writes >= DAY_WRITES || out.lists >= DAY_LISTS;
+  out.pace = out.full ? SLOWEST : out.lists >= SLOW_AFTER ? SLOW : PACE;
+  return out;
+}
+
+// Every record of the ride: Map key → metadata.
+async function socialRecords(env, ride) {
+  const out = new Map();
+  out.lists = 0;
+  let cursor;
+  for (let page = 0; page < 20; page++) {
+    const r = await env.RIDES.list({ prefix: socialPrefix(ride), ...(cursor ? { cursor } : {}) });
+    out.lists++;
+    r.keys.forEach((k) => out.set(k.name, k.metadata || {}));
+    if (r.list_complete || !r.cursor) break;
+    cursor = r.cursor;
+  }
+  return out;
+}
+
+async function socialRecount(env, ride, records, settled) {
+  const now = Date.now(), at = socialPrefix(ride).length;
+  const votes = {}, kudos = {}, messages = [];
+  const old = await socialCount(env, ride), before = old?.today?.day === dayNo(now) ? old.today : { counts: 0, lists: 0 };
+  const today = { day: dayNo(now), saves: 0, counts: before.counts + 1, lists: before.lists + records.lists };
+  records.forEach((meta, key) => {
+    if (meta.t ? dayNo(meta.t) === today.day : meta.d === today.day) today.saves += meta.w || 1;
+    const [kind, a] = key.slice(at).split(":");
+    if (kind === "v") String(meta.p || "").split(" ").filter(Boolean).forEach((p) => (votes[p] = (votes[p] || 0) + 1));
+    else if (kind === "k") kudos[a] = (kudos[a] || 0) + 1;
+    else if (kind === "m" && meta.x) messages.push({ id: a, t: meta.t, name: meta.n, text: meta.x });
+  });
+  // A message sent a moment ago somewhere else may not be listed here yet.
+  const have = new Set(messages.map((m) => m.id));
+  (old?.messages || []).forEach((m) => { if (now - m.t < PACE.settle && !have.has(m.id)) messages.push(m); });
+  messages.sort((a, b) => b.t - a.t);
+  const count = { at: now, settled, today, votes, kudos, messages: messages.slice(0, 2000) };
+  socialMem.counts.set(ride.id, count);
+  // Refused (a second write within a second, or the day's writes used up): the next one gets it.
+  await env.RIDES.put(`social:${ride.id}`, JSON.stringify(count)).catch(() => {});
+  return count;
+}
+
+async function socialPublic(env, ride, votesOnly) {
+  let count = await socialCount(env, ride);
+  const age = count ? Date.now() - count.at : Infinity;
+  if (age > REFRESH_MS[rideStatus(ride) === "live" ? "live" : "other"] || (!count.settled && age > PACE.settle && age > (await socialToday(env)).pace.settle)) {
+    try {
+      count = await socialRecount(env, ride, await socialRecords(env, ride), true);
+    } catch (e) {
+      if (!count) throw e; // the day's lists used up: the last count will do
+    }
+  }
+  if (votesOnly) return { votes: count.votes };
+  const { posts, gone } = await socialPosts(env, ride);
+  const away = new Set(gone), rider = await riderName(env);
+  const messages = count.messages.filter((m) => !away.has(m.id))
+    .concat(posts.map((p) => ({ ...p, name: rider, rider: true })))
+    .sort((a, b) => b.t - a.t);
+  return { rider, votes: count.votes, kudos: count.kudos, messages };
+}
+
+// Who is writing, as a scrambled code of their connection's address: only for
+// the hourly limit, never sent to anyone.
+async function whoIs(request, env) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(`who:${env.ADMIN_PASSWORD || ""}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(request.headers.get("CF-Connecting-IP") || "")));
+  return [...sig.slice(0, 6)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// The hourly limit per connection, kept in memory: rough, but it costs nothing.
+function brake(who, kind, perHour) {
+  const now = Date.now(), mem = socialMem;
+  if (mem.busy.size > 5000) mem.busy.clear();
+  const key = `${kind}:${who}`;
+  const recent = (mem.busy.get(key) || []).filter((t) => now - t < 3600000);
+  if (recent.length >= perHour) throw httpError(429, "That's a lot in one hour. Try again a little later.");
+  mem.busy.set(key, [...recent, now]);
+}
+
+// A public write: a full store says so in plain words.
+async function socialPut(env, key, metadata) {
+  socialMem.writes = [...socialMem.writes.slice(-DAY_WRITES), [key.split(":")[1], Date.now()]];
+  try {
+    await env.RIDES.put(key, "1", { metadata });
+  } catch (e) {
+    throw httpError(503, "Couldn't save that just now. Try again in a minute.");
+  }
+}
+
+async function socialPost(request, env, ride, what) {
+  if (!["messages", "kudos", "votes"].includes(what)) throw httpError(405, "GET only");
+  if (Number(request.headers.get("Content-Length") || 0) > 20000) throw httpError(413, "Too long");
+  const body = await readJson(request);
+  if (!body || typeof body !== "object") throw httpError(400, "Nothing to save");
+  const device = String(body.device || "");
+  if (!/^[a-z0-9]{8,24}$/.test(device)) throw httpError(400, "Reload the page and try again");
+  const who = await whoIs(request, env);
+  // "website" is a box people don't see. Whoever fills it in is a program: let it think it worked.
+  if (what === "messages" && body.website) return json({ ok: true, message: null }, 201);
+  const today = await socialToday(env);
+  if (today.full) throw httpError(503, "So many people joined in today that this is full. Please come back tomorrow!");
+  if (what === "messages") return await postMessage(env, ride, body, who);
+
+  // A record written again today says how many times.
+  const again = async (key) => {
+    const { value, metadata } = await env.RIDES.getWithMetadata(key);
+    return { had: value !== null, meta: { d: dayNo(), w: metadata?.d === dayNo() ? (metadata.w || 1) + 1 : 1 } };
+  };
+
+  const fresh = new Map(), dropped = [];
+  if (what === "kudos") {
+    if (rideStatus(ride) !== "live") throw httpError(409, "Kudos are for rides under way");
+    const day = String(body.day || "");
+    // Noon that day is never more than about a day and a half from now, wherever the rider is.
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !(Math.abs(Date.parse(`${day}T12:00:00Z`) - Date.now()) < 38 * 3600000)) throw httpError(400, "Kudos are for today");
+    const key = `${socialPrefix(ride)}k:${day}:${device}`, { had, meta } = await again(key);
+    if (had) return json({ ok: true });
+    fresh.set(key, meta);
+  } else {
+    const photos = [...new Set((Array.isArray(body.photos) ? body.photos : []).map(String))];
+    if (photos.length > MAX_VOTES || photos.some((p) => !/^[A-Za-z0-9_-]{1,12}$/.test(p))) throw httpError(400, "Couldn't read those votes");
+    const parts = Math.max(1, Math.ceil(photos.length / VOTES_PER_KEY));
+    for (let n = 0; n < parts; n++) {
+      const key = `${socialPrefix(ride)}v:${device}:${n}`;
+      fresh.set(key, { p: photos.slice(n * VOTES_PER_KEY, (n + 1) * VOTES_PER_KEY).join(" "), ...(await again(key)).meta });
+    }
+    // Fewer than last time: the records left over.
+    for (let n = parts; n * VOTES_PER_KEY < MAX_VOTES; n++) {
+      const key = `${socialPrefix(ride)}v:${device}:${n}`;
+      if ((await env.RIDES.get(key)) === null) break;
+      dropped.push(key);
+    }
+  }
+  brake(who, "tap", TAPS_PER_HOUR);
+  for (const [key, meta] of fresh) await socialPut(env, key, meta);
+  for (const key of dropped) await env.RIDES.delete(key);
+
+  // Counted a moment ago, and due to be counted again: leave it to that.
+  const count = await socialCount(env, ride);
+  if (!count || count.settled || Date.now() - count.at > today.pace.recount) {
+    try {
+      const records = await socialRecords(env, ride);
+      fresh.forEach((meta, key) => records.set(key, meta));
+      dropped.forEach((key) => records.delete(key));
+      await socialRecount(env, ride, records, false);
+    } catch (e) { /* saved; it's counted later */ }
+  }
+  return json({ ok: true });
+}
+
+// U+200D stays: it holds emojis such as a cyclist or a family together. Nothing visible counts as empty.
+const oneLine = (v) => {
+  const s = typeof v === "string" ? v.replace(/[\p{Cc}\p{Zl}\p{Zp}\u200b\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, " ").replace(/ {2,}/g, " ").trim() : "";
+  return /[\p{L}\p{N}\p{P}\p{S}]/u.test(s) ? s : "";
+};
+
+async function postMessage(env, ride, body, who) {
+  const name = oneLine(body.name), text = oneLine(body.text);
+  if (!name) throw httpError(400, "Add your name first");
+  if (!text) throw httpError(400, "Write a message first");
+  if ([...name].length > NAME_MAX) throw httpError(400, `Keep the name under ${NAME_MAX} letters`);
+  if ([...text].length > MESSAGE_MAX) throw httpError(400, `Keep it under ${MESSAGE_MAX} letters`);
+  if (LINK.test(name) || LINK.test(text)) throw httpError(400, "Web links can't be posted here");
+  const rider = await riderName(env), plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  if (plain(name) === plain(rider)) throw httpError(400, rider === NO_NAME ? "Use your own name" : `${rider} is the rider. Add a last initial?`);
+  const id = newId(), t = Date.now();
+  const meta = { n: name, x: text, t, h: who };
+  if (new TextEncoder().encode(JSON.stringify(meta)).length > 1000) throw httpError(400, "That message is a bit too long");
+
+  brake(who, "message", MESSAGES_PER_HOUR);
+  const records = await socialRecords(env, ride).catch(() => { throw httpError(503, "Couldn't save that just now. Try again in a minute."); });
+  const lately = [...records].filter(([key, m]) => key.startsWith(`${socialPrefix(ride)}m:`) && t - m.t < 3600000);
+  if (lately.filter(([, m]) => m.h === who).length >= MESSAGES_PER_HOUR || lately.length >= RIDE_MESSAGES_PER_HOUR) throw httpError(429, "That's a lot of messages in one hour. Try again a little later.");
+  const key = `${socialPrefix(ride)}m:${id}`;
+  await socialPut(env, key, meta);
+  records.set(key, meta);
+  await socialRecount(env, ride, records, false).catch(() => {});
+  return json({ ok: true, message: { id, t, name, text } }, 201);
+}
+
+// ---------- the rider's side ----------
+
+const manyLines = (v, max) => (typeof v === "string" ? [...v.replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim()].slice(0, max).join("") : ""); // whole emojis
+
+async function savePosts(env, ride, all) {
+  await env.RIDES.put(`posts:${ride.id}`, JSON.stringify(all));
+  return { ok: true };
+}
+
+async function riderMessage(env, ride, body) {
+  const text = manyLines(body.text, THOUGHTS_MAX);
+  if (!text) throw httpError(400, "Write a message first");
+  const all = await socialPosts(env, ride);
+  const post = { id: newId(), t: Date.now(), text };
+  all.posts.push(post);
+  await savePosts(env, ride, all);
+  return { ok: true, message: { ...post, name: await riderName(env), rider: true } };
+}
+
+// One per day; saving again changes it and keeps its first time.
+async function saveThoughts(env, ride, body) {
+  const day = String(body.day || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw httpError(400, "Which day?");
+  const text = manyLines(body.text, THOUGHTS_MAX);
+  const all = await socialPosts(env, ride);
+  const old = all.posts.find((p) => p.day === day);
+  all.posts = all.posts.filter((p) => p.day !== day);
+  if (text) all.posts.push({ id: old?.id || newId(), t: old?.t || Date.now(), day, text });
+  return await savePosts(env, ride, all);
+}
+
+async function deleteMessage(env, ride, id) {
+  if (!/^[a-z0-9]{8,24}$/.test(id)) throw httpError(404, "No such message");
+  const all = await socialPosts(env, ride);
+  if (all.posts.some((p) => p.id === id)) all.posts = all.posts.filter((p) => p.id !== id);
+  else {
+    // Off every page at once, also where the record is still seen for a minute.
+    all.gone = [...all.gone.filter((x) => x !== id), id].slice(-500);
+    await env.RIDES.delete(`${socialPrefix(ride)}m:${id}`);
+  }
+  return await savePosts(env, ride, all);
+}
+
+async function socialDelete(env, ride) {
+  socialMem.counts.delete(ride.id);
+  await Promise.all([env.RIDES.delete(`social:${ride.id}`), env.RIDES.delete(`posts:${ride.id}`)]);
+  // As many as one visit may delete; any left over belong to no ride and show nowhere.
+  const keys = [...(await socialRecords(env, ride).catch(() => new Map())).keys()].slice(0, 500);
+  await Promise.all(keys.map((k) => env.RIDES.delete(k).catch(() => {})));
 }
 
 // ---------- setup helpers ----------
@@ -2104,34 +2475,67 @@ const DEFAULT_GITHUB_REPO = "";
 // This Worker's version. A kit release that changes the Worker raises it (and
 // "worker" in site/version.json), so Base Camp knows to ask for the new
 // code to be pasted into Cloudflare.
-const WORKER_VERSION = 3;
+const WORKER_VERSION = 4;
 async function buildMaps(request, env, url, method, workflow = "offline-map.yml") {
   const asked = method === "POST" ? (await readJson(request).catch(() => ({}))).repo : url.searchParams.get("repo");
+  const repo = githubRepo(env, asked);
+  if (method === "POST") return startWorkflow(env, repo, workflow);
+  if (method !== "GET") throw httpError(405, "GET or POST");
+  return latestRun(env, repo, workflow);
+}
+
+// Starts (POST) or reports on (GET) the "Update Worker" workflow, which puts
+// this copy's worker.js into Cloudflare. "missing": this copy doesn't have
+// that workflow yet, or the token can't see it.
+const UPDATE_WORKER = { update: "Update the Worker", undo: "Undo the last update", check: "Only check, change nothing" };
+async function updateWorker(request, env, url, method) {
+  const body = method === "POST" ? await readJson(request) : {};
+  if (method === "GET" && !env.GITHUB_TOKEN) return { status: "off" };
+  const repo = githubRepo(env, method === "POST" ? body.repo : url.searchParams.get("repo"));
+  if (method !== "GET" && method !== "POST") throw httpError(405, "GET or POST");
+  if (method === "POST" && !Object.hasOwn(UPDATE_WORKER, body.what)) throw httpError(400, "Unknown choice");
+  const last = await latestRun(env, repo, "update-worker.yml", true);
+  if (method === "GET") return last;
+  if (last.tokenProblem) throw httpError(502, last.tokenProblem);
+  if (last.status === "missing") throw httpError(502, "GitHub has no Update Worker file in your copy yet");
+  if (last.status !== "none" && last.status !== "completed") throw httpError(409, "An update is already running");
+  return { ...(await startWorkflow(env, repo, "update-worker.yml", { what: UPDATE_WORKER[body.what] })), after: last.id || 0 };
+}
+
+function githubRepo(env, asked) {
   const repo = String(env.GITHUB_REPO || DEFAULT_GITHUB_REPO || asked || "");
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw httpError(400, "Unknown GitHub repository");
   if (!env.GITHUB_TOKEN) throw httpError(501, "One-tap GitHub actions aren't set up (no GITHUB_TOKEN secret on the Worker)");
-  const gh = (path, init = {}) => fetch(`https://api.github.com/repos/${repo}/actions/workflows/${workflow}${path}`, {
+  return repo;
+}
+
+function github(env, repo, workflow, path, init = {}) {
+  return fetch(`https://api.github.com/repos/${repo}/actions/workflows/${workflow}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "ride-tracker-worker", ...(init.body ? { "Content-Type": "application/json" } : {}) },
   });
-  if (method === "POST") {
-    const res = await gh("/dispatches", { method: "POST", body: JSON.stringify({ ref: String(env.GITHUB_BRANCH || "main") }) });
-    if (res.status !== 204) {
-      const why = res.status === 401 ? "GitHub didn't accept the token (expired or mistyped?)" : res.status === 403 || res.status === 404 ? "the token can't run this repo's workflows (it needs Actions: read and write on this repo)" : `GitHub answered ${res.status}`;
-      throw httpError(502, why);
-    }
-    return { ok: true, started: new Date().toISOString() };
+}
+
+async function startWorkflow(env, repo, workflow, inputs) {
+  const res = await github(env, repo, workflow, "/dispatches", { method: "POST", body: JSON.stringify({ ref: String(env.GITHUB_BRANCH || "main"), ...(inputs ? { inputs } : {}) }) });
+  if (res.status !== 204) {
+    const why = res.status === 401 ? "GitHub didn't accept the token (expired or mistyped?)" : res.status === 403 || res.status === 404 ? "the token can't run this repo's workflows (it needs Actions: read and write on this repo)" : `GitHub answered ${res.status}`;
+    throw httpError(502, why);
   }
-  if (method !== "GET") throw httpError(405, "GET or POST");
-  const res = await gh("/runs?per_page=1");
+  return { ok: true, started: new Date().toISOString() };
+}
+
+async function latestRun(env, repo, workflow, missingOk) {
+  const res = await github(env, repo, workflow, "/runs?per_page=1");
   if (res.status === 401) return { status: "token", tokenProblem: "GitHub didn't accept the token (expired or revoked?)" };
+  if (res.status === 404 && missingOk) return { status: "missing" };
   if (!res.ok) throw httpError(502, `GitHub answered ${res.status}`);
   // GitHub says when a fine-grained token expires, e.g. "2027-12-15 09:00:00 +0900" (absent: never).
   const exp = (res.headers.get("github-authentication-token-expiration") || "").trim()
     .replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) ?(?:UTC|([+-]\d\d)(\d\d))$/, (_, d, t, h, m) => `${d}T${t}${h ? `${h}:${m}` : "Z"}`);
   const tokenExpires = exp && !Number.isNaN(Date.parse(exp)) ? new Date(exp).toISOString() : null;
   const run = ((await res.json()).workflow_runs || [])[0];
-  return { tokenExpires, ...(run ? { status: run.status, conclusion: run.conclusion, created: run.created_at, url: run.html_url } : { status: "none" }) };
+  return { tokenExpires, ...(run ? { status: run.status, conclusion: run.conclusion, created: run.created_at, url: run.html_url, id: run.id, title: run.display_title } : { status: "none" }) };
 }
 
 function cleanNotes(list) {

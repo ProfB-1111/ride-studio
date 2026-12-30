@@ -101,7 +101,7 @@
   const meta = document.querySelector('meta[name="theme-color"]');
   const own = meta?.content;
   const tint = (c) => { if (meta) meta.content = c || own; };
-  let view = null;
+  let view = null, closing = 0;
   function show(i, kind) {
     const f = friends[i];
     if (!f) return mine();
@@ -112,7 +112,7 @@
       view.innerHTML = `<div class="fm-bar"><div class="who"><span class="tag">Friend's ride</span><b></b></div><div class="fm-seg" role="group" aria-label="Show"><button type="button" data-k="map">Map</button><button type="button" data-k="album">Album</button></div><button type="button" class="pick">Friends</button><a class="ext" target="_blank" rel="noopener">Open ↗</a><button type="button" class="mine"></button></div><iframe title="Friend's ride" allow="geolocation; fullscreen"></iframe>`;
       view.querySelector(".pick").addEventListener("click", openSheet);
       view.querySelector(".mine").addEventListener("click", mine);
-      view.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { const st = state(); const j = friends.findIndex((x) => x.url === st?.url); if (j >= 0) show(j, b.dataset.k); }));
+      view.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { const st = state(); const j = friends.findIndex((x) => x.url === st?.url); if (j >= 0) { view.querySelector("iframe").dataset.src = ""; show(j, b.dataset.k); } })); // also back from another page of theirs
       document.body.appendChild(view);
     }
     const url = kind === "album" ? albumOf(f.url) : f.url;
@@ -120,6 +120,7 @@
     view.querySelector(".mine").textContent = PAGE === "album" ? "My album" : "My map";
     view.querySelectorAll("[data-k]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === kind)));
     view.querySelector(".ext").href = url;
+    clearTimeout(closing);
     const frame = view.querySelector("iframe");
     frame.title = `${f.name}'s ${kind === "album" ? "photo album" : "map"}`;
     if (frame.dataset.src !== url) { frame.src = url; frame.dataset.src = url; }
@@ -130,7 +131,14 @@
     ss.set(KEY, JSON.stringify({ url: f.url, kind }));
   }
   function mine() {
-    if (view) { view.hidden = true; const fr = view.querySelector("iframe"); fr.src = "about:blank"; fr.dataset.src = ""; }
+    if (view) {
+      view.hidden = true;
+      // Closed a moment later, so a vote just given there still gets sent.
+      const fr = view.querySelector("iframe");
+      fr.dataset.src = "";
+      clearTimeout(closing);
+      closing = setTimeout(() => (fr.src = "about:blank"), 4000);
+    }
     document.documentElement.classList.remove("fm-friend");
     tint(null);
     document.documentElement.style.overflow = "";

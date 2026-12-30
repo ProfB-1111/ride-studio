@@ -1,0 +1,133 @@
+/* Messages, kudos, hearts and crowd favorites (live map, photo album, Rides,
+   Base Camp). The dark green cards of Ride at a glance. */
+.sc { --sc-bg: #12201b; --sc-line: #22332c; --sc-text: #eef0ea; --sc-soft: #b7c4be; --sc-muted: #9fb0a8; --sc-orange: #ff6a2b; --sc-amber: #ffb347;
+  background: var(--sc-bg); border: 1px solid var(--sc-line); border-radius: 14px; color: var(--sc-text); padding: 14px 12px;
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.sc[hidden], .sc [hidden], .heart[hidden] { display: none !important; }
+.sc-head { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.sc h2 { margin: 0; font-size: 18px; line-height: 1.3; white-space: nowrap; }
+.sc a { color: var(--sc-amber); text-underline-offset: 2px; }
+.sc-soft, .sc-note { color: var(--sc-soft); font-size: 13px; }
+.sc-note { margin: 6px 0 0; }
+
+/* A heart to vote with: over a photo, or (with words) a button of its own */
+.heart { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 11px; border: 0; border-radius: 999px; background: rgb(12 22 18 / 0.82); color: #fff; font: 700 15px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+.heart svg { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linejoin: round; }
+.heart[aria-pressed="true"] { color: #ffb347; }
+.heart[aria-pressed="true"] svg { fill: currentColor; }
+.heart[data-words] { min-height: 44px; padding: 0 14px; border: 1.5px solid #3b4c45; border-radius: 10px; background: #172822; }
+.heart[data-words][aria-pressed="true"] { border-color: #ffb347; background: #2c2417; }
+.heart:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Crowd favorites */
+.favorites { max-width: 560px; margin: 0 auto 12px; }
+.fav-row { position: relative; display: flex; gap: 9px; margin: 10px -12px 0; padding: 0 12px 4px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-left: 12px; scrollbar-width: thin; scrollbar-color: #3b4c45 transparent; }
+.fav { position: relative; flex: 0 0 112px; height: 124px; scroll-snap-align: start; }
+.fav-open { display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: #1b2b25; cursor: pointer; }
+.fav-open:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.fav img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fav .heart { position: absolute; right: 5px; bottom: 5px; }
+.fav .heart::before { content: ""; position: absolute; inset: -8px -5px -5px -8px; } /* a bigger target for a finger */
+.fav.video::after, .trio .video::after { content: "▶"; position: absolute; left: 7px; top: 7px; width: 22px; height: 22px; border-radius: 50%; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 11px; line-height: 22px; text-align: center; pointer-events: none; }
+/* The highlight photos: one alone, or the first large with the others beside it */
+.trio { display: grid; gap: 5px; margin: 10px 0; aspect-ratio: 16 / 9; }
+.trio.n2, .trio.n3 { grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1.9fr) minmax(0, 1fr); aspect-ratio: 16 / 10; }
+.trio.n2 > *, .trio > :first-child { grid-row: 1 / -1; }
+.trio > * { position: relative; display: block; min-height: 0; border-radius: 8px; overflow: hidden; background: #1b2b25; }
+.trio img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.trio span { position: absolute; right: 5px; bottom: 5px; display: flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; background: rgb(12 22 18 / 0.82); color: #fff; font: 700 13px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.trio span svg { width: 14px; height: 14px; fill: #ff6a2b; }
+.sc a.sc-go { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; border-radius: 10px; background: var(--sc-orange); color: #1a0f08; font-weight: 700; text-decoration: none; }
+.sc-go svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linejoin: round; }
+
+/* Messages */
+.msgs { max-width: 560px; margin: 0 auto 12px; }
+.msgs-bar { display: none; }
+.msgs-head h2 small { font-size: 15px; font-weight: 400; color: var(--sc-muted); }
+.msgs svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.msgs-kudos { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; margin-left: auto; padding: 0 13px; border: 1.5px solid var(--sc-amber); border-radius: 10px; background: #2c2417; color: var(--sc-amber); font: 700 14px/1 inherit; font-family: inherit; white-space: nowrap; cursor: pointer; }
+.msgs-kudos svg { width: 20px; height: 20px; }
+.msgs-kudos[aria-pressed="true"] { background: var(--sc-amber); color: #1a0f08; cursor: default; }
+.msgs-close { display: none; }
+.msgs form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--sc-line); }
+.msgs :is(input, textarea) { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #33463e; border-radius: 10px; background: #0c1512; color: var(--sc-text); font: 16px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.msgs :is(input, textarea)::placeholder { color: #8b9b94; }
+.msgs :is(input, textarea):focus-visible { outline: 2px solid var(--sc-amber); outline-offset: 1px; }
+textarea.growing { display: block; min-height: 44px; max-height: min(210px, 35vh); overflow-y: auto; resize: none; line-height: 22px; }
+.msgs textarea { padding: 10px 12px; line-height: 22px; }
+.msgs form { align-items: end; }
+/* More than one line: the whole width, the buttons under it */
+.msgs form.long textarea { grid-column: 1 / -1; }
+.msgs form.long .msgs-emoji { grid-column: -3; }
+.msgs-send { grid-column: -2; }
+#msgs-name { grid-column: 1 / -1; }
+/* Emojis: computers only, phones have them on the keyboard */
+.msgs-emoji, .msgs-emojis { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .msgs form { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .msgs-emoji { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #33463e; border-radius: 10px; background: #0c1512; color: var(--sc-soft); cursor: pointer; }
+  .msgs-emoji:hover, .msgs-emoji[aria-expanded="true"] { color: var(--sc-amber); }
+  .msgs-emoji svg { width: 24px; height: 24px; }
+  .msgs-emojis:not([hidden]) { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); }
+  .msgs-emojis button { height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; font: 21px/1 system-ui, -apple-system, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; cursor: pointer; }
+  .msgs-emojis button:hover { background: #26392f; }
+  :is(.msgs-emoji, .msgs-emojis button):focus-visible { outline: 2px solid var(--sc-amber); outline-offset: -1px; }
+}
+.msgs-send { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--sc-orange); color: #1a0f08; font: 700 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; cursor: pointer; }
+.msgs-send:disabled { opacity: 0.55; }
+.msgs-as, .msgs-says { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--sc-soft); }
+.msgs-as b { color: var(--sc-text); }
+.msgs-as button { padding: 6px 4px; margin: -6px -4px; border: 0; background: none; color: var(--sc-amber); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.msgs-says { color: var(--sc-amber); }
+.msgs-says:empty { display: none; }
+.msgs-web { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.msgs-list { position: relative; max-height: 430px; overflow-y: auto; margin-top: 4px; scrollbar-width: thin; scrollbar-color: #3b4c45 transparent; }
+.msg-day { display: flex; align-items: center; gap: 8px; padding: 12px 4px 4px; font-size: 13.5px; color: var(--sc-soft); }
+.msg-day i { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #fff; }
+.msg-day b { color: var(--sc-text); }
+.msg-day em { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--sc-amber); font-style: normal; font-variant-numeric: tabular-nums; }
+.msg-day em svg { width: 16px; height: 16px; }
+.msg { display: flex; gap: 10px; padding: 8px 4px; }
+.msg-face { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #14181a; font-weight: 700; }
+.msg-body { flex: 1; min-width: 0; }
+.msg-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.msg-top b { overflow-wrap: anywhere; line-height: 1.3; }
+.msg-top time { flex: none; font-size: 12.5px; color: var(--sc-muted); }
+.msg p { margin: 1px 0 0; overflow-wrap: anywhere; white-space: pre-line; }
+.msg.rider { margin: 5px 0; padding: 9px 10px; border: 1px solid #9a5427; border-radius: 10px; background: #382312; }
+.msg.rider .msg-face { background: var(--sc-orange); color: #1a0f08; }
+.msg.rider .msg-face svg { width: 24px; }
+.msg.rider .msg-top b { color: var(--sc-amber); }
+.msg.rider .msg-top time { color: #d8c3b0; }
+
+/* Computer: over the map's right side, folded to a bar until it's clicked */
+@media (min-width: 900px) {
+  .map-wrap .msgs { position: absolute; z-index: 5; top: 10px; right: 60px; width: min(340px, calc(100% - 180px)); max-height: calc(100% - 20px); margin: 0; padding: 0; display: flex; flex-direction: column; box-shadow: 0 4px 16px rgb(0 0 0 / 0.45); }
+  .map-wrap .msgs .msgs-bar { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .msgs-bar > svg { flex: none; width: 22px; height: 22px; color: var(--sc-amber); }
+  .msgs-bar > svg:last-child { width: 20px; height: 20px; color: var(--sc-text); }
+  .msgs-bar span { flex: 1; min-width: 0; }
+  .msgs-bar b { font-size: 15.5px; }
+  .msgs-bar b small { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--sc-orange); color: #1a0f08; font-size: 12px; font-weight: 700; }
+  .msgs-bar em { display: block; overflow: hidden; color: var(--sc-soft); font-size: 13px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+  .msgs-bar:focus-visible, .msgs-close:focus-visible { outline: 2px solid var(--sc-amber); outline-offset: -2px; }
+  .map-wrap .msgs-in { display: none; }
+  .map-wrap .msgs.open .msgs-bar { display: none; }
+  .map-wrap .msgs.open .msgs-in { display: flex; flex-direction: column; min-height: 0; padding: 12px; }
+  .msgs.open .msgs-close { display: grid; place-items: center; width: 36px; height: 36px; margin-right: -6px; border: 0; border-radius: 8px; background: none; color: var(--sc-text); cursor: pointer; }
+  .msgs-close svg { width: 20px; height: 20px; }
+  .map-wrap .msgs-list { flex: 1 1 auto; min-height: 60px; }
+  .has-msgs .weather-card { top: 76px; right: 60px; width: min(340px, calc(100% - 180px)); max-height: calc(100% - 86px); }
+}
+
+#rs-say { position: fixed; left: 50%; bottom: calc(var(--rs-tabs-h, 0px) + 20px); z-index: 2147483001; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 10px; background: #2c3438; color: #eef0ea; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 0 4px 16px rgb(0 0 0 / 0.45); }
+#rs-say[hidden] { display: none; }
+
+/* The ride's name, the way to the other rides */
+.rides-link { color: inherit; text-decoration: none; }
+.past-rides { flex: none; display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; padding: 5px 8px 5px 11px; border: 1px solid #ffb347; border-radius: 999px; color: #ffb347; font: 600 13px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; white-space: nowrap; vertical-align: 2px; }
+.past-rides svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.rides-link:hover .past-rides { background: #2c2417; }
+.rides-link:not([href]) .past-rides { display: none; }
+.rides-link:focus-visible { outline: 2px solid #ffb347; outline-offset: 3px; border-radius: 6px; }
+

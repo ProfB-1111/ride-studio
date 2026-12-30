@@ -2,7 +2,7 @@
  * studio-home.js — the Ride Studio home: the current ride at a glance.
  *
  * Starts small and ends big:
- *   live ride:  Today at a glance · Tomorrow at a glance · Ride at a glance · Needs you
+ *   live ride:  Today at a glance · Your thoughts on the day · Tomorrow at a glance · Ride at a glance · Needs you
  *   planned:    Day 1 at a glance · Ride at a glance
  *   finished:   Day by day · the whole ride
  * Today, Tomorrow and Day 1 open the planner with A and B on that day's
@@ -486,6 +486,7 @@
     if (ride.status === "live") renderLive();
     else if (ride.status === "planned") renderPlanned();
     else renderFinished();
+    placeThoughts();
     drawMiniMaps().catch(() => {});
     footer();
   }
@@ -676,6 +677,62 @@
       + (am && pm ? `<div class="wx-ends"><div><span>Morning, ${where2(m0)}</span><b>${tC(am.t)}, ${wtxt(am)}</b></div><div><span>Afternoon, ${where2(m1)}</span><b>${tC(pm.t)}, ${wtxt(pm)}</b></div></div>` : ""));
   }
 
+  // ---------- your thoughts on the day (signed in on this phone) ----------
+  // thoughts.js draws it. One card for as long as the page is open, put back
+  // under the first card (today, or the finished ride's days) on every render.
+  const TH = { ride: "", card: null, data: null, at: 0 };
+  const writing = () => !!TH.card && TH.card.contains(document.activeElement);
+  const thoughtsCtx = {
+    async api(method, path, body) {
+      let res;
+      try {
+        res = await fetch(API + path, { method, cache: "no-store", signal: AbortSignal.timeout?.(20000), headers: { Authorization: `Bearer ${ls.get("admin.pw")}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      } catch (e) { throw new Error("No signal. Your words are kept on this phone: post them later."); }
+      if (res.status === 401) throw new Error("Sign in on Base Camp again, then post. Your words are kept here.");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "That didn't work. Try again in a moment.");
+      return data;
+    },
+    toast(text) { const p = TH.card.querySelector(".so-says"); if (p) p.textContent = text; },
+    async busy(b, fn) {
+      b.disabled = true;
+      thoughtsCtx.toast("Posting…");
+      try { await fn(); keepThoughts(); } catch (e) { thoughtsCtx.toast(e.message); } finally { b.disabled = false; }
+    },
+  };
+  // The last answer, for opening with no signal.
+  const keepThoughts = () => ls.set(`studio.thoughts.${TH.ride}`, JSON.stringify({ rider: TH.data.rider, messages: TH.data.messages.filter((m) => m.day) }));
+  function placeThoughts() {
+    const id = S.ride.id, first = $("cards").firstElementChild;
+    if (!first || S.ride.status === "planned" || !ls.get("admin.pw")) return;
+    if (TH.ride !== id) Object.assign(TH, { ride: id, card: null, data: null, at: 0 });
+    if (TH.card) first.after(TH.card);
+    const draw = (data) => {
+      if (TH.ride !== id || !data?.messages) return;
+      if (TH.card) { // the same card with newer words
+        Object.assign(TH.data, data);
+        if (!writing()) TH.card.dispatchEvent(new Event("so:refresh"));
+        return;
+      }
+      TH.data = data;
+      TH.card = window.Thoughts.card(thoughtsCtx, S.ride, data);
+      if (!TH.card) return;
+      const says = document.createElement("p");
+      says.className = "so-says";
+      says.setAttribute("role", "status");
+      TH.card.append(says);
+      TH.card.addEventListener("input", () => (says.textContent = ""));
+      $("cards").firstElementChild.after(TH.card);
+      TH.card.dispatchEvent(new Event("so:refresh"));
+    };
+    const saved = () => { try { return JSON.parse(ls.get(`studio.thoughts.${id}`) || "null"); } catch (e) { return null; } };
+    if (!TH.card) draw(saved());
+    if (net.offline || Date.now() - TH.at < 30000) return;
+    TH.at = Date.now();
+    // A Worker without messages answers 404: no card.
+    fetch(`${API}/rides/${encodeURIComponent(id)}/social`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) { draw(d); if (TH.data) keepThoughts(); } }).catch(() => {});
+  }
+
   // ---------- Needs you (signed in to Base Camp on this phone) ----------
   async function needsYou() {
     const box = $("needs");
@@ -833,10 +890,10 @@
   window.addEventListener("online", () => net.offline && retry());
   document.addEventListener("tracker:units-changed", () => S.R && (render(), loadWeather(), needsYou()));
   // A live ride: quietly refresh every 5 minutes while the page is open.
-  setInterval(() => { if (document.visibilityState === "visible" && S.ride?.status === "live" && !net.offline) load().catch(() => {}); }, 5 * 60 * 1000);
+  setInterval(() => { if (document.visibilityState === "visible" && S.ride?.status === "live" && !net.offline && !writing()) load().catch(() => {}); }, 5 * 60 * 1000);
   // Coming back to the page (or the app) refreshes it too, if it's been a while.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && S.ride?.status === "live" && !net.offline && Date.now() - loadedAt > 60000) load().catch(() => {});
+    if (document.visibilityState === "visible" && S.ride?.status === "live" && !net.offline && !writing() && Date.now() - loadedAt > 60000) load().catch(() => {});
   });
   window.__studio = S; // for debugging
   window.__studioMaps = MAPS;

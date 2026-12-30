@@ -1,0 +1,52 @@
+/* The Rides page: a card for each ride under way or coming up, then a
+   postcard for every finished one. */
+:root { --bg: #0e1714; --text: #eef0ea; --soft: #b7c4be; --muted: #9fb0a8; --line: #22332c; --orange: #ff6a2b; --amber: #ffb347;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --cond: "Barlow Condensed", "Arial Narrow", sans-serif; color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); }
+.rtop { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: calc(8px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--line); }
+.rtop a { color: var(--text); padding: 6px 0; text-underline-offset: 2px; }
+.rtop b { color: var(--orange); }
+.units { display: inline-flex; margin-left: auto; border: 1px solid #33463e; border-radius: 99px; overflow: hidden; }
+.units button { min-height: 32px; padding: 6px 12px; border: 0; background: none; color: var(--muted); font: 600 0.78rem var(--font); cursor: pointer; }
+.units button.on { background: #1f3029; color: var(--text); }
+main { max-width: 1240px; margin: 0 auto; padding: 18px max(16px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+h1 { margin: 0; font: 700 38px/1.1 var(--cond); }
+.sum { margin: 2px 0 18px; color: var(--soft); }
+
+.now { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.now:not(:empty) { margin-bottom: 18px; }
+.now a { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid #33463e; border-radius: 16px; background: #12201b; color: inherit; text-decoration: none; }
+.now a.live { border-color: #4caf6a; }
+.now .kick { display: flex; align-items: center; gap: 7px; color: var(--amber); font-size: 13px; font-weight: 700; }
+.now .live .kick { color: #7fdc9b; }
+.now .live .kick::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #4caf6a; }
+.now .name { display: block; font: 700 25px/1.15 var(--cond); overflow-wrap: anywhere; }
+.now .when { color: var(--soft); font-size: 14px; }
+.now div { flex: 1; }
+.now svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--soft); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 16px; }
+.post { position: relative; aspect-ratio: 4 / 5; border-radius: 18px; overflow: hidden; background: #12201b; }
+.post > a { position: absolute; inset: 0; display: block; color: #fff; text-decoration: none; }
+.post > a:focus-visible, .now a:focus-visible { outline: 3px solid var(--amber); outline-offset: -3px; }
+/* One photo fills the card; a second and third sit in a strip under it */
+.post .pics { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); gap: 4px; background: #0b120f; }
+.post[data-pics="0"] .pics { display: none; }
+.post img { width: 100%; height: 100%; object-fit: cover; }
+.post[data-pics="2"] .pics { grid-template-rows: minmax(0, 1fr) 30%; }
+.post[data-pics="3"] .pics { grid-template: minmax(0, 1fr) 30% / repeat(2, minmax(0, 1fr)); }
+.post[data-pics="3"] img:first-child { grid-column: 1 / -1; }
+.post:is([data-pics="2"], [data-pics="3"]) .words { bottom: calc(30% + 3px); padding-bottom: 12px; }
+.post .hills { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #2b4239; stroke-width: 1.2; }
+.post .line { position: absolute; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.post .line.big { inset: 12% 12% 26%; width: 76%; height: 62%; }
+.post .line.small { top: 18px; right: 18px; width: 32%; height: 24%; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.7)); }
+.post .words { position: absolute; left: 0; right: 0; bottom: 0; padding: 70px 18px 16px; background: linear-gradient(transparent, rgb(6 12 10 / 0.88)); }
+.post .route .words, .post .words.plain { background: none; }
+.post .name { display: block; font: 700 31px/1.08 var(--cond); overflow-wrap: anywhere; text-shadow: 0 1px 6px rgb(0 0 0 / 0.5); }
+.post .meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin-top: 4px; font-size: 14.5px; }
+.post .meta svg { width: 17px; height: 17px; margin: 0 6px -3px 0; fill: var(--orange); }
+.post .none { color: var(--amber); }
+.post .edit { inset: auto; left: 12px; top: 12px; padding: 8px 14px; border-radius: 999px; background: rgb(12 22 18 / 0.82); font-size: 14px; font-weight: 600; }
