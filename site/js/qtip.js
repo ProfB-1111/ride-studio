@@ -33,6 +33,8 @@
       ["#view-ride h2", "Recorded tracks swap straight lines for the real roads you rode. Add them here, or have them added by themselves (below). Tap a day to hide it.", { match: /^Days and recorded tracks$/ }],
       [".rwgps-head .tag", "Adds those same recorded tracks for you, from Ride with GPS or Garmin Connect.", { where: "after" }],
       ["#view-ride h2", "Goes live on the start date. Archive it when you're done.", { match: /^Ride status$/ }],
+      [".acct-key[data-key=cloudflare] .acct-date", "The key that lets GitHub update your Worker. Ride Studio reminds you 30 and 5 days before it runs out. <a href=\"guide/how-to.html#cloudflare-key\">Renew it or change the date</a>", { where: "after" }],
+      [".acct-key[data-key=github] .acct-date", "The key that starts your updates. Ride Studio reminds you 30 and 5 days before it runs out. The date comes from GitHub and changes by itself when you renew. <a href=\"guide/how-to.html#github-key\">How to renew it</a>", { where: "after" }],
       ["h3.tools-sub", "Where each part of Ride Studio lives. Only needed for changes or fixes.", { match: /^Your accounts$/ }],
     ],
     routes: [

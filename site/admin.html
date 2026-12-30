@@ -155,6 +155,15 @@
   .tool-list a small { color: var(--muted); font-size: 0.82rem; }
   #view-ride.is-new > :not(.back):not(h1):not(#ride-banner):not(#ride-form) { display: none; }
   #view-ride.is-new #ride-banner { color: var(--muted); font-size: 0.9rem; }
+  .tool-list:has(.acct-key) { overflow: visible; } /* the ? opens over the edge */
+  .tool-list:has(.acct-key) > a:first-child { border-radius: 11px 11px 0 0; }
+  .tool-list:has(.acct-key) > a:last-child { border-radius: 0 0 11px 11px; margin-bottom: 0; border-bottom: 0; }
+  .tool-list a:has(+ .acct-key:not(:empty)) { border-bottom: 0; padding-bottom: 2px; min-height: 0; margin-bottom: 0; }
+  .acct-key:not(:empty) { display: flex; align-items: center; min-height: 36px; padding: 0 14px 6px; border-bottom: 1px solid var(--line); font-size: 0.82rem; }
+  .acct-date { color: var(--text); }
+  .acct-date.soon { color: var(--bc-due); }
+  .acct-date.bad { color: var(--bad); }
+  .tool-list .acct-key a { display: inline; padding: 0; margin: 0; border: 0; color: var(--alt); text-decoration: underline; background: none; }
   .tool-list a:hover { background: #232b2e; }
   .tools-sub { margin: 20px 0 2px; font-size: 1rem; }
   .tools-hint { margin: 0; }
@@ -311,7 +320,9 @@
       <nav class="tool-list" aria-label="Your accounts">
         <a data-mapshare-link href="https://share.garmin.com/" target="_blank" rel="noopener"><span>Garmin MapShare ↗</span><small>Garmin's own map of you</small></a>
         <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener"><span>Cloudflare ↗</span><small>Your Worker: its settings, secret keys and ride storage</small></a>
+        <div class="acct-key" data-key="cloudflare"></div>
         <a id="github-link" href="https://github.com/" target="_blank" rel="noopener"><span>GitHub ↗</span><small>Your Ride Studio's website files, settings.js and offline map builds</small></a>
+        <div class="acct-key" data-key="github"></div>
         <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener"><span>Google Cloud ↗</span><small>Your Google key, only if you use Google maps or Drive photos</small></a>
       </nav>
       <p class="hint">Send feedback: <span class="feedback-links"></span></p>
@@ -423,12 +434,12 @@
 <script src="js/thoughts.js?v=202612310300"></script>
 <script src="js/admin-social.js?v=202612310400"></script>
 <script src="js/key-dates.js?v=202612311700"></script>
-<script src="js/admin.js?v=202612311700"></script>
+<script src="js/admin.js?v=202612312200"></script>
 <script src="js/vendor/qrcode.js?v=202612190440"></script>
 <script src="js/follow-qr.js?v=202612191315"></script>
   <script src="js/ios.js?v=202612181140"></script>
 <script src="js/app.js?v=202612310600"></script>
-<script src="js/qtip.js?v=202612292000"></script>
+<script src="js/qtip.js?v=202612312200"></script>
 <script src="js/feedback-button.js?v=202612310300"></script>
 </body>
 </html>

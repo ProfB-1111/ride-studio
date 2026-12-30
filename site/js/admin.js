@@ -234,7 +234,18 @@
       el.querySelectorAll("[data-hide]").forEach((b) => b.addEventListener("click", () => { KeyDates.hide(items[b.dataset.hide]); draw(); }));
     };
     draw();
+    // The same dates under Cloudflare and GitHub in Your accounts (the ? is in js/qtip.js).
+    // Not known (no answer, or a Worker from before key dates): no line.
+    document.querySelectorAll(".acct-key").forEach((row) => {
+      const key = row.dataset.key, date = info.dates[key], n = date ? KeyDates.left(date) : null;
+      const how = `guide/how-to.html#${KeyDates.KEYS[key].job}`;
+      row.innerHTML = date
+        ? `<span class="acct-date${n < 0 ? " bad" : n <= KeyDates.FIRST ? " soon" : ""}">Key ${n < 0 ? "ran" : "runs"} out ${KeyDates.show(date)}</span>`
+        : key === "cloudflare" && !info.old && !info.failed ? `<span class="acct-date"><a href="${how}">Add your key's end date</a></span>` : "";
+    });
   }
+  // Back from How to with a new date: the browser may show the page as it was left.
+  addEventListener("pageshow", (e) => { if (e.persisted && state.pw && keysChecked) { keysChecked = false; checkKeys(); } });
 
   // ---------- updates ----------
   // Riders see one thing: "Update". Behind it are two parts:
