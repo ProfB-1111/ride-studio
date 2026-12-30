@@ -27,6 +27,10 @@
     ["Recommended", [
       ["one-tap.html", "One-tap maps and updates"],
     ]],
+    // For riders who are set up: one job at a time, with ? pop-ups (how-to.js).
+    ["Already set up", [
+      ["how-to.html", "How to"],
+    ]],
     ["Optional", [
       ["optional.html", "Optional extras at a glance"],
       ["recorded-tracks.html", "Recorded tracks by themselves"],

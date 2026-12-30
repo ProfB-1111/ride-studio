@@ -35,7 +35,8 @@ window.Thoughts = (function () {
   function daysOf(ride) {
     const status = ride.status || RideList.status(ride), first = ride.startDate || (ride.startUtc ? keyOf(Date.parse(ride.startUtc)) : "");
     if (status === "planned" || !first) return [];
-    const last = status === "archived" && ride.endUtc ? keyOf(Date.parse(ride.endUtc)) : keyOf(Date.now()), out = [];
+    const now = status === "archived" && ride.endUtc ? keyOf(Date.parse(ride.endUtc)) : keyOf(Date.now()), out = [];
+    const last = now < first ? first : now; // under way, but the date here is still the day before: Day 1
     for (let t = Date.parse(`${last}T12:00:00Z`), stop = Date.parse(`${first}T12:00:00Z`); t >= stop && out.length < 400; t -= 86400000) out.push(new Date(t).toISOString().slice(0, 10));
     return out.map((key, i) => ({ key, name: status === "live" ? `Day ${out.length - i} · ${nice(key)}` : nice(key) }));
   }

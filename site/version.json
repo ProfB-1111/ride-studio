@@ -1,22 +1,19 @@
 {
-  "version": "1.3.14",
+  "version": "1.4.15",
   "date": "2026-12-30",
   "worker": 5,
   "notes": [
-    "Updates are now one thing: one Update button that does everything needed, and a green Up to date when nothing is waiting.",
-    "The gear on Studio now says Base Camp under it, and the setup guide shows the gear beside each step that opens it.",
-    "The one-tap setup checks by itself whether you already have a GitHub token, and says if you can skip that part.",
-    "Past rides: a page with a card for every finished ride, with its route, distance and dates. The Past rides button beside the ride's name replaces the drop-down menu.",
-    "The live map opens on the ride under way, else the next one planned, else the latest finished.",
-    "Setup guide: every step is now in an order where nothing you copied gets lost before you paste it."
+    "How to: a new page in the guide with short steps for everything you may want to do later, like renewing a key, changing a password, or switching your device, map or photos. Base Camp → Tools and settings.",
+    "Edit rides: a new button in Base Camp lists every ride. The daily plan is now part of a ride's settings.",
+    "Studio opens at once from what your phone saved last, then checks for news. It uses less data on a weak signal.",
+    "Weather on Studio: tap it for the full forecast, hour by hour, with a link to the local weather service for severe weather.",
+    "Messages: Base Camp shows the last five and a window with all of them, and you can undo a delete. On phones, the live map shows the newest five, and all of them full screen.",
+    "Tap the map on Ride at a glance to see your whole route. The little maps on Studio no longer have gray gaps.",
+    "Change log: what every version brought. Base Camp → Tools and settings → Update.",
+    "Stuck? Ask Evan: a button on every guide page that sends your question straight to the maker of Ride Studio.",
+    "Setting up Ride Studio for the first time is much shorter, about an hour, and works on a phone."
   ],
   "workerNotes": [
-    "Key reminders: save when your Cloudflare or Garmin Connect key runs out (guide → How to), and Ride Studio reminds you 30 and 5 days before. Only the date is saved, never the key.",
-    "One-tap updates: a one-time setup of about 15 minutes, and you never paste code again. Base Camp takes you to the steps.",
-    "Messages: family and friends can write to you and each other on the live map, no account needed. You can write to everyone, and delete any message in Base Camp.",
-    "Kudos: a button for followers, counted for each day.",
-    "Your thoughts on the day: write them on Ride Studio's home, under today's card. Followers read them among the messages.",
-    "Photo votes: everyone can vote for their favorite photos. The top three become the ride's highlights on its Past rides card, or pick your own.",
-    "Show in Rides: hide a test ride from followers without deleting it (Workshop → Edit this ride)."
+    "Key reminders: save when your Cloudflare or Garmin Connect key runs out (guide → How to), and Ride Studio reminds you 30 and 5 days before. Only the date is saved, never the key."
   ]
 }

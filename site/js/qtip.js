@@ -13,10 +13,10 @@
   // [selector, text, { match: words the element starts with, where: "in" | "after", first: only the first match }]
   const TIPS = {
     studio: [
-      ["#cards h2", "Today's riding so far and where today should end, based on the distance and climbing you set in <a href=\"admin.html\">Base Camp</a>. Tap for the planner.", { match: /^Today at a glance/ }],
-      ["#cards h2", "Your estimated day, based on the daily distance and climbing you set in <a href=\"admin.html\">Base Camp</a>. Tap for the planner.", { match: /^(Tomorrow|Day \d+) at a glance/ }],
+      ["#cards h2", "Today's riding so far and where today should end, based on the distance and climbing you set in <a href=\"admin.html?to=plan\">Edit rides</a>. Tap for the planner.", { match: /^Today at a glance/ }],
+      ["#cards h2", "Your estimated day, based on the daily distance and climbing you set in <a href=\"admin.html?to=plan\">Edit rides</a>. Tap for the planner.", { match: /^(Tomorrow|Day \d+) at a glance/ }],
       ["#cards h2", "The whole route: done and left. Tap the picture for the live map.", { match: /^Ride at a glance/ }],
-      [".daycount b", "Your estimated day and days left, based on the daily distance and climbing you set in <a href=\"admin.html\">Base Camp</a>.", { first: true }],
+      [".daycount b", "Your estimated day and days left, based on the daily distance and climbing you set in <a href=\"admin.html?to=plan\">Edit rides</a>.", { first: true }],
       ["#needs > h2, #needs > b", "The things that need your attention, like an update or an expired key. Only you see this."],
       ["#wx-today .wx-row > div > b", "The weather where you last checked in. Tap the circle for where you are now. Saved, so you still see it with no signal."],
       ["#btn-gps", "No signal? Shows where you are using your phone's GPS.", { where: "after" }],
@@ -24,8 +24,8 @@
     ],
     admin: [
       ["#follow b", "Anyone with this link or QR code can see your live map.", { match: /^Follow my ride/ }],
-      ["#next-ride b", "How far and how much climbing you plan per day. Used to guess where each day ends.", { match: /^Daily plan: distance/ }],
-      ["#next-ride b", "Days off per week. Ignored when calculating days left in the ride.", { match: /^Rest days per week/ }],
+      ["#day-plan b", "How far and how much climbing you plan per day. Used to guess where each day ends.", { match: /^Distance per day/ }],
+      ["#day-plan b", "Days off per week. Ignored when calculating days left in the ride.", { match: /^Rest days per week/ }],
       ["label", "Set this to match your Garmin's tracking interval. (You can change this later if you have a different tracking interval.)", { match: /^GPS update interval/ }],
       ["label", "Link to your photo folder. Share it as 'Anyone with the link'. <a href=\"guide/album.html\">How to set it up</a>", { match: /^(Google Drive photo folder|Photo folder)/ }],
       ["label", "A short message followers see on your map.", { match: /^Note on the map/ }],

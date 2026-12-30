@@ -22,7 +22,7 @@ window.AdminSocial = (function () {
 
   // ---------- messages ----------
   function feed(ctx, ride, data) {
-    const card = el("section", "so-card"), head = el("div", "so-head"), count = el("span", "so-soft"), list = el("div", "so-list");
+    const card = el("section", "so-card"), head = el("div", "so-head"), count = el("span", "so-soft"), list = el("div");
     head.append(el("h3", "", "Messages"), count);
     const form = el("form", "so-reply"), input = el("textarea"), send = el("button", "small", "Send");
     input.maxLength = 1000;
@@ -42,30 +42,23 @@ window.AdminSocial = (function () {
         draw();
       });
     });
+    const all = button("so-all", "See or delete all messages", () => everything(ctx, ride, data, dels, changed));
+    const dels = deletions(ctx, ride, data, (error) => { changed(); if (error) ctx.toast(error, true); });
     function draw() {
-      const kudos = data.kudos[keyOf(Date.now())] || 0, all = Object.values(data.kudos).reduce((a, n) => a + n, 0), n = data.messages.length;
-      count.textContent = `${n} message${n === 1 ? "" : "s"} · ${RideList.status(ride) === "live" ? `${kudos} kudos today` : `${all} kudos`}`;
-      list.replaceChildren(...data.messages.slice().sort((a, b) => b.t - a.t).map((m) => {
-        const row = el("div", `so-msg${m.rider ? " rider" : ""}`), body = el("div"), top = el("div");
-        top.append(el("b", "", m.day ? `${m.name} · thoughts, ${nice(m.day)}` : m.name), el("time", "", ago(m.t)));
-        body.append(top, el("p", "", m.text));
-        const del = button("small danger", "Delete", (b) => ctx.armThen(b, "Sure?", () => ctx.busy(b, async () => {
-          if (m.day) await ctx.api("PUT", `${path(ride)}/thoughts`, { day: m.day, text: "" });
-          else await ctx.api("DELETE", `${path(ride)}/messages/${encodeURIComponent(m.id)}`);
-          data.messages = data.messages.filter((x) => x !== m);
-          ctx.toast("Deleted");
-          draw();
-          card.parentElement?.querySelectorAll(".so-card").forEach((c) => c.dispatchEvent(new Event("so:refresh")));
-        })));
-        del.setAttribute("aria-label", `Delete the message from ${m.name}`);
-        row.append(body, del);
-        return row;
-      }));
-      if (!data.messages.length) list.append(el("p", "hint", "No messages yet."));
+      const there = newestFirst(data).filter((m) => !dels.has(m)), n = there.length;
+      const kudos = data.kudos[keyOf(Date.now())] || 0, sum = Object.values(data.kudos).reduce((a, b) => a + b, 0);
+      count.textContent = `${n} message${n === 1 ? "" : "s"} · ${RideList.status(ride) === "live" ? `${kudos} kudos today` : `${sum} kudos`}`;
+      list.replaceChildren(...there.slice(0, LAST).map(message));
+      if (!n) list.append(el("p", "hint", "No messages yet."));
+      all.hidden = !data.messages.length;
+    }
+    function changed() {
+      draw();
+      card.parentElement?.querySelectorAll(".so-card").forEach((c) => c.dispatchEvent(new Event("so:refresh")));
     }
     card.redraw = draw;
     draw();
-    card.append(head, form, riderLine(ctx, data, draw), list);
+    card.append(head, form, riderLine(ctx, data, draw), list, all);
     return card;
   }
 
@@ -103,6 +96,107 @@ window.AdminSocial = (function () {
     });
     ctx.api("GET", "/admin/rider").then((r) => { name = r.name; show(!name); box.hidden = false; }).catch(() => {});
     return box;
+  }
+
+  const LAST = 5; // on Base Camp itself; the rest are in the window with all of them
+  const newestFirst = (data) => data.messages.slice().sort((a, b) => b.t - a.t);
+  function message(m) {
+    const row = el("div", `so-msg${m.rider ? " rider" : ""}`), body = el("div"), top = el("div");
+    top.append(el("b", "", m.day ? `${m.name} · thoughts, ${nice(m.day)}` : m.name), el("time", "", ago(m.t)));
+    body.append(top, el("p", "", m.text));
+    row.append(body);
+    return row;
+  }
+
+  // ---------- deleting, with Undo ----------
+  // The Worker can't bring a message back, so a delete waits here first: for
+  // UNDO_MS, or until the window is closed or the page is left. It is noted on
+  // this device meanwhile: one that was cut off is finished on the next visit.
+  const UNDO_MS = 30000;
+  function deletions(ctx, ride, data, done) {
+    const waiting = new Map(), KEY = `rs.deleting.${ride.id}`; // message → timer
+    let queue = Promise.resolve(); // one at a time: the Worker keeps them in one list
+    const note = () => { try { if (waiting.size) localStorage.setItem(KEY, JSON.stringify([...waiting.keys()].map((m) => m.id))); else localStorage.removeItem(KEY); } catch (e) { /* private window */ } };
+    function send(m) {
+      clearTimeout(waiting.get(m));
+      queue = queue.then(async () => {
+        if (!waiting.has(m)) return;
+        let error = "";
+        try {
+          if (m.day) await ctx.api("PUT", `${path(ride)}/thoughts`, { day: m.day, text: "" });
+          else await ctx.api("DELETE", `${path(ride)}/messages/${encodeURIComponent(m.id)}`);
+          data.messages = data.messages.filter((x) => x !== m);
+        } catch (e) { error = `Not deleted: ${e.message}`; }
+        waiting.delete(m);
+        note();
+        done(error);
+      });
+    }
+    const flush = () => [...waiting.keys()].forEach(send);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+    window.addEventListener("pagehide", flush);
+    const out = {
+      has: (m) => waiting.has(m),
+      add(m) { waiting.set(m, setTimeout(send, UNDO_MS, m)); note(); },
+      undo(m) { clearTimeout(waiting.get(m)); waiting.delete(m); note(); },
+      flush,
+    };
+    let left = [];
+    try { left = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { /* nothing noted */ }
+    data.messages.filter((m) => left.includes(m.id)).forEach((m) => { waiting.set(m, 0); send(m); });
+    return out;
+  }
+
+  // ---------- the window with every message ----------
+  function everything(ctx, ride, data, dels, changed) {
+    const box = el("dialog", "so-window"), head = el("header"), title = el("h2"), list = el("div", "so-list"), says = el("p", "so-soft");
+    const x = button("so-x", "", close);
+    x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    x.setAttribute("aria-label", "Close and go back to Base Camp");
+    head.append(title, x);
+    const name = () => {
+      const n = data.messages.filter((m) => !dels.has(m)).length;
+      title.textContent = n ? `All messages · ${n}` : "No messages";
+    };
+    function draw(row, m) {
+      const gone = dels.has(m), b = button(gone ? "small" : "small danger", gone ? "Undo" : "Delete", () => {
+        if (!data.messages.includes(m)) return;
+        if (dels.has(m)) dels.undo(m); else dels.add(m);
+        draw(row, m).focus();
+        name();
+        changed();
+      });
+      b.setAttribute("aria-label", `${gone ? "Bring back" : "Delete"} the message from ${m.name}`);
+      const fresh = message(m);
+      if (gone) fresh.firstChild.replaceChildren(el("p", "so-soft", `Message from ${m.name} deleted`));
+      row.className = `${fresh.className}${gone ? " gone" : ""}`;
+      row.replaceChildren(...fresh.childNodes, b);
+      return b;
+    }
+    const rows = new Map(newestFirst(data).map((m) => { const row = el("div"); draw(row, m); return [m, row]; }));
+    // Once it's really deleted the row goes; one that couldn't be comes back.
+    const check = setInterval(() => rows.forEach((row, m) => {
+      if (!data.messages.includes(m)) { row.remove(); rows.delete(m); } else if (row.classList.contains("gone") && !dels.has(m)) { draw(row, m); name(); says.textContent = "One message couldn't be deleted. Check your signal and try again."; }
+    }), 500);
+    list.append(...rows.values());
+    says.setAttribute("role", "status");
+    says.textContent = "After a delete you have 30 seconds to undo it. Closing this page makes it final.";
+    box.append(head, says, list);
+    document.body.append(box);
+    box.showModal();
+    name();
+    // The phone's back button closes it too.
+    history.pushState({ soAll: true }, "");
+    const back = () => { if (box.open) box.close(); };
+    window.addEventListener("popstate", back);
+    function close() { if (history.state?.soAll) history.back(); else box.close(); }
+    box.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
+    box.addEventListener("close", () => {
+      window.removeEventListener("popstate", back);
+      clearInterval(check);
+      dels.flush();
+      box.remove();
+    });
   }
 
   // The rider writes the thoughts on the day on Ride Studio's home (studio-home.js).

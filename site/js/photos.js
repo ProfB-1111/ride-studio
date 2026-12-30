@@ -630,9 +630,10 @@ function hidePhotos(hide) {
 function photosButton() {
   const b = document.getElementById("btn-photos");
   if (!b) return;
-  if (photosHidden && !window.tracker.photos?.length) return hidePhotos(false); // no button left to bring the icons back
-  b.hidden = !window.tracker.photos?.length;
-  b.textContent = photosHidden ? "Show photos" : "Hide photos";
+  const { photos } = window.tracker;
+  // Without photos it only shows to bring hidden icons back.
+  b.hidden = !photos?.length && !(photosHidden && photos);
+  b.textContent = !photosHidden ? "Hide photos" : photos?.length ? "Show photos" : "Show icons";
 }
 
 // With a day picked, a photo of another day picks that day; `fit` (stepping

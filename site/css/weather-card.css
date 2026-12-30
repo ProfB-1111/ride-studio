@@ -1,0 +1,19 @@
+/* The weather card's contents (js/weather-card.js), on the live map and Studio home. */
+.wx-card .wx-now { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
+.wx-card .wx-icon { font-size: 2.2rem; line-height: 1; }
+.wx-card .wx-temp { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
+.wx-card .wx-label { font-size: 0.85rem; color: var(--muted); }
+.wx-card .wx-rows { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0 0 10px; font-size: 0.86rem; }
+.wx-card .wx-rows dt { color: var(--muted); }
+.wx-card .wx-rows dd { margin: 0; }
+/* The hours scroll sideways: five and a bit fit, so the cut one shows there's more. */
+.wx-card .wx-hours { display: flex; text-align: center; border-top: 1px solid var(--panel-border, var(--line)); padding: 8px 0 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--panel-border, var(--line)) transparent; }
+.wx-card .wx-hours:focus-visible { outline: 2px solid var(--amber, var(--accent)); outline-offset: 2px; border-radius: 6px; }
+.wx-card .wx-hour { flex: 0 0 calc(100% / 5.6); min-width: 46px; display: flex; flex-direction: column; gap: 1px; font-size: 0.75rem; }
+.wx-card .wx-h-time { color: var(--muted); white-space: nowrap; }
+.wx-card .wx-h-icon { font-size: 1.1rem; }
+.wx-card .wx-h-rain { color: #7fb7ff; min-height: 1em; }
+.wx-card .wx-foot { margin: 8px 0 0; font-size: 0.7rem; color: var(--muted); }
+.wx-card .wx-foot a { color: var(--muted); }
+.wx-card .wx-place { margin: 12px 0 6px; font-size: 0.8rem; font-weight: 600; }
+.wx-card .wx-place + .wx-hours { border-top: 0; padding-top: 0; }
