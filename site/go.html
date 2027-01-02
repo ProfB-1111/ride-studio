@@ -6,7 +6,7 @@
 <title>Go somewhere · Ride Studio</title>
 <!-- Send the full page address to Google, so the key's website restriction (your site/*) matches Places requests too. -->
 <meta name="referrer" content="no-referrer-when-downgrade" />
-<link rel="stylesheet" href="css/go.css?v=202612230610" />
+<link rel="stylesheet" href="css/go.css?v=202701021000" />
 <link rel="manifest" href="app.webmanifest" />
 <meta name="theme-color" content="#0e1714" />
 <link rel="apple-touch-icon" href="icons/rider-apple-180.png" />
@@ -34,9 +34,10 @@
       <button type="button" id="btn-me" class="me" title="My location">◎</button>
     </div>
 
+    <div id="gsplit" class="gsplit" role="separator" aria-orientation="horizontal" aria-label="Map and search size: drag up or down" tabindex="0" title="Drag to make the map or the search and routes bigger. Double-tap to reset."><span></span></div>
     <section class="panel">
       <form id="search" class="search">
-        <input id="q" type="search" placeholder="Search: bike shop, hostel, supermarket…" autocomplete="off" enterkeyhint="search" />
+        <input id="q" type="search" placeholder="Bike shop, hostel…" aria-label="Search for a place" autocomplete="off" enterkeyhint="search" />
         <button type="submit">Search</button>
       </form>
       <p id="msg" class="hint">Finding your location… Search for a place, or tap the map to pick a spot.</p>
@@ -92,12 +93,13 @@
   <script src="js/viewkey.js?v=202612141238"></script>
   <script src="js/boot.js?v=202612200946"></script>
   <script src="js/units.js?v=202612191340"></script>
-  <script src="js/geo.js?v=202612142344"></script>
-  <script src="js/go.js?v=202612230600"></script>
+  <script src="js/geo.js?v=202701021000"></script>
+  <script src="js/map-names.js?v=202701021000"></script>
+  <script src="js/go.js?v=202701021000"></script>
   <script>window.trackerLoadMaps("initGoMap").catch(() => { document.getElementById("map").textContent = "The map couldn't load. Check your internet connection and reload."; });</script>
   <script src="js/ios.js?v=202612181140"></script>
 <script src="js/app.js?v=202612312350"></script>
-<script src="js/qtip.js?v=202612312350"></script>
-<script src="js/feedback-button.js?v=202612312350"></script>
+<script src="js/qtip.js?v=202701021000"></script>
+<script src="js/feedback-button.js?v=202701021000"></script>
 </body>
 </html>

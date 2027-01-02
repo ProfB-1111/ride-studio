@@ -103,6 +103,16 @@ html:has(.msgs-all[open]) { overflow: hidden; }
 .msg-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .msg-top b { overflow-wrap: anywhere; line-height: 1.3; }
 .msg-top time { flex: none; font-size: 12.5px; color: var(--sc-muted); }
+.msg-edited { flex: none; margin-left: auto; color: var(--sc-muted); font-size: 12.5px; }
+.msg-own { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; margin: 0 0 -6px; }
+:is(.msg-own, .msg-edit) button:not(.msgs-send) { min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--sc-amber); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.msg-own button:disabled { opacity: 0.55; }
+:is(.msg-own, .msg-edit) button:focus-visible { outline: 2px solid var(--sc-amber); outline-offset: 1px; }
+.msg-own-says { color: var(--sc-amber); font-size: 13px; }
+:is(.msgs, .msgs-all) form.msg-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 6px 0 0; padding: 0; border: 0; }
+:is(.msgs, .msgs-all) .msg-edit textarea { box-sizing: border-box; flex: 1 0 100%; width: 100%; min-height: 44px; max-height: 240px; padding: 10px 12px; border: 1px solid #33463e; border-radius: 10px; background: #0c1512; color: var(--sc-text); font: 16px/22px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; resize: none; }
+:is(.msgs, .msgs-all) .msg-edit textarea:focus-visible { outline: 2px solid var(--sc-amber); outline-offset: 1px; }
+.msg .msgs-says { flex: 1 0 100%; color: var(--sc-amber); font-size: 13px; }
 .msg p { margin: 1px 0 0; overflow-wrap: anywhere; white-space: pre-line; }
 .msg.rider { margin: 5px 0; padding: 9px 10px; border: 1px solid #9a5427; border-radius: 10px; background: #382312; }
 .msg.rider .msg-face { background: var(--sc-orange); color: #1a0f08; }

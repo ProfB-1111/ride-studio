@@ -172,9 +172,23 @@ function photoFields(file) {
   };
 }
 
+// The Drive folder's list is asked for as soon as the ride is known, not after
+// its lines are drawn. Used once: later looks ask again.
+let listAhead = null; // { folderId, files: Promise }
+window.tracker?.rideInfo?.then(({ photosFolderId: folderId }) => {
+  if (!folderId || isICloud(folderId) || window.tracker.photos) return;
+  listAhead = { folderId, files: fetchDriveFiles(folderId) };
+  listAhead.files.catch(() => {}); // initPhotos says what went wrong
+});
+function driveFiles(folderId) {
+  const early = listAhead;
+  listAhead = null;
+  return early?.folderId === folderId ? early.files : fetchDriveFiles(folderId);
+}
+
 async function fetchAllPhotoFiles(folderId) {
   if (isICloud(folderId)) return fetchICloudFiles();
-  const files = withoutLivePhotoClips(await fetchDriveFiles(folderId));
+  const files = withoutLivePhotoClips(await driveFiles(folderId));
   await addVideoTimes(files);
   return files;
 }

@@ -54,6 +54,8 @@
  *
  * Public (POST), for everyone following:
  *   /rides/<id>/messages            {device, name, text}
+ *   /rides/<id>/messages/<mid>      {device, text} changes it, {device, remove: true} takes it away;
+ *                                   only from the browser that wrote it
  *   /rides/<id>/kudos               {device, day}      one per browser per day, live rides only
  *   /rides/<id>/votes               {device, photos}   all the photos this browser has a heart on
  *
@@ -98,6 +100,7 @@
  *   GET/PUT /admin/rider {name}               the rider's name on messages, thoughts and picks
  *   POST   /admin/rides/<id>/messages         the rider's own message {text}
  *   PUT    /admin/rides/<id>/thoughts         the rider's thoughts on a day {day, text}; no text removes them
+ *   PUT    /admin/rides/<id>/messages/<mid>   change one of the rider's own {text}
  *   DELETE /admin/rides/<id>/messages/<mid>   take any message away
  *   PUT    /admin/rides/<id> also takes hidden (not in Rides), highlight ([up to 3 photo ids, first one largest] | null) and
  *                                             card (what the Rides page draws)
@@ -147,10 +150,10 @@ export default {
         if (parts[1] === "webhook" && request.method === "POST") return await rwgpsWebhook(request, env, ctx);
         if (parts[1] === "callback" && request.method === "GET") return await rwgpsCallback(env, ctx, url);
       }
-      if (parts[0] === "rides" && parts.length === 3 && request.method === "POST") {
+      if (parts[0] === "rides" && (parts.length === 3 || parts.length === 4) && request.method === "POST") {
         requireKv(env);
         await requireViewer(request, env, url); // a private tracker: only with the password
-        return await socialPost(request, env, await getRide(env, parts[1]), parts[2]);
+        return await socialPost(request, env, await getRide(env, parts[1]), parts[2], parts[3]);
       }
       if (request.method !== "GET") throw httpError(405, "GET only");
       if (parts[0] === "config" && parts.length === 1) return json(await publicConfig(env), 200, { "Cache-Control": "no-store" });
@@ -412,6 +415,7 @@ async function handleAdmin(request, env, url, p) {
 
   if (p[2] === "thoughts" && p.length === 3 && m === "PUT") return json(await saveThoughts(env, ride, await readJson(request)));
   if (p[2] === "messages" && p.length === 3 && m === "POST") return json(await riderMessage(env, ride, await readJson(request)), 201);
+  if (p[2] === "messages" && p.length === 4 && m === "PUT") return json(await changeRiderMessage(env, ride, p[3], await readJson(request)));
   if (p[2] === "messages" && p.length === 4 && m === "DELETE") return json(await deleteMessage(env, ride, p[3]));
 
   if (p[2] === "routes" && p[3] && p.length === 4) {
@@ -772,7 +776,9 @@ function mergeTracks(a, b) {
 // browser's kudos for a day and each browser's list of votes is a record of its
 // own, which nobody else writes, and the totals are counted from the records:
 //
-//   s:<ride>:m:<id>             a message      metadata {n: name, x: text, t: ms, h: who, scrambled}
+//   s:<ride>:m:<id>             a message      metadata {n: name, x: text, t: ms, h: who, scrambled, o: the
+//                                              browser that wrote it, scrambled; changed: e: ms, d, w}
+//                                              taken away by its writer: no n and x, gone after two days
 //   s:<ride>:k:<day>:<device>   kudos          metadata {d, w}
 //   s:<ride>:v:<device>:<n>     votes          metadata {p: "photo photo …", d, w}, VOTES_PER_KEY in each
 //   posts:<ride>                the rider's own messages and thoughts, and ids taken away (one writer)
@@ -796,12 +802,14 @@ const PACE = { recount: 30 * 1000, settle: 100 * 1000 };
 const SLOW = { recount: 5 * 60 * 1000, settle: 5 * 60 * 1000 };       // after SLOW_AFTER lists in a day
 const SLOWEST = { recount: 15 * 60 * 1000, settle: 15 * 60 * 1000 };  // when the day is full
 const SLOW_AFTER = 100;
+const CHANGE_KEPT_MS = 5 * 60 * 1000; // by then a changed record is seen everywhere
 const REFRESH_MS = { live: 3600 * 1000, other: 24 * 3600 * 1000 }; // count again now and then in any case
 const VOTES_PER_KEY = 70; // 13 bytes each, in 1,024 bytes of metadata
 const MAX_VOTES = 560;
 const MESSAGE_MAX = 300, NAME_MAX = 30, THOUGHTS_MAX = 1000;
 const MESSAGES_PER_HOUR = 12;        // from one connection
 const RIDE_MESSAGES_PER_HOUR = 80;   // from everyone
+const CHANGES_PER_HOUR = 40;         // edits and deletes of messages, from one connection
 const TAPS_PER_HOUR = 60;            // saves of votes or kudos, from one connection
 const LINK = /https?:|www\.|[a-z0-9-]\.(com|net|org|info|biz|ru|cn|xyz|top|shop|site|online|club|link|live|io|co|me|ly|gg|app|dev)(?![a-z0-9])/i;
 
@@ -859,18 +867,24 @@ async function socialRecount(env, ride, records, settled) {
   const votes = {}, kudos = {}, messages = [];
   const old = await socialCount(env, ride), before = old?.today?.day === dayNo(now) ? old.today : { counts: 0, lists: 0 };
   const today = { day: dayNo(now), saves: 0, counts: before.counts + 1, lists: before.lists + records.lists };
+  // Changed a moment ago: the records listed here may still be the ones from before.
+  const changes = (old?.changes || []).filter((c) => now - c.e < CHANGE_KEPT_MS), changed = new Map(changes.map((c) => [c.id, c]));
+  const have = new Set();
   records.forEach((meta, key) => {
-    if (meta.t ? dayNo(meta.t) === today.day : meta.d === today.day) today.saves += meta.w || 1;
+    if ((meta.d ?? dayNo(meta.t || 0)) === today.day) today.saves += meta.w || 1;
     const [kind, a] = key.slice(at).split(":");
     if (kind === "v") String(meta.p || "").split(" ").filter(Boolean).forEach((p) => (votes[p] = (votes[p] || 0) + 1));
     else if (kind === "k") kudos[a] = (kudos[a] || 0) + 1;
-    else if (kind === "m" && meta.x) messages.push({ id: a, t: meta.t, name: meta.n, text: meta.x });
+    else if (kind === "m") {
+      have.add(a);
+      const c = changed.get(a), newer = c && c.e > (meta.e || 0), text = newer ? c.x : meta.x;
+      if (text) messages.push({ id: a, t: meta.t, name: meta.n, text, ...(newer || meta.e ? { edited: true } : {}) });
+    }
   });
   // A message sent a moment ago somewhere else may not be listed here yet.
-  const have = new Set(messages.map((m) => m.id));
-  (old?.messages || []).forEach((m) => { if (now - m.t < PACE.settle && !have.has(m.id)) messages.push(m); });
+  (old?.messages || []).forEach((m) => { if (now - m.t < PACE.settle && !have.has(m.id) && changed.get(m.id)?.x !== "") messages.push(m); });
   messages.sort((a, b) => b.t - a.t);
-  const count = { at: now, settled, today, votes, kudos, messages: messages.slice(0, 2000) };
+  const count = { at: now, settled, today, votes, kudos, messages: messages.slice(0, 2000), ...(changes.length ? { changes } : {}) };
   socialMem.counts.set(ride.id, count);
   // Refused (a second write within a second, or the day's writes used up): the next one gets it.
   await env.RIDES.put(`social:${ride.id}`, JSON.stringify(count)).catch(() => {});
@@ -893,7 +907,7 @@ async function socialPublic(env, ride, votesOnly) {
   const messages = count.messages.filter((m) => !away.has(m.id))
     .concat(posts.map((p) => ({ ...p, name: rider, rider: true })))
     .sort((a, b) => b.t - a.t);
-  return { rider, votes: count.votes, kudos: count.kudos, messages };
+  return { rider, votes: count.votes, kudos: count.kudos, messages, edit: true };
 }
 
 // Who is writing, as a scrambled code of their connection's address: only for
@@ -915,17 +929,17 @@ function brake(who, kind, perHour) {
 }
 
 // A public write: a full store says so in plain words.
-async function socialPut(env, key, metadata) {
+async function socialPut(env, key, metadata, more) {
   socialMem.writes = [...socialMem.writes.slice(-DAY_WRITES), [key.split(":")[1], Date.now()]];
   try {
-    await env.RIDES.put(key, "1", { metadata });
+    await env.RIDES.put(key, "1", { metadata, ...more });
   } catch (e) {
     throw httpError(503, "Couldn't save that just now. Try again in a minute.");
   }
 }
 
-async function socialPost(request, env, ride, what) {
-  if (!["messages", "kudos", "votes"].includes(what)) throw httpError(405, "GET only");
+async function socialPost(request, env, ride, what, id) {
+  if (!["messages", "kudos", "votes"].includes(what) || (id && what !== "messages")) throw httpError(405, "GET only");
   if (Number(request.headers.get("Content-Length") || 0) > 20000) throw httpError(413, "Too long");
   const body = await readJson(request);
   if (!body || typeof body !== "object") throw httpError(400, "Nothing to save");
@@ -934,9 +948,11 @@ async function socialPost(request, env, ride, what) {
   const who = await whoIs(request, env);
   // "website" is a box people don't see. Whoever fills it in is a program: let it think it worked.
   if (what === "messages" && body.website) return json({ ok: true, message: null }, 201);
+  if (id && body.remove) return await changeMessage(env, ride, id, device, who, null); // always, also on a full day
   const today = await socialToday(env);
   if (today.full) throw httpError(503, "So many people joined in today that this is full. Please come back tomorrow!");
-  if (what === "messages") return await postMessage(env, ride, body, who);
+  if (id) return await changeMessage(env, ride, id, device, who, body.text);
+  if (what === "messages") return await postMessage(env, ride, body, who, device);
 
   // A record written again today says how many times.
   const again = async (key) => {
@@ -991,18 +1007,64 @@ const oneLine = (v) => {
   return /[\p{L}\p{N}\p{P}\p{S}]/u.test(s) ? s : "";
 };
 
-async function postMessage(env, ride, body, who) {
-  const name = oneLine(body.name), text = oneLine(body.text);
-  if (!name) throw httpError(400, "Add your name first");
+// The text of a follower's message, or why not.
+function messageText(v) {
+  const text = oneLine(v);
   if (!text) throw httpError(400, "Write a message first");
-  if ([...name].length > NAME_MAX) throw httpError(400, `Keep the name under ${NAME_MAX} letters`);
   if ([...text].length > MESSAGE_MAX) throw httpError(400, `Keep it under ${MESSAGE_MAX} letters`);
-  if (LINK.test(name) || LINK.test(text)) throw httpError(400, "Web links can't be posted here");
+  if (LINK.test(text)) throw httpError(400, "Web links can't be posted here");
+  return text;
+}
+const fitsRecord = (meta) => { if (new TextEncoder().encode(JSON.stringify(meta)).length > 1000) throw httpError(400, "That message is a bit too long"); };
+
+// There are no accounts: a message belongs to the browser that wrote it, which
+// alone knows its device code. The message keeps that code scrambled, and it is
+// never sent to anyone. Messages from before this have none: nobody can prove
+// those are theirs (the rider can still take them away).
+async function writerOf(ride, device) {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`writer:${ride.id}:${device}`)));
+  return [...d.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// A writer changes their message, or takes it away (text null).
+async function changeMessage(env, ride, id, device, who, text) {
+  if (!/^[a-z0-9]{8,24}$/.test(id)) throw httpError(404, "No such message");
+  const key = `${socialPrefix(ride)}m:${id}`, { metadata: was } = await env.RIDES.getWithMetadata(key);
+  const isGone = !was?.t || (!was.x && text !== null) || (await socialPosts(env, ride)).gone.includes(id);
+  if (isGone) throw httpError(404, "That message isn't there any more");
+  if (!was.o || was.o !== (await writerOf(ride, device))) throw httpError(403, "Only the person who wrote it can change it, on the same device");
+  if (!was.x) return json({ ok: true }); // taken away already
+  const x = text === null ? "" : messageText(text);
+  brake(who, "change", CHANGES_PER_HOUR);
+  const e = Date.now(), d = dayNo(), w = (was.d ?? dayNo(was.t)) === d ? (was.w || 1) + 1 : 1;
+  const meta = x ? { ...was, x, e, d, w } : { t: was.t, h: was.h, o: was.o, e, d, w };
+  fitsRecord(meta);
+  await socialPut(env, key, meta, x ? undefined : { expirationTtl: 2 * 86400 });
+
+  // Straight into the count, so every page has it at the next look.
+  const count = await socialCount(env, ride);
+  if (count) {
+    const messages = x ? count.messages.map((m) => (m.id === id ? { ...m, text: x, edited: true } : m)) : count.messages.filter((m) => m.id !== id);
+    const changes = [...(count.changes || []).filter((c) => c.id !== id && e - c.e < CHANGE_KEPT_MS), { id, x, e }];
+    const t = count.today?.day === d ? count.today : { day: d, saves: 0, counts: 0, lists: 0 };
+    const now = { ...count, at: Math.max(e, count.at + 1), settled: false, messages, changes, today: { ...t, saves: t.saves + 1, counts: t.counts + 1 } };
+    socialMem.counts.set(ride.id, now);
+    await env.RIDES.put(`social:${ride.id}`, JSON.stringify(now)).catch(() => {});
+  }
+  return json({ ok: true });
+}
+
+async function postMessage(env, ride, body, who, device) {
+  const name = oneLine(body.name);
+  if (!name) throw httpError(400, "Add your name first");
+  const text = messageText(body.text);
+  if ([...name].length > NAME_MAX) throw httpError(400, `Keep the name under ${NAME_MAX} letters`);
+  if (LINK.test(name)) throw httpError(400, "Web links can't be posted here");
   const rider = await riderName(env), plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   if (plain(name) === plain(rider)) throw httpError(400, rider === NO_NAME ? "Use your own name" : `${rider} is the rider. Add a last initial?`);
   const id = newId(), t = Date.now();
-  const meta = { n: name, x: text, t, h: who };
-  if (new TextEncoder().encode(JSON.stringify(meta)).length > 1000) throw httpError(400, "That message is a bit too long");
+  const meta = { n: name, x: text, t, h: who, o: await writerOf(ride, device) };
+  fitsRecord(meta);
 
   brake(who, "message", MESSAGES_PER_HOUR);
   const records = await socialRecords(env, ride).catch(() => { throw httpError(503, "Couldn't save that just now. Try again in a minute."); });
@@ -1012,7 +1074,7 @@ async function postMessage(env, ride, body, who) {
   await socialPut(env, key, meta);
   records.set(key, meta);
   await socialRecount(env, ride, records, false).catch(() => {});
-  return json({ ok: true, message: { id, t, name, text } }, 201);
+  return json({ ok: true, message: { id, t, name, text }, yours: true }, 201); // yours: this Worker lets you change it
 }
 
 // ---------- the rider's side ----------
@@ -1032,6 +1094,15 @@ async function riderMessage(env, ride, body) {
   all.posts.push(post);
   await savePosts(env, ride, all);
   return { ok: true, message: { ...post, name: await riderName(env), rider: true } };
+}
+
+async function changeRiderMessage(env, ride, id, body) {
+  const text = manyLines(body.text, THOUGHTS_MAX);
+  if (!text) throw httpError(400, "Write a message first");
+  const all = await socialPosts(env, ride), post = all.posts.find((p) => p.id === id && !p.day);
+  if (!post) throw httpError(404, "That message isn't there any more");
+  if (post.text !== text) Object.assign(post, { text, edited: true });
+  return await savePosts(env, ride, all);
 }
 
 // One per day; saving again changes it and keeps its first time.
@@ -2490,7 +2561,7 @@ const DEFAULT_GITHUB_REPO = "";
 // This Worker's version. A kit release that changes the Worker raises it (and
 // "worker" in site/version.json), so Base Camp knows to ask for the new
 // code to be pasted into Cloudflare.
-const WORKER_VERSION = 5;
+const WORKER_VERSION = 6;
 async function buildMaps(request, env, url, method, workflow = "offline-map.yml") {
   const asked = method === "POST" ? (await readJson(request).catch(() => ({}))).repo : url.searchParams.get("repo");
   const repo = githubRepo(env, asked);

@@ -9,7 +9,8 @@
   <link rel="icon" href="icon-192.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="plan.css?v=202612201450" />
+  <link rel="stylesheet" href="../css/weather-card.css?v=202701021000" />
+  <link rel="stylesheet" href="plan.css?v=202701021000" />
 </head>
 <body>
   <!-- First screen: the map (pinned at the top), the tool buttons, the A–B
@@ -20,8 +21,24 @@
       <div class="map-wrap">
         <div id="map"></div>
         <button id="net" class="net" type="button" data-state=""><i></i><b>…</b></button>
+        <button id="btn-wx" class="wx-btn" type="button" title="Today's weather" aria-label="Today's weather" hidden><i aria-hidden="true">🌡️</i><b></b><small></small></button>
         <div id="map-note" class="map-note" hidden></div>
         <button id="btn-full" class="map-btn" type="button" title="Full-screen map" aria-label="Full-screen map" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="i-open" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path class="i-close" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button id="btn-find" class="map-btn find" type="button" title="Search for a place" aria-label="Search for a place" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5L21 21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+        <div class="ab-undo" role="group" aria-label="Undo and redo A and B"><button id="btn-undo" type="button" title="Undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5L4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="btn-redo" type="button" title="Redo" aria-label="Redo" disabled><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l5 5-5 5M20 10H10a6 6 0 0 0 0 12h3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <!-- Google search (find.js): only on Google's map; nothing found is saved. -->
+        <div id="find" class="find-box" hidden>
+          <form id="find-bar" class="find-bar">
+            <input id="find-q" type="search" placeholder="Search: food, campground…" aria-label="Search for a place" autocomplete="off" enterkeyhint="search" />
+            <button type="submit" class="primary">Search</button>
+            <button id="find-close" type="button" aria-label="Close search">✕</button>
+          </form>
+          <p id="find-msg" class="find-msg" aria-live="polite" hidden></p>
+          <div id="find-card" class="find-card" hidden>
+            <div class="find-text" aria-live="polite"><b id="find-name"></b><span id="find-route"></span><small id="find-addr"></small></div>
+            <div class="find-btns"><button id="find-prev" type="button" aria-label="Previous result">‹</button><span id="find-count"></span><button id="find-next" type="button" aria-label="Next result">›</button><p class="find-tip">Tap the route to set A or B.</p><span translate="no">Google Maps</span></div>
+          </div>
+        </div>
         <button id="btn-locate" class="fab" type="button" title="Show my location" aria-label="Show my location">◎</button>
       </div>
       <!-- Drag up or down to give the map or the elevation profile more room (plan.js initSplit). -->
@@ -30,10 +47,10 @@
 
     <div class="tools">
       <button id="btn-a-here" type="button" title="A = my location">A = me</button>
+      <button id="btn-c-here" type="button" title="C = my location">C = me</button>
       <button id="btn-split" type="button" aria-pressed="false" title="Split at C">Split C</button>
       <button id="btn-swap" type="button" title="Swap A and B" aria-label="Swap A and B">A ⇄ B</button>
       <button id="btn-fit" type="button" title="Fit A–B">Fit A–B</button>
-      <button id="btn-whole" type="button" title="Whole route">Whole</button>
       <button id="btn-clear" type="button" title="Clear A and B">Clear</button>
     </div>
 
@@ -93,12 +110,17 @@
   <script src="../settings.js"></script>
   <script src="../js/viewkey.js"></script>
   <script src="../js/units.js?v=202612191340"></script>
-  <script src="../js/geo.js?v=202612142344"></script>
+  <script src="../js/geo.js?v=202701021000"></script>
   <script src="../js/progress.js?v=202612292000"></script>
-  <script src="plan.js?v=202612292000"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@photostructure/tz-lookup@11.8.0/tz.js"></script>
+  <script src="../js/ride-glance.js?v=202701021000"></script>
+  <script src="../js/weather-card.js?v=202701021000"></script>
+  <script src="weather.js?v=202701021000"></script>
+  <script src="find.js?v=202701021000"></script>
+  <script src="plan.js?v=202701021000"></script>
   <script src="../js/ios.js?v=202612181140"></script>
 <script src="../js/app.js?v=202612312350"></script>
-<script src="../js/qtip.js?v=202612312350"></script>
-<script src="../js/feedback-button.js?v=202612312350"></script>
+<script src="../js/qtip.js?v=202701021000"></script>
+<script src="../js/feedback-button.js?v=202701021000"></script>
 </body>
 </html>

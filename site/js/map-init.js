@@ -42,14 +42,50 @@ function gapThresholdMinutes() {
 }
 
 
-async function loadJSON(url) {
-  const res = await fetch(url, { cache: "no-store" });
+async function loadJSON(url, cache = "no-store") {
+  const res = await fetch(url, { cache });
   if (!res.ok) {
     let msg = `${res.status}`;
     try { msg = (await res.json()).error || msg; } catch (e) { /* not JSON */ }
     throw new Error(`Couldn't load data (${msg})`);
   }
   return res.json();
+}
+
+// Routes and recorded days never change under the same ?v=<version>, so the
+// copy the phone kept is used without asking again. A version is the time it
+// was saved: for its first ten minutes nothing is kept, because the Worker's
+// storage can still hand out the one before.
+const SETTLED_MS = 10 * 60 * 1000;
+function loadKept(url, version) {
+  return loadJSON(`${url}?v=${version}`, Date.now() - version > SETTLED_MS ? "force-cache" : "no-store");
+}
+
+// What the last visit opened, so this one can ask for the ride at the same
+// time as the list, instead of after it. Only the questions are remembered:
+// every answer is new.
+const LAST_KEY = "map.last"; // { api, id, status }
+const ahead = new Map(); // address → answer on its way
+function askAhead() {
+  let last = null;
+  try { last = JSON.parse(localStorage.getItem(LAST_KEY)); } catch (e) { /* private window */ }
+  if (!last?.api || !last.id) return;
+  const params = new URLSearchParams(location.search);
+  const id = params.get("ride") || params.get("trip") || last.id;
+  const ride = `${last.api}/rides/${encodeURIComponent(id)}`;
+  const urls = [`${last.api}/rides`, ride];
+  if (id === last.id && last.status === "live") urls.push(`${ride}/track`);
+  urls.forEach((url) => {
+    const answer = loadJSON(url);
+    answer.catch(() => {}); // whoever takes it sees the error
+    ahead.set(url, answer);
+  });
+}
+function takeJSON(url) {
+  const answer = ahead.get(url);
+  ahead.delete(url);
+  // Refused (a private tracker, before the password) or lost: ask again.
+  return answer ? answer.catch(() => loadJSON(url)) : loadJSON(url);
 }
 
 // state: "riding" | "stopped" | "quiet" | "waiting" | "" (styles the dot)
@@ -80,7 +116,7 @@ async function loadRideList(config) {
   const api = apiBase();
   if (api) {
     try {
-      const list = await loadJSON(`${api}/rides`);
+      const list = await takeJSON(`${api}/rides`);
       if (list.length) return list.map((r) => ({ ...r, source: "api", status: RideList.status(r) }));
     } catch (err) {
       console.error(err); // backend unreachable: fall back to the static archive below
@@ -122,29 +158,31 @@ async function loadRide(summary) {
     };
   }
 
-  const api = apiBase();
-  const ride = await loadJSON(`${api}/rides/${encodeURIComponent(summary.id)}`);
+  const base = `${apiBase()}/rides/${encodeURIComponent(summary.id)}`;
+  const ride = await takeJSON(base);
+  tellRide(ride);
   const visible = (ride.routes || []).filter((r) => r.visible !== false);
-  const [routes, track] = await Promise.all([
+  const [routes, track, trail] = await Promise.all([
     Promise.all(
       visible.map(async (r) => ({
         id: r.id,
         name: r.name,
         role: r.role,
-        data: await loadJSON(`${api}/rides/${ride.id}/routes/${r.id}?v=${r.version || ride.version}`).catch((e) => {
+        data: await loadKept(`${base}/routes/${r.id}`, r.version || ride.version).catch((e) => {
           console.error(e);
           return emptyCollection();
         }),
       })),
     ),
-    ride.status === "planned" ? emptyCollection() : loadJSON(`${api}/rides/${ride.id}/track${ride.status === "archived" ? `?v=${ride.version}` : ""}`),
+    ride.status === "planned" ? emptyCollection() : ride.status === "archived" ? loadKept(`${base}/track`, ride.version) : takeJSON(`${base}/track`),
+    ride.trailPoints > 0
+      ? loadKept(`${base}/trail`, ride.trailVersion || ride.version).catch((e) => {
+          console.error(e);
+          return [];
+        })
+      : [],
   ]);
-  const trail = ride.trailPoints > 0
-    ? await loadJSON(`${api}/rides/${ride.id}/trail?v=${ride.trailVersion || ride.version}`).catch((e) => {
-        console.error(e);
-        return [];
-      })
-    : [];
+  try { localStorage.setItem(LAST_KEY, JSON.stringify({ api: apiBase(), id: ride.id, status: ride.status })); } catch (e) { /* private window */ }
   return { ...summary, ...ride, source: "api", routes, track, trail };
 }
 
@@ -425,6 +463,25 @@ function renderRideName(ride) {
 
 // ---------- boot ----------
 
+// Everything about the ride is asked for while Google's map is still loading.
+// → the ride (null when there are none yet)
+let tellRide;
+window.tracker.rideInfo = new Promise((ok) => (tellRide = ok)); // name, folder…, before its lines (photos.js)
+async function openRide() {
+  askAhead();
+  const boot = await window.trackerReady; // a private tracker: after the password
+  const config = { feedProxy: boot.workerUrl, trips: [] };
+  window.tracker.config = config;
+  const rides = await loadRideList(config);
+  window.tracker.rides = rides;
+  const summary = pickRide(rides);
+  if (!summary) return null;
+  renderRideName(summary);
+  return loadRide(summary);
+}
+const opening = openRide();
+opening.catch(() => {}); // initMap says what went wrong
+
 async function initMap() {
   const map = new google.maps.Map(document.getElementById("map"), {
     center: { lat: 43, lng: -115 },
@@ -436,23 +493,16 @@ async function initMap() {
     gestureHandling: "greedy", // one-finger panning on phones
   });
   window.tracker.map = map;
+  MapNames.above(map);
   watchForTouch();
   setStatus("Loading ride…");
 
   try {
-    const boot = await window.trackerReady;
-    const config = { feedProxy: boot.workerUrl, trips: [] };
-    window.tracker.config = config;
-    const rides = await loadRideList(config);
-    window.tracker.rides = rides;
-    const summary = pickRide(rides);
-    if (!summary) {
+    const ride = await opening;
+    if (!ride) {
       setStatus("No rides yet");
       return;
     }
-    renderRideName(summary);
-
-    const ride = await loadRide(summary);
     window.tracker.ride = ride;
     document.getElementById("ride-note").textContent = ride.note || "";
 
@@ -544,7 +594,7 @@ async function refreshTrail() {
   const { ride } = window.tracker;
   const now = await loadJSON(`${apiBase()}/rides/${ride.id}`);
   if ((now.trailVersion || 0) === (ride.trailVersion || 0) && (now.trailPoints || 0) === (ride.trailPoints || 0)) return false;
-  const trail = now.trailPoints > 0 ? await loadJSON(`${apiBase()}/rides/${ride.id}/trail?v=${now.trailVersion || now.version}`) : [];
+  const trail = now.trailPoints > 0 ? await loadKept(`${apiBase()}/rides/${ride.id}/trail`, now.trailVersion || now.version) : [];
   window.tracker.trail = Array.isArray(trail) ? trail : [];
   Object.assign(ride, { trailVersion: now.trailVersion, trailPoints: now.trailPoints, excluded: now.excluded });
   return true;

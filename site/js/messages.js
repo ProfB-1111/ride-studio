@@ -61,9 +61,64 @@
     const when = el("time", "", sameDay ? Geo.clock(m.t, tz) : "");
     when.title = Geo.clockBoth(m.t, tz);
     top.append(when);
-    body.append(top, el("p", "", m.text));
+    if (m.edited) top.insertBefore(el("small", "msg-edited", "edited"), when);
+    const mine = RideSocial.mine(m);
+    if (mine && editing?.id === m.id) body.append(top, editing.form);
+    else body.append(top, el("p", "", m.text), ...(mine ? [own(m)] : []));
     row.append(face, body);
     return row;
+  }
+
+  // ---------- your own: Edit and Delete ----------
+  let editing = null; // { id, form }: the same box stays while messages come in around it
+  const redraw = () => { sig = ""; render(); };
+  const small = (text, fn) => { const b = el("button", "", text); b.type = "button"; b.addEventListener("click", fn); return b; };
+  function own(m) {
+    const row = el("div", "msg-own"), says = el("span", "msg-own-says");
+    says.setAttribute("role", "status");
+    let sure = 0;
+    const del = small("Delete", async () => {
+      if (!sure) {
+        del.textContent = "Tap again to delete";
+        sure = setTimeout(() => { sure = 0; del.textContent = "Delete"; }, 4000);
+        return;
+      }
+      clearTimeout(sure);
+      del.disabled = true;
+      try { await RideSocial.removeMessage(m); }
+      catch (err) { sure = 0; del.disabled = false; del.textContent = "Delete"; says.textContent = err.message; }
+    });
+    row.append(small("Edit", () => edit(m)), del, says);
+    return row;
+  }
+  function edit(m) {
+    const form = el("form", "msg-edit"), text = el("textarea"), says = el("p", "msgs-says"), save = el("button", "msgs-send", "Save");
+    const done = () => { editing = null; redraw(); };
+    form.noValidate = true;
+    text.value = m.text;
+    text.maxLength = m.rider ? 1000 : 300; // as in the Worker
+    text.setAttribute("aria-label", "Edit your message");
+    text.enterKeyHint = "send";
+    says.setAttribute("aria-live", "polite");
+    form.append(text, save, small("Cancel", done), says);
+    RideSocial.growing(text, true);
+    form.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(); } });
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (save.disabled) return;
+      says.textContent = "";
+      if (!text.value.trim()) { says.textContent = "Write something, or cancel and tap Delete."; return text.focus(); }
+      if (text.value.trim() === m.text) return done();
+      save.disabled = true;
+      try { await RideSocial.changeMessage(m, text.value); done(); }
+      catch (err) { says.textContent = err.message; }
+      finally { save.disabled = false; }
+    });
+    editing = { id: m.id, form };
+    redraw();
+    RideSocial.fit(text);
+    text.focus();
+    text.setSelectionRange(text.value.length, text.value.length);
   }
 
   function dayLine(key, n) {
@@ -108,8 +163,8 @@
     $("msgs-last").textContent = last ? `${last.name}: ${last.text}` : "Post the first message";
 
     who(d.rider);
-    const now = JSON.stringify([wide.matches, picked, d.messages, d.kudos, today, S().startKey, (window.tracker.days || []).map((x) => [x.key, x.color])]);
-    if (now !== sig) {
+    const now = JSON.stringify([wide.matches, picked, !!RideSocial.admin(), d.messages.map((m) => [m, RideSocial.mine(m)]), d.kudos, today, S().startKey, (window.tracker.days || []).map((x) => [x.key, x.color])]);
+    if (now !== sig && !editing?.form.contains(document.activeElement)) { // not while you type in it
       sig = now;
       const days = new Map();
       d.messages.forEach((m) => {
@@ -180,7 +235,7 @@
   });
   $("msgs-all-close").addEventListener("click", closeAll);
   all.addEventListener("cancel", (e) => { e.preventDefault(); closeAll(); });
-  all.addEventListener("close", () => { window.removeEventListener("popstate", back); allList.replaceChildren(); });
+  all.addEventListener("close", () => { window.removeEventListener("popstate", back); allList.replaceChildren(); redraw(); });
 
   // ---------- who is writing ----------
   let renaming = false;

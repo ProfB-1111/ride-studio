@@ -157,16 +157,23 @@
 
   // A notes file: no line, just a home for notes (waypoints) you add, so they
   // can be downloaded as "Notes only" without touching any route.
-  function newNotesFile() {
+  function addNotesFile() {
     const id = W.seq++;
     const used = new Set(W.files.map((f) => baseName(f)));
     let n = 1;
     while (used.has(`POIs_${n}`)) n++;
-    W.files.push({ id, name: `POIs_${n}.gpx`, color: COLORS[(id - 1) % COLORS.length], visible: true, parts: [], history: [], notesOnly: true, ...(curRide() ? { ride: curRide() } : {}) });
+    const f = { id, name: `POIs_${n}.gpx`, color: COLORS[(id - 1) % COLORS.length], visible: true, parts: [], history: [], notesOnly: true, ...(curRide() ? { ride: curRide() } : {}) };
+    W.files.push(f);
     save();
-    select(id);
-    toast(`POIs_${n} is ready: right-click the map (long-press on a phone) to add POIs to it`, 6000);
+    return f;
   }
+  function newNotesFile() {
+    const f = addNotesFile();
+    select(f.id);
+    toast(`${baseName(f)} is ready: right-click the map (long-press on a phone) to add POIs to it`, 6000);
+  }
+  // Where a POI far from every route goes: this ride's POI file (made if needed).
+  const poiFile = () => W.files.find((f) => f.notesOnly && (f.ride || "") === curRide()) || addNotesFile();
 
   // ---------- drawing ----------
 
@@ -873,7 +880,7 @@
     const full = document.body.classList.contains("map-full");
     const f = W.files.find((x) => x.id === W.sel);
     const poiOpen = !$("fs-poi").hidden;
-    dash.hidden = !full || poiOpen;
+    dash.hidden = !full || poiOpen || G.at >= 0;
     if (dash.hidden) return;
     const line = f && !f.notesOnly;
     const r = line && abRange();
@@ -993,7 +1000,8 @@
       W.pois.splice(i, 1);
       if (W.poiOpen === q.id) W.poiOpen = null;
       save(); renderPois(); renderProfile();
-      toast(`Deleted "${q.title || (KINDS[q.kind] || KINDS.note).label}"`, 6000, () => { W.pois.splice(i, 0, q); save(); renderPois(); renderProfile(); });
+      const back = dropSent(q);
+      toast(`Deleted "${q.title || (KINDS[q.kind] || KINDS.note).label}"${back ? ", and from the planner" : ""}`, 6000, () => { W.pois.splice(i, 0, q); save(); renderPois(); renderProfile(); back?.(); });
     });
     bar.querySelector(".pm-go").addEventListener("click", () => {
       const q = W.pois.find((x) => x.id === bar.dataset.id);
@@ -1054,11 +1062,12 @@
     name.oninput = () => { q.title = name.value; save(); };
     name.onchange = () => { renderPois(); };
     file.onchange = () => { q.fileId = file.value === "" ? null : Number(file.value); save(); renderPois(); renderProfile(); };
+    sendButton($("fs-poi-send"), q, closePoiPanel);
     box.hidden = false;
     W.poiOpen = q.id;
     renderPins();
     renderDash();
-    setTimeout(() => name.focus(), 50);
+    setTimeout(() => { name.focus(); name.select(); }, 50);
   }
   function closePoiPanel() {
     const box = $("fs-poi");
@@ -1157,15 +1166,20 @@
     $("btn-add-poi").classList.toggle("on", on);
     $("btn-add-poi").textContent = on ? "Cancel POI" : "+ POI on map";
     let ban = document.querySelector(".adding-banner");
-    if (on && !ban) { ban = document.createElement("div"); ban.className = "adding-banner"; ban.textContent = "Tap the map where the note goes"; document.querySelector(".map-wrap").appendChild(ban); }
+    if (on && !ban && !G.mark) { ban = document.createElement("div"); ban.className = "adding-banner"; ban.textContent = "Tap the map where the POI goes"; document.querySelector(".map-wrap").appendChild(ban); }
     if (!on && ban) ban.remove();
+    if (!on) G.mark = null;
+    if (!on) G.pins.forEach((m) => m.setOptions({ clickable: true }));
+    showFound();
   }
 
   function placePoi(latLng) {
-    const q = { id: `p${Date.now().toString(36)}`, lat: latLng.lat(), lng: latLng.lng(), kind: W.lastKind || "note", title: "", note: "" };
+    const mark = G.mark; // from a search: starts with the words you searched for
+    const q = { id: `p${Date.now().toString(36)}`, lat: latLng.lat(), lng: latLng.lng(), kind: mark?.kind || W.lastKind || "note", title: mark?.title || "", note: "" };
     // the file being edited, otherwise the nearest shown file within 2 km
     q.fileId = W.sel != null ? W.sel : nearestFileId(q);
-    W.pois.push(q);
+    if (mark && q.fileId == null) { q.fileId = poiFile().id; W.pois.push(q); renderList(); }
+    else W.pois.push(q);
     W.poiOpen = q.id;
     setAdding(false);
     save();
@@ -1173,7 +1187,154 @@
     renderProfile();
     if (document.body.classList.contains("map-full")) { openPoiPanel(q); return; }
     const t = document.querySelector(`.poi[data-id="${q.id}"] .poi-title`);
-    if (t) { bring(t, { block: "center", behavior: "smooth" }); setTimeout(() => t.focus({ preventScroll: true }), 300); }
+    if (t) { bring(t, { block: "center", behavior: "smooth" }); setTimeout(() => { t.focus({ preventScroll: true }); t.select(); }, 300); }
+  }
+
+  // ---------- find a place (Google search) ----------
+  // Google only helps you find the spot. The POI itself is yours: you tap
+  // where it goes and name it. Google's terms don't allow its names, addresses
+  // or positions to be saved, so none of them go into a POI.
+
+  const G = { list: [], pins: [], at: -1, q: "", mark: null, req: 0 };
+  const WORDS = [
+    ["bike", /\b(bike|bicycle|cycl\w*)\b/i],
+    ["camp", /\b(camp\w*|rv park)\b/i],
+    ["lodging", /\b(hotels?|motels?|hostels?|lodg\w*|inns?|b&b|cabins?)\b/i],
+    ["water", /\b(water|fountain|spring|tap)\b/i],
+    ["food", /\b(food|grocer\w*|supermarkets?|restaurants?|caf[eé]s?|coffee|pizza|diner|baker\w*|market|store|bar|pub|burgers?|breakfast|gas station)\b/i],
+  ];
+  const kindOf = (text) => (WORDS.find(([, re]) => re.test(text)) || ["note"])[0];
+
+  function openFind(on) {
+    $("find-bar").hidden = !on;
+    $("btn-find").setAttribute("aria-pressed", String(on));
+    if (on) { $("find-q").focus(); $("find-q").select(); return; }
+    G.req++;
+    if (G.mark) setAdding(false);
+    clearFound();
+  }
+  function clearFound() {
+    G.pins.forEach((m) => m.setMap(null));
+    Object.assign(G, { list: [], pins: [], at: -1 });
+    findMsg("");
+    showFound();
+  }
+  const findMsg = (t) => { $("find-msg").textContent = t; $("find-msg").hidden = !t; };
+
+  async function findPlaces() {
+    const text = $("find-q").value.trim();
+    if (!text || !W.map) return;
+    $("find-q").blur();
+    if (W.adding) setAdding(false);
+    clearFound();
+    const id = ++G.req;
+    findMsg("Searching…");
+    try {
+      const { Place } = await google.maps.importLibrary("places");
+      // Name, address and place only: more fields cost more (see Go somewhere).
+      const ask = async (where) => ((await Place.searchByText({ textQuery: text, fields: ["displayName", "formattedAddress", "location"], maxResultCount: 10, ...where })).places || []).filter((p) => p.location);
+      const b = W.map.getBounds();
+      let places = await ask(b ? { locationBias: b } : {}); // around what's on the map now
+      // Google can still answer from far away (the USA, with New Zealand on the
+      // map): those are left out, and if that leaves nothing, only what's on the
+      // map is asked for. The planner's search does the same (plan/find.js).
+      if (b && places.length) {
+        const at = (l) => [l.lng(), l.lat()], mid = at(b.getCenter()), reach = distM(mid, at(b.getNorthEast())) + 500000;
+        const near = places.filter((p) => distM(mid, at(p.location)) <= reach);
+        if (near.length) places = near;
+        else if (id === G.req) {
+          const here = await ask({ locationRestriction: b });
+          if (here.length) places = here; // else a place by name, really that far away
+        }
+      }
+      if (id !== G.req) return; // closed, or a newer search
+      G.q = text;
+      G.list = places.map((p) => ({ name: p.displayName || "Place", addr: p.formattedAddress || "", lat: p.location.lat(), lng: p.location.lng() }));
+    } catch (err) {
+      if (id !== G.req) return;
+      console.warn(err);
+      const why = String(err?.message || err || "").replace(/\s+/g, " ").slice(0, 160);
+      findMsg(navigator.onLine === false ? "Search needs signal." : `Search isn't working. Google says: ${why || "no reason given"}.`);
+      return;
+    }
+    if (!G.list.length) { findMsg("Nothing found. Try other words, or move the map and search again."); return; }
+    findMsg("");
+    W.touched = true;
+    const box = new google.maps.LatLngBounds();
+    G.list.forEach((p, i) => {
+      const m = new google.maps.Marker({
+        map: W.map, position: { lat: p.lat, lng: p.lng }, zIndex: 4, title: p.name, icon: foundIcon(false),
+        label: { text: String(i + 1), color: "#fff", fontSize: "12px", fontWeight: "700" },
+      });
+      m.addListener("click", () => pickFound(i));
+      G.pins.push(m);
+      box.extend({ lat: p.lat, lng: p.lng });
+    });
+    if (G.list.length > 1) { const h = $("map").clientHeight; W.map.fitBounds(box, { top: Math.min(70, h * 0.2), bottom: Math.min(160, h * 0.45), left: 24, right: 60 }); }
+    pickFound(0, G.list.length > 1);
+  }
+  const foundIcon = (lit) => ({ path: google.maps.SymbolPath.CIRCLE, scale: lit ? 14 : 11, fillColor: "#c0392b", fillOpacity: 1, strokeColor: lit ? "#ffd400" : "#fff", strokeWeight: lit ? 3 : 2 });
+
+  // Centre on a place, a little high: the search bar covers the top of the
+  // map and the result card more of the bottom.
+  function lookAt(p, zoom) {
+    const z = Math.max(zoom, W.map.getZoom());
+    const perPx = (360 / (256 * 2 ** z)) * Math.cos((p.lat * Math.PI) / 180);
+    const center = { lat: p.lat - 45 * perPx, lng: p.lng };
+    if (W.map.moveCamera) return W.map.moveCamera({ center, zoom: z }); // both at once, even mid-move
+    W.map.setCenter(center);
+    if (z !== W.map.getZoom()) W.map.setZoom(z);
+  }
+
+  function pickFound(i, stay) {
+    const n = G.list.length;
+    G.at = (i + n) % n;
+    const p = G.list[G.at];
+    G.pins.forEach((m, k) => m.setOptions({ icon: foundIcon(k === G.at), zIndex: k === G.at ? 5 : 4 }));
+    if (!stay) lookAt(p, 14);
+    showFound();
+  }
+
+  // Metres from a place to a file's line (between its points too: long
+  // straight stretches have few).
+  function offLine(f, lat, lng) {
+    const ky = 111195, kx = ky * Math.cos((lat * Math.PI) / 180);
+    let best = Infinity;
+    f.parts.forEach((pts) => pts.forEach((c, i) => {
+      const a = pts[Math.max(0, i - 1)];
+      const ax = (a[0] - lng) * kx, ay = (a[1] - lat) * ky, dx = (c[0] - a[0]) * kx, dy = (c[1] - a[1]) * ky;
+      const t = Math.min(1, Math.max(0, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+      best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+    }));
+    return best;
+  }
+
+  // The card under the map's results: one place at a time, or "tap the spot".
+  function showFound() {
+    const p = G.list[G.at], card = $("find-card");
+    card.hidden = !p;
+    document.body.classList.toggle("finding", !!p);
+    renderDash();
+    if (!p) return;
+    const marking = !!G.mark;
+    card.classList.toggle("marking", marking);
+    $("find-name").textContent = marking ? "Tap the spot on the map" : p.name;
+    let off = null;
+    W.files.filter((f) => on(f)).forEach((f) => { const d = offLine(f, p.lat, p.lng); if (off == null || d < off) off = d; });
+    $("find-addr").textContent = marking ? "Your POI goes where you tap. Then name it." : [off < Infinity && off != null ? `${fmt(off)} from your route` : "", p.addr].filter(Boolean).join(" · ");
+    $("find-count").textContent = `${G.at + 1} of ${G.list.length}`;
+    $("find-prev").disabled = $("find-next").disabled = G.list.length < 2;
+    $("find-mark").textContent = marking ? "Cancel" : "Mark as POI";
+  }
+
+  function markFound() {
+    if (G.mark) { setAdding(false); return; }
+    const p = G.list[G.at];
+    if (!p) return;
+    lookAt(p, 17);
+    G.mark = { title: G.q, kind: kindOf(G.q) };
+    G.pins.forEach((m) => m.setOptions({ clickable: false })); // a tap on the red dot is a tap on the map
+    setAdding(true);
   }
 
   function quickPoi(e) {
@@ -1351,7 +1512,8 @@
           const i = W.pois.indexOf(q);
           W.pois.splice(i, 1);
           save(); renderPois(); renderProfile();
-          toast(`Deleted "${q.title || k.label}"`, 6000, () => { W.pois.splice(i, 0, q); save(); renderPois(); renderProfile(); });
+          const back = dropSent(q);
+          toast(`Deleted "${q.title || k.label}"${back ? ", and from the planner" : ""}`, 6000, () => { W.pois.splice(i, 0, q); save(); renderPois(); renderProfile(); back?.(); });
         });
         row.append(dot, t, show, del);
         card.appendChild(row);
@@ -1405,7 +1567,14 @@
             const r = document.querySelector(`.poi[data-id="${q.id}"]`);
             if (r) { bring(r, { block: "nearest", behavior: "smooth" }); r.classList.add("saved"); setTimeout(() => r.classList.remove("saved"), 1200); }
           });
-          ed.append(fs, ks, ti, no, h, sv);
+          const pl = document.createElement("button");
+          pl.type = "button";
+          pl.addEventListener("mousedown", (e) => e.preventDefault());
+          sendButton(pl, q, () => { W.poiOpen = null; renderPois(); renderProfile(); });
+          const btns = document.createElement("div");
+          btns.className = "poi-btns";
+          btns.append(pl, sv);
+          ed.append(fs, ks, ti, no, h, btns);
           card.appendChild(ed);
         }
         box.appendChild(card);
@@ -2206,11 +2375,63 @@
   // They stay private: only the planner on a device signed in as admin shows them.
   function notesToSend() {
     const files = W.files.filter((f) => on(f));
-    return poisFor(files).map((q) => {
-      const k = KINDS[q.kind] || KINDS.note;
-      return { id: q.id, lat: q.lat, lng: q.lng, title: q.title || k.label, note: q.note || "", kind: q.kind, letter: k.letter, color: k.color, src: baseName(fileOf(q)) };
-    });
+    return poisFor(files).map(plannerNote);
   }
+  const plannerNote = (q) => {
+    const k = KINDS[q.kind] || KINDS.note;
+    return { id: q.id, lat: q.lat, lng: q.lng, title: q.title || k.label, note: q.note || "", kind: q.kind, letter: k.letter, color: k.color, src: fileOf(q) ? baseName(fileOf(q)) : "" };
+  };
+  // One POI to a ride's planner (or out of it). The Worker swaps all POIs of a
+  // file at once, so that file's others are sent back with it, as they were.
+  let plannerJob = Promise.resolve();
+  function putOne(rideId, note, remove) {
+    const job = plannerJob.then(async () => {
+      const path = `/admin/rides/${encodeURIComponent(rideId)}/notes`;
+      const there = (await tapi("GET", path)).notes || [];
+      const srcs = new Set(there.filter((n) => n.id === note.id).map((n) => n.src));
+      if (!remove) srcs.add(note.src);
+      if (!srcs.size) return;
+      const notes = there.filter((n) => srcs.has(n.src) && n.id !== note.id);
+      if (!remove) notes.push(note);
+      await tapi("PUT", path, { notes, sources: [...srcs] });
+    });
+    plannerJob = job.catch(() => {});
+    return job;
+  }
+  // "Send to planner" on a POI's own card and in the full-screen panel.
+  function sendButton(b, q, done) {
+    b.className = "poi-send primary";
+    b.hidden = !T.ride;
+    b.disabled = false;
+    b.textContent = T.ride && q.sent === T.ride.id ? "Update in planner" : "Send to planner";
+    b.onclick = async () => {
+      const ride = T.ride;
+      if (!ride) return;
+      b.disabled = true;
+      b.textContent = "Sending…";
+      if (!fileOf(q)) { q.fileId = poiFile().id; renderList(); }
+      try {
+        await putOne(ride.id, plannerNote(q));
+        q.sent = ride.id;
+        await save();
+        done();
+        toast(`"${q.title || (KINDS[q.kind] || KINDS.note).label}" is in ${ride.name}'s planner`, 5000);
+      } catch (err) {
+        sendButton(b, q, done);
+        toast(err instanceof TypeError ? "Couldn't send it: no signal. It's saved here, so try again later." : `Couldn't send it: ${err.message}`, 6000);
+      }
+    };
+  }
+  // A deleted POI that was sent from its card leaves the planner too.
+  // Returns what Undo does, or null if it was never sent.
+  function dropSent(q) {
+    if (!q.sent || !T.pw) return null;
+    const ride = q.sent, note = plannerNote(q);
+    const failed = () => toast("Couldn't reach the planner, so nothing changed there.", 6000);
+    putOne(ride, note, true).catch(failed);
+    return () => putOne(ride, note).catch(failed);
+  }
+
   async function sendNotes() {
     const msg = $("send-msg"), ride = T.ride;
     const notes = notesToSend();
@@ -2283,6 +2504,7 @@
       gestureHandling: "greedy", // one finger moves the map (never "use two fingers"), and the page never zooms under it
       mapTypeControlOptions: { mapTypeIds: ["roadmap", "terrain", "hybrid"] },
     });
+    MapNames.above(W.map);
     W.map.addListener("click", (e) => {
       if (!W.adding) return; // a place icon opens Google's card by itself
       if (e.placeId) e.stop?.(); // adding a note: no card, the note goes there
@@ -2293,6 +2515,7 @@
     W.map.addListener("contextmenu", (e) => quickPoi(e));
     watchPresses($("map"));
     watchMapHold($("map"));
+    $("btn-find").hidden = !google.maps.importLibrary; // Google's map only
     // Select-and-copy on a place card: the phone shows its Copy menu through
     // a contextmenu event, so keep the map (and Google) from swallowing it.
     $("map").addEventListener("contextmenu", (e) => { if (inCard(e.target)) e.stopPropagation(); }, true);
@@ -2399,6 +2622,12 @@
     $("fs-del-before").addEventListener("click", () => { const x = A1.before(); if (x) edit(...x); });
     $("fs-del-after").addEventListener("click", () => { const x = A1.after(); if (x) edit(...x); });
     $("fs-split-a").addEventListener("click", () => { const x = A1.split(); if (x) edit(...x); });
+    $("btn-find").addEventListener("click", () => openFind($("find-bar").hidden));
+    $("find-close").addEventListener("click", () => openFind(false));
+    $("find-bar").addEventListener("submit", (e) => { e.preventDefault(); findPlaces(); });
+    $("find-prev").addEventListener("click", () => pickFound(G.at - 1));
+    $("find-next").addEventListener("click", () => pickFound(G.at + 1));
+    $("find-mark").addEventListener("click", markFound);
     $("fs-poi-done").addEventListener("click", closePoiPanel);
     $("fs-poi-name").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); closePoiPanel(); } });
     // Hide / show the elevation profile (remembered on this device).

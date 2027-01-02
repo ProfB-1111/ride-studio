@@ -262,3 +262,33 @@ body.map-full:has(.fs-poi:not([hidden])) .toast, html.rs-tabbed body.map-full:ha
 /* Except a Google place's info card: its text can be pressed, selected and
    copied (a name for a POI), with the phone's own Copy menu. */
 #map .gm-style-iw-c, #map .gm-style-iw-c * { touch-action: auto; -webkit-user-select: text; user-select: text; }
+
+/* Google search on the map: a bar at the top, one result at a time at the bottom. */
+.map-btn.find { top: 58px; }
+.map-btn.find[aria-pressed="true"] { background: #1e4fb4; color: #fff; }
+body.map-full .map-btn.find { top: calc(48px + max(10px, env(safe-area-inset-top))); }
+#map.leaflet-container ~ .map-btn.find { top: 112px; }
+body.map-full #map.leaflet-container ~ .map-btn.find { top: calc(102px + max(10px, env(safe-area-inset-top))); }
+.find-bar { position: absolute; top: 10px; left: 10px; right: 58px; z-index: 4; max-width: 460px; display: flex; flex-wrap: wrap; gap: 6px; }
+body.map-full .find-bar { top: max(10px, env(safe-area-inset-top)); }
+.find-bar input { flex: 1 1 0; font: 16px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-height: 40px; }
+.find-bar button { padding: 6px 10px; }
+.find-msg { flex: 1 0 100%; margin: 0; padding: 7px 10px; border-radius: 8px; background: rgba(20, 24, 26, 0.95); font-size: 0.85rem; }
+.find-card { position: absolute; left: 8px; right: 8px; bottom: 26px; z-index: 3; max-width: 460px; margin: 0 auto; display: grid; gap: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(20, 24, 26, 0.95); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+.find-card.marking { border-color: #ffd400; }
+.find-text { display: grid; }
+.find-text b, .find-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find-text span { color: var(--muted); font-size: 0.8rem; }
+.find-btns { display: flex; align-items: center; gap: 8px; }
+.find-btns button { min-height: 36px; padding: 4px 14px; }
+.find-btns > span { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+#find-mark { margin-left: auto; }
+.find-card.marking .find-btns > :not(#find-mark) { display: none; }
+body.map-full .map-wrap:has(.fs-poi:not([hidden])) .find-card { display: none; }
+.find-bar, .find-card { touch-action: manipulation; }
+.poi-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.fs-poi-btns { flex-wrap: wrap; }
+.fs-poi-kinds { flex-basis: 100%; }
+/* Toasts sit above the result card where they'd cover its buttons. */
+@media (min-width: 900px) { body.finding:not(.map-full) .toast { bottom: 150px !important; } }
+body.finding.map-full .toast { bottom: calc(var(--rs-tabs-h, 0px) + 160px) !important; }

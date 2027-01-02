@@ -7,7 +7,7 @@
 // scripts. If something changed, the open page is told (plan.js offers to
 // reload). Map libraries, fonts and map icons from the CDNs are cached once.
 // Rides, routes and the downloaded map are stored by plan.js ("plan-data").
-const APP_CACHE = "plan-app-v55";
+const APP_CACHE = "plan-app-v56";
 const LIB_CACHE = "plan-lib-v1";
 const NET_TIMEOUT_MS = 3500;
 const REFRESH_WAIT_MS = 3000; // let the ride and the map load first
@@ -26,6 +26,7 @@ const LIB_FILES = [
   "https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css",
   "https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js",
   "https://cdn.jsdelivr.net/npm/@protomaps/basemaps@5.7.2/dist/basemaps.js",
+  "https://cdn.jsdelivr.net/npm/@photostructure/tz-lookup@11.8.0/tz.js",
   `${SPRITE}.json`, `${SPRITE}.png`, `${SPRITE}@2x.json`, `${SPRITE}@2x.png`,
   ...FONTS.flatMap((f) => RANGES.map((r) => `${FONT_BASE}${encodeURIComponent(f)}/${r}.pbf`)),
 ];

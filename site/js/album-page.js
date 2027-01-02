@@ -27,6 +27,8 @@ window.tracker = { ride: null, trail: [], trackData: null };
   const A = { api: "", rides: [], days: [], photos: [], i: 0, map: null, ring: null, dots: [], ready: false };
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
+  // Inside a friend's Ride Studio: less room, and the bar above has Map and the notch.
+  if (window.top !== window) document.documentElement.classList.add("framed");
 
   async function getJson(url) {
     const res = await fetch(url, { cache: "no-store" });
@@ -280,6 +282,7 @@ window.tracker = { ride: null, trail: [], trackData: null };
       center: { lat: 44, lng: -120 }, zoom: 6, mapTypeId: "terrain",
       streetViewControl: false, fullscreenControl: false, mapTypeControl: false, clickableIcons: false,
     });
+    MapNames.above(A.map);
     drawMapData();
   };
 
@@ -399,12 +402,27 @@ window.tracker = { ride: null, trail: [], trackData: null };
       else if (s < p + MIN_MAP / 2) set(p);
       else if (s < p + MIN_MAP) set(p + MIN_MAP);
     };
+    const plain = () => { lay.classList.remove("sized"); lay.style.removeProperty("--al-where"); };
+    // Phone. A short screen (an iPhone, most of all showing this inside a friend's
+    // Ride Studio) gets a lower profile. And until the bar is dragged, the photo is
+    // at least nearly as wide as the screen (an ordinary landscape one): the map
+    // makes room first, then the profile.
+    const fitPhone = () => {
+      const usual = size();
+      set(0); // only now is the stage the whole room: before, too much may stick out below
+      const rest = room() - box(stage).width * 0.7;
+      lay.classList.toggle("short", rest < usual);
+      if (share != null) { set(room() * share); return settle(); }
+      const p = box(prof).height;
+      if (rest >= usual) plain();
+      else if (rest >= p + 50) set(rest);
+      else if (rest >= p) set(p);
+    };
     const apply = () => {
-      lay.classList.remove("sized");
-      lay.style.removeProperty("--al-where");
-      if (share == null) return;
-      set(room() * share);
-      settle();
+      plain();
+      lay.classList.remove("short");
+      if (!wide()) return fitPhone();
+      if (share != null) set(room() * share);
     };
     const save = () => {
       share = size() / room();

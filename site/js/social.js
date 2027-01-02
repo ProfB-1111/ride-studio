@@ -7,6 +7,7 @@
  *   RideSocial.on                  the Worker has this (an older one doesn't: show nothing)
  *   RideSocial.data()              { rider, votes, kudos, messages }, with this browser's own
  *                                  taps in it at once (the Worker's count can run behind a little)
+ *   RideSocial.mine(m)             a message this browser may change (changeMessage, removeMessage)
  *   RideSocial.heart(photo, words) a vote button that keeps itself up to date
  *
  * "social:changed" is sent on document: detail.tap is true for a tap here,
@@ -104,6 +105,8 @@ window.RideSocial = (function () {
     });
     const have = new Set(out.messages.map((m) => m.id));
     get(at("sent"), []).forEach((m) => { if (Date.now() - m.t < LATE_MS && !have.has(m.id)) out.messages.unshift(m); });
+    const ch = changes();
+    out.messages = out.messages.filter((m) => ch[m.id]?.text !== null).map((m) => (ch[m.id] ? { ...m, text: ch[m.id].text, edited: true } : m));
     out.messages.sort((a, b) => b.t - a.t);
     return out;
   }
@@ -237,9 +240,26 @@ window.RideSocial = (function () {
       out = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(out.error || "That didn't work. Try again in a moment.");
     } else out = await post("messages", { name: name(), text, website });
+    if (out.yours) set(at("mine"), [...get(at("mine"), []), out.message.id].slice(-500));
     if (out.message) set(at("sent"), [...get(at("sent"), []).filter((m) => Date.now() - m.t < LATE_MS), out.message]);
     changed(true);
   }
+  // Your own messages: the ones this browser wrote (the Worker checks it too), or
+  // the rider's own. Thoughts on the day are changed on Ride Studio's home.
+  const mine = (m) => !!data?.edit && (m.rider ? !m.day && !!admin() : get(at("mine"), []).includes(m.id));
+  // As with the counts: a change made here stands until the Worker has it everywhere.
+  const changes = () => { const c = get(at("changes"), {}); Object.keys(c).forEach((k) => { if (Date.now() - c[k].t > LATE_MS) delete c[k]; }); return c; };
+  async function change(m, text) {
+    if (m.rider) {
+      const res = await fetch(`${api}/admin/rides/${encodeURIComponent(ride)}/messages/${m.id}`, { method: text === null ? "DELETE" : "PUT", headers: { Authorization: `Bearer ${admin()}`, "Content-Type": "application/json" }, ...(text === null ? {} : { body: JSON.stringify({ text }) }) })
+        .catch(() => { throw new Error("No connection. Try again in a moment."); });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "That didn't work. Try again in a moment.");
+    } else await post(`messages/${m.id}`, text === null ? { remove: true } : { text });
+    set(at("changes"), { ...changes(), [m.id]: { t: Date.now(), text } });
+    changed(true);
+  }
+  const changeMessage = (m, text) => change(m, text.trim());
+  const removeMessage = (m) => change(m, null);
   const name = (v) => { if (v !== undefined) set("rs.name", v); return get("rs.name", ""); };
   const seen = (t) => { if (t !== undefined) set(at("seen"), t); return get(at("seen"), 0); };
 
@@ -256,5 +276,5 @@ window.RideSocial = (function () {
   document.addEventListener("visibilitychange", () => { if (document.hidden) sendVotes(true); else load(); });
   window.addEventListener("pagehide", () => sendVotes(true));
 
-  return { init, load, data: shownData, get on() { return on; }, photoKey, voted, votesFor, toggle, ranked, winners, reel, TOP, fit, growing, heart, plural, gaveKudos, giveKudos, sendMessage, name, seen, admin, HEART };
+  return { init, load, data: shownData, get on() { return on; }, photoKey, voted, votesFor, toggle, ranked, winners, reel, TOP, fit, growing, heart, plural, gaveKudos, giveKudos, sendMessage, mine, changeMessage, removeMessage, name, seen, admin, HEART };
 })();
