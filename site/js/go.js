@@ -48,6 +48,7 @@
       mapTypeControl: false, streetViewControl: false, fullscreenControl: false,
       clickableIcons: false, gestureHandling: "greedy",
     });
+    MapNames.above(map);
     info = new google.maps.InfoWindow();
     if (FREE) {
       // Free map: CyclOSM (OpenStreetMap, made for cycling) is the bike layer.
@@ -66,6 +67,74 @@
     map.addListener("click", (e) => e.latLng && pickMenu(ll(e.latLng)));
     locate(true);
   };
+
+  // Phone: drag bar between the map and the search and routes below (like the
+  // Workshop's). The map's share is remembered on this device; double-tap to reset.
+  function initSplit() {
+    const bar = $("gsplit"), lay = document.querySelector(".glayout");
+    const col = document.querySelector(".mapcol"), panel = document.querySelector(".panel");
+    const KEY = "go.split", MIN_MAP = 150, MIN_LIST = 90;
+    const phone = () => !matchMedia("(min-width: 900px)").matches;
+    const h = (el) => el.getBoundingClientRect().height;
+    let share = null; // the map's share of map + panel; null = the page's own sizes
+    try { const v = parseFloat(localStorage.getItem(KEY)); if (v > 0 && v < 1) share = v; } catch (e) { /* fine */ }
+    const room = () => h(col) + h(panel);
+    const setCol = (px) => {
+      px = Math.max(MIN_MAP, Math.min(room() - MIN_LIST, px));
+      lay.style.setProperty("--go-map-h", `${Math.round(px)}px`);
+      lay.classList.add("sized");
+    };
+    const apply = () => {
+      if (share == null || !phone()) { lay.classList.remove("sized"); lay.style.removeProperty("--go-map-h"); return; }
+      setCol(room() * share);
+    };
+    const save = () => {
+      share = h(col) / room();
+      try { localStorage.setItem(KEY, share.toFixed(3)); } catch (e) { /* fine */ }
+    };
+    const redraw = () => window.dispatchEvent(new Event("resize")); // the map draws for its new size
+    let drag = null;
+    bar.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      e.preventDefault();
+      bar.setPointerCapture(e.pointerId);
+      bar.classList.add("drag");
+      drag = { y: e.clientY, m: h(col), moved: false };
+    });
+    bar.addEventListener("pointermove", (e) => {
+      if (!drag || (!drag.moved && Math.abs(e.clientY - drag.y) < 3)) return;
+      drag.moved = true;
+      setCol(drag.m + e.clientY - drag.y);
+    });
+    const end = () => {
+      if (!drag) return;
+      const moved = drag.moved;
+      drag = null;
+      bar.classList.remove("drag");
+      if (moved) { save(); redraw(); } // a plain tap changes nothing
+    };
+    bar.addEventListener("pointerup", end);
+    bar.addEventListener("pointercancel", end);
+    bar.addEventListener("keydown", (e) => {
+      const dy = { ArrowUp: -24, ArrowDown: 24, PageUp: -96, PageDown: 96 }[e.key];
+      if (!dy) return;
+      e.preventDefault();
+      setCol(h(col) + dy);
+      save();
+      redraw();
+    });
+    bar.addEventListener("dblclick", () => {
+      share = null;
+      try { localStorage.removeItem(KEY); } catch (e) { /* fine */ }
+      apply();
+      redraw();
+    });
+    // Turning the phone, or the installed app's tab bar showing up: same share again.
+    let rz = 0;
+    new ResizeObserver(() => { if (drag) return; cancelAnimationFrame(rz); rz = requestAnimationFrame(apply); }).observe(lay);
+    apply();
+  }
+  initSplit();
 
   function toggle(btn, on) { btn.setAttribute("aria-pressed", String(on)); }
   $("ly-bike").addEventListener("click", (e) => {
@@ -241,7 +310,7 @@
     searchFor = m;
     $("mode").hidden = m !== "from";
     $("results").classList.toggle("start", m === "from");
-    $("q").placeholder = m === "from" ? "Search for the start: town, hotel, junction…" : "Search: bike shop, hostel, supermarket…";
+    $("q").placeholder = m === "from" ? "Start: town, hotel…" : "Bike shop, hostel…";
   }
   $("from-search").addEventListener("click", () => { setMode("from"); clearResults(); $("q").value = ""; $("q").focus(); });
   $("mode-cancel").addEventListener("click", () => { setMode("to"); clearResults(); });

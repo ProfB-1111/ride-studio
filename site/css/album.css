@@ -18,8 +18,9 @@ body { background: var(--bg); color: var(--text); font: 15px/1.4 var(--font); di
 
 .alayout { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .viewer { flex: 1 1 55%; min-height: 0; display: flex; flex-direction: column; background: #0d1011; }
-.stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
-.stage a { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; }
+.stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+/* Pinned to the stage: with height: 100% Safari doesn't limit the photo, and it covers the buttons. */
+.stage a { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .stage img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 .stage video, .stage iframe { width: 100%; height: 100%; border: 0; background: #000; object-fit: contain; }
 .msg { color: var(--muted); padding: 20px; text-align: center; }
@@ -54,6 +55,7 @@ body { background: var(--bg); color: var(--text); font: 15px/1.4 var(--font); di
   .alayout.sized .wbody { height: var(--al-where); overflow: hidden; }
   .alayout.sized #map { flex: 1 1 0; height: auto; min-height: 0; }
   .alayout.sized .profile { flex: none; }
+  .alayout.short #pf { height: 80px; }
 }
 
 @media (min-width: 900px) {
@@ -81,14 +83,24 @@ body { background: var(--bg); color: var(--text); font: 15px/1.4 var(--font); di
   html.rs-fb-on .alayout { flex: 1 0 0; }
 }
 
-/* Phone: the name and the menu on lines of their own; the heart beside the
-   photo's time, and the two buttons under them. */
+/* Phone: the name and the menu share the second line, so the photo keeps its
+   room; the heart beside the photo's time, and the two buttons under them. */
 @media (max-width: 899px) {
-  .abar { position: relative; flex-wrap: wrap; gap: 0 8px; }
+  .abar { position: relative; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0 8px; }
+  .abar .back { justify-self: start; }
   .abar .past-rides { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 4px); left: calc(max(10px, env(safe-area-inset-left)) + 72px); margin: 0; } /* in the top row: the photo keeps its room */
-  .abar .fm-open { order: 1; }
-  .abar h1 { order: 2; flex: 1 0 100%; margin: 0 4px 6px; }
-  .abar select { order: 3; flex: 1 0 100%; }
+  .abar .fm-open { grid-area: 1 / 2; justify-self: end; }
+  .abar h1 { grid-column: 1; margin: 0 4px; }
+  .abar select { grid-column: 2; width: 100%; }
+}
+/* Inside a friend's Ride Studio, whose own bar has Map | Album and clears the
+   notch: the name and the menu on one line, so the photo gets the room. */
+@media (max-width: 899px) {
+  .framed .abar { padding: 6px 10px; }
+  .framed .abar .back { display: none; }
+  .framed .abar h1 { font-size: 15px; }
+  .framed .abar .past-rides { position: static; }
+  .framed .where { padding-bottom: 0; }
 }
 @media (max-width: 699px) {
   .nav.votes-on { flex-wrap: wrap; }

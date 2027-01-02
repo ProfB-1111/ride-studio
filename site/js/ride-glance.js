@@ -1,5 +1,5 @@
 /**
- * ride-glance.js — the "Ride at a glance" card, and the sums behind it (the
+ * ride-glance.js — the "Ride at a glance" card ("Ride stats" on the live map), and the sums behind it (the
  * route, the daily plan, the day in progress, days and records). One copy for
  * the two pages that show it: the Studio home and the live map.
  *
@@ -419,7 +419,7 @@ window.RideGlance = function (S, opts = {}) {
       const restLeft = Math.max(0, restPlanned - restTaken);
       const totalDays = live ? done.length + 1 + leftAfterToday + restLeft : ridingTotal + restLeft;
       const finishKey = live ? keyAdd(todayKey, leftAfterToday + restLeft) : keyAdd(ride.startDate || todayKey, totalDays - 1);
-      whenTxt = `about ${totalDays} day${totalDays === 1 ? "" : "s"}`;
+      whenTxt = `Estimated ${totalDays} day${totalDays === 1 ? "" : "s"} from ${opts.map ? "the daily" : "your"} plan`;
       const head = live ? `Day ${dayNum} of about ${totalDays}` : `About ${totalDays} day${totalDays === 1 ? "" : "s"}`;
       const sub = live
         ? [`${fmtD(toGo)} and ${fmtE(climbLeft)} of climbing to go`, leftAfterToday ? `About ${leftAfterToday} more riding day${leftAfterToday === 1 ? "" : "s"} after today${restLeft ? `, plus ${restLeft} rest day${restLeft === 1 ? "" : "s"}` : ""}` : restLeft ? `Plus ${restLeft} rest day${restLeft === 1 ? "" : "s"}` : rest ? "" : "Today is the last day!", `Finish around ${keyLabel(finishKey)}`]
@@ -449,7 +449,7 @@ window.RideGlance = function (S, opts = {}) {
       line = line || !opts.map ? `<div class="note">${line}</div>` : "";
     }
     const parts = opts.map ? [hero, cal, records, count, line] : [hero, records, count, cal, line];
-    return `${cardTop(live ? "live" : "planned", now, "Ride at a glance", whenTxt)}${parts.join("")}</div></div>`;
+    return `${cardTop(live ? "live" : "planned", now, opts.map ? "Ride stats" : "Ride at a glance", whenTxt)}${parts.join("")}</div></div>`;
   }
 
   // A finished ride's riding days, numbered by date from the start, so a rest
@@ -467,7 +467,7 @@ window.RideGlance = function (S, opts = {}) {
     const cl = Geo.climbStats(S.days.ridden.map((p) => ({ d: p.m, e: p.e })));
     const first = stats[0]?.d.key, last = stats[stats.length - 1]?.d.key;
     const short = (k) => keyLabel(k).replace(/^\w+, /, "");
-    let c = cardTop("finished", null, opts.map ? "Ride at a glance" : "The whole ride", first ? `${short(first)}–${short(last)}` : "");
+    let c = cardTop("finished", null, opts.map ? "Ride stats" : "The whole ride", first ? `${short(first)}–${short(last)}` : "");
     c += `<div class="tally"><b>${numD(ridden)}</b><span> ${U.distUnit()} in ${stats.length} riding day${stats.length === 1 ? "" : "s"}${span > stats.length ? ` (${span - stats.length} rest)` : ""}</span></div>`;
     c += `<div class="pair"><div><div class="k">Climbed</div><div class="v">↑ ${fmtE(cl.up)}</div></div><div><div class="k">Descended</div><div class="v">↓ ${fmtE(cl.down)}</div></div></div>`;
     if (opts.map) {

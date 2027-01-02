@@ -64,6 +64,18 @@ body.map-full .map-btn .i-open { display: none; }
 body.map-full .map-btn .i-close { display: inline; }
 body.map-full { overflow: hidden; }
 body.map-full .top-fixed { position: fixed; inset: 0; height: 100vh; height: 100dvh; z-index: 30; }
+/* Undo / redo for A and B: under the other map buttons, looking like the zoom
+   pair; beside them when the map is too short for one column. */
+.map-wrap { container: planmap / size; }
+.ab-undo { position: absolute; top: 160px; right: 10px; z-index: 2; display: flex; flex-direction: column; border-radius: 4px; background: #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.1); touch-action: manipulation; }
+.map-btn.find[hidden] ~ .ab-undo { top: 122px; }
+.ab-undo button { width: 29px; height: 29px; padding: 0; display: grid; place-items: center; border: 0; background: none; color: #333; cursor: pointer; }
+.ab-undo button + button { border-top: 1px solid #ddd; }
+.ab-undo button:disabled { color: #b5b5b5; cursor: default; }
+@container planmap (max-height: 299px) {
+  .ab-undo, .map-btn.find[hidden] ~ .ab-undo { top: 84px; right: 49px; flex-direction: row; }
+  .ab-undo button + button { border-top: 0; border-left: 1px solid #ddd; }
+}
 .fab { position: absolute; right: 10px; bottom: 30px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 20px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
 
 .sheet { padding: 10px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); border-top: 1px solid var(--line); background: var(--bg); }
@@ -188,3 +200,50 @@ button:disabled { opacity: 0.5; }
 .g-attrib span { background: rgba(255, 255, 255, 0.8); padding: 1px 4px; border-radius: 3px; }
 .g-attrib b { font: 700 14px/1 system-ui, sans-serif; color: #5f6368; background: rgba(255,255,255,.8); padding: 1px 4px; border-radius: 3px; }
 .g-attrib[hidden] { display: none; }
+
+/* Today's weather (weather.js): a button under the online badge, and its card. */
+.wx-btn { position: absolute; top: 44px; left: 8px; z-index: 2; width: 44px; min-height: 44px; padding: 3px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 8px; background: rgba(20, 24, 26, 0.88); color: var(--text); cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.wx-btn[hidden] { display: none; }
+.wx-btn i { font: 20px/1.1 var(--font); }
+.wx-btn b { font: 600 12px/1.2 var(--font); }
+.wx-btn b:empty, .wx-btn small:empty { display: none; }
+.wx-btn:has(small:not(:empty)) { width: 56px; }
+.wx-btn small { font: 10px/1.2 var(--font); color: var(--muted); }
+.wx-dlg { width: min(400px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+.wx-dlg::backdrop { background: rgba(0, 0, 0, 0.55); }
+.wx-dlg header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0 4px; background: var(--panel); }
+.wx-dlg h2 { margin: 0; font-size: 16px; }
+.wx-dlg h2 small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.wx-dlg .x { flex: 0 0 auto; width: 44px; height: 44px; margin-right: -12px; border: 0; background: none; color: var(--muted); font-size: 28px; line-height: 1; cursor: pointer; }
+.wx-note { margin: 0 0 8px; font-size: 0.82rem; color: #f0b429; }
+.wx-dlg .wx-local { display: block; width: fit-content; padding: 10px 0 2px; font-size: 13px; color: var(--text); text-decoration: none; }
+.wx-dlg .wx-local[hidden] { display: none; }
+.wx-dlg .wx-local b { text-decoration: underline; text-underline-offset: 2px; }
+.wx-dlg .wx-local b::after { content: " ↗"; display: inline-block; white-space: pre; color: var(--muted); font-weight: 400; }
+
+/* Google search (find.js): a button under the full-screen one; its bar and
+   result card at the top, clear of Google's credits at the bottom. */
+.map-btn.find { top: 122px; }
+.map-btn.find[hidden] { display: none; }
+.map-btn.find[aria-pressed="true"] { background: var(--main); color: #fff; }
+.find-box { position: absolute; top: 8px; left: 8px; right: 50px; z-index: 4; max-width: 440px; display: grid; gap: 6px; touch-action: manipulation; }
+.find-box[hidden], .find-card[hidden], .find-msg[hidden] { display: none; }
+.find-bar { display: flex; gap: 6px; }
+.find-bar input { flex: 1 1 0; font: 16px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-height: 42px; }
+.find-box button { font: 600 14px var(--font); min-height: 42px; padding: 4px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+.find-box button.primary { background: var(--main); border-color: var(--main); color: #fff; }
+.find-msg { margin: 0; padding: 7px 10px; border-radius: 8px; background: rgba(20, 24, 26, 0.95); font-size: 0.85rem; }
+.find-card { display: grid; gap: 5px; padding: 7px 10px; border-radius: 10px; background: rgba(20, 24, 26, 0.95); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+.find-text { display: grid; }
+.find-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find-text span { font-size: 0.85rem; }
+.find-text small { font-size: 0.75rem; color: var(--muted); }
+.find-btns { display: flex; align-items: center; gap: 6px; }
+.find-btns span { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.find-box .find-btns button { min-height: 38px; }
+.find-tip { flex: 1; margin: 0 2px; font-size: 0.75rem; line-height: 1.25; color: var(--muted); }
+.find-btns span[translate] { color: #fff; }
+.find-pin { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: #c0392b; color: #fff; font: 700 12px/22px var(--font); text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.5); cursor: pointer; }
+/* The chosen one lets taps through, so the route under it can be tapped. */
+.find-pin.on { z-index: 3; border-color: #ffd400; box-shadow: 0 0 0 2px #ffd400, 0 1px 4px rgba(0,0,0,.5); pointer-events: none; }
+body.map-full .find-box { top: max(8px, env(safe-area-inset-top)); }

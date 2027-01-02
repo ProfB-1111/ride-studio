@@ -9,10 +9,15 @@
 /* The hours scroll sideways: five and a bit fit, so the cut one shows there's more. */
 .wx-card .wx-hours { display: flex; text-align: center; border-top: 1px solid var(--panel-border, var(--line)); padding: 8px 0 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--panel-border, var(--line)) transparent; }
 .wx-card .wx-hours:focus-visible { outline: 2px solid var(--amber, var(--accent)); outline-offset: 2px; border-radius: 6px; }
-.wx-card .wx-hour { flex: 0 0 calc(100% / 5.6); min-width: 46px; display: flex; flex-direction: column; gap: 1px; font-size: 0.75rem; }
+.wx-card .wx-hour { position: relative; flex: 0 0 calc(100% / 5.6); min-width: 46px; display: flex; flex-direction: column; gap: 1px; font-size: 0.75rem; }
 .wx-card .wx-h-time { color: var(--muted); white-space: nowrap; }
 .wx-card .wx-h-icon { font-size: 1.1rem; }
 .wx-card .wx-h-rain { color: #7fb7ff; min-height: 1em; }
+.wx-card .wx-h-wind { display: flex; flex-direction: column; align-items: center; margin-top: 4px; font-size: 0.7rem; white-space: nowrap; }
+.wx-card .wx-h-wind svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wx-card .wx-h-wind svg + span { margin-top: 1px; }
+.wx-card .wx-h-wind span:first-child { margin-top: 17px; }
+.wx-card .wx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .wx-card .wx-foot { margin: 8px 0 0; font-size: 0.7rem; color: var(--muted); }
 .wx-card .wx-foot a { color: var(--muted); }
 .wx-card .wx-place { margin: 12px 0 6px; font-size: 0.8rem; font-weight: 600; }

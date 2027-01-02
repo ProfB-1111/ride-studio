@@ -24,7 +24,8 @@
   const DATA_CACHE = "plan-data-v1";
   const FIRST_MS = 12000;     // nothing saved: how long to wait for the network
   const BEHIND_MS = 30000;    // updating behind the saved copy: no one is waiting
-  const TAP_PX = 44;          // a map tap this close to the route picks a point
+  const TAP_PX = 22;          // a map tap this close to the route picks a point
+  const PIN_PX = 24;          // a tap this close to a POI's middle opens it instead
   const GLYPHS = "https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf";
   const SPRITE = "https://protomaps.github.io/basemaps-assets/sprites/v4/light";
   const PREF_KEY = "ridePlanner.v1";
@@ -214,7 +215,12 @@
     mc.hidden = !GOOGLE_KEY();
     $("map-google-on").hidden = G.setup;
     $("map-google-setup").hidden = !G.setup;
+    window.PlanFind?.button();
   }
+  const askSession = (more, signal) => fetch(`https://tile.googleapis.com/v1/createSession?key=${encodeURIComponent(GOOGLE_KEY())}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, signal,
+    body: JSON.stringify({ mapType: "roadmap", language: navigator.language || "en-US", region: "US", scale: "scaleFactor2x", highDpi: true, ...more }),
+  });
   const saveGoogleSession = (c) => { try { c ? localStorage.setItem("plan.gsession", JSON.stringify(c)) : localStorage.removeItem("plan.gsession"); } catch (e) { /* fine */ } };
   // A session for Google's map, once Google has really answered: the phone can
   // say "online" with a signal too weak to load anything.
@@ -233,10 +239,7 @@
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 6000);
     try {
-      const res = await fetch(`https://tile.googleapis.com/v1/createSession?key=${encodeURIComponent(GOOGLE_KEY())}`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
-        body: JSON.stringify({ mapType: "roadmap", language: navigator.language || "en-US", region: "US", scale: "scaleFactor2x", highDpi: true }),
-      });
+      const res = await askSession({}, ctl.signal);
       const j = await res.json().catch((e) => { if (res.ok) throw e; return {}; });
       // Google answered no: the key's Map Tiles API isn't set up (the planner page says so).
       if (!res.ok || !j.session) throw Object.assign(new Error(j.error?.message || `Google said ${res.status}`), { setup: true });
@@ -257,6 +260,61 @@
       sources: { google: { type: "raster", tiles: [`https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${session}&key=${GOOGLE_KEY()}`], tileSize: 256, maxzoom: 22 } },
       layers: [{ id: "google", type: "raster", source: "google" }],
     };
+  }
+  // Place names above the route: Google's names are part of its map pictures,
+  // so the line covers them. This lays the names alone over the line. Every
+  // picture counts towards the key's free monthly use, so only the squares a
+  // route runs through are asked for. Without it the map is as before.
+  // (BLANK: one see-through pixel.)
+  const BLANK = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII="), (c) => c.charCodeAt(0));
+  async function showNames(session) {
+    let c = null;
+    try { c = JSON.parse(localStorage.getItem("plan.gnames") || "null"); } catch (e) { /* none saved */ }
+    if (!c || c.key !== GOOGLE_KEY() || Number(c.expiry) * 1000 < Date.now() + 3600e3) {
+      try {
+        const res = await askSession({ layerTypes: ["layerRoadmap"], overlay: true, styles: [{ elementType: "geometry", stylers: [{ visibility: "off" }] }] });
+        const j = await res.json();
+        if (!res.ok || !j.session) return;
+        c = { key: GOOGLE_KEY(), session: j.session, expiry: j.expiry };
+        try { localStorage.setItem("plan.gnames", JSON.stringify(c)); } catch (e) { /* fine */ }
+      } catch (e) { return; }
+    }
+    if (!G.shown || G.session !== session) return; // the map has changed meanwhile
+    G.names = c.session;
+    addNames();
+  }
+  function addNames() {
+    const m = S.map;
+    if (!G.shown || !G.names || !m.getSource("routes")) return; // style.load calls again
+    if (m.getLayer("google-names")) m.removeLayer("google-names");
+    if (m.getSource("google-names")) m.removeSource("google-names");
+    G.namesNo = (G.namesNo || 0) + 1; // new addresses: another ride's squares
+    G.namesFor = S.routes;
+    G.lines = S.routes.flatMap((r) => r.lines.map((l) => l.coords.map(([lon, lat]) => {
+      const s = Math.sin((lat * Math.PI) / 180);
+      return [(lon + 180) / 360, 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)];
+    })));
+    m.addSource("google-names", { type: "raster", tiles: [`gnames://${G.namesNo}/{z}/{x}/{y}`], tileSize: 256, maxzoom: 22 });
+    m.addLayer({ id: "google-names", type: "raster", source: "google-names" });
+  }
+  // Does a route run through this square (or right along its edge)?
+  function routeInTile(z, x, y) {
+    const n = 2 ** z, pad = 0.05;
+    const [x0, x1, y0, y1] = [(x - pad) / n, (x + 1 + pad) / n, (y - pad) / n, (y + 1 + pad) / n];
+    return (G.lines || []).some((l) => l.some((b, i) => {
+      const a = l[i - 1] || b;
+      return Math.max(a[0], b[0]) >= x0 && Math.min(a[0], b[0]) <= x1 && Math.max(a[1], b[1]) >= y0 && Math.min(a[1], b[1]) <= y1;
+    }));
+  }
+  async function namesProtocol(params, ctl) {
+    const [z, x, y] = params.url.split("/").slice(-3).map(Number);
+    if (!routeInTile(z, x, y)) return { data: BLANK.slice().buffer };
+    const res = await fetch(`https://tile.googleapis.com/v1/2dtiles/${z}/${x}/${y}?session=${G.names}&key=${GOOGLE_KEY()}`, { signal: ctl.signal });
+    if (!res.ok) {
+      if (res.status < 500) try { localStorage.removeItem("plan.gnames"); } catch (e) { /* fine */ } // ask for a new session next time
+      throw new Error(`Google said ${res.status}`);
+    }
+    return { data: await res.arrayBuffer() };
   }
   // Google's logo and its data credits (they change with the view).
   function googleAttribution(on) {
@@ -297,6 +355,7 @@
 
   function initMap() {
     maplibregl.addProtocol("ridemap", rideMapProtocol);
+    maplibregl.addProtocol("gnames", namesProtocol);
     S.map = new maplibregl.Map({ container: "map", style: baseStyle(null), center: [-120.5, 44], zoom: 6, attributionControl: { compact: true } });
     S.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     S.scale = new maplibregl.ScaleControl({ unit: Units.metric ? "metric" : "imperial" });
@@ -318,17 +377,20 @@
     S.map.on("style.load", addOverlays);
   }
 
-  // Our layers sit on top of whichever basemap style is loaded.
+  // Our layers sit on top of whichever basemap style is loaded, but under its
+  // place names.
   function addOverlays() {
     const m = S.map;
     if (m.getSource("routes")) return;
+    const names = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
     m.addSource("routes", { type: "geojson", data: routesGeoJson() });
     m.addSource("sel", { type: "geojson", data: selGeoJson() });
-    m.addLayer({ id: "routes-casing", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": ["case", ["get", "active"], 7, 5], "line-opacity": ["case", ["get", "active"], 0.9, 0.5] } });
-    m.addLayer({ id: "routes-alt", type: "line", source: "routes", filter: ["==", ["get", "role"], "alt"], layout: { "line-join": "round" }, paint: { "line-color": Geo.ROUTE_COLORS.alt, "line-width": ["case", ["get", "active"], 4, 3], "line-opacity": ["case", ["get", "active"], 1, 0.6] } });
-    m.addLayer({ id: "routes-main", type: "line", source: "routes", filter: ["!=", ["get", "role"], "alt"], layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#1e4fb4", "line-width": ["case", ["get", "active"], 4.5, 3], "line-opacity": ["case", ["get", "active"], 1, 0.55] } });
-    m.addLayer({ id: "sel-casing", type: "line", source: "sel", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": 10 } });
-    m.addLayer({ id: "sel", type: "line", source: "sel", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ff6a00", "line-width": 6 } });
+    m.addLayer({ id: "routes-casing", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": ["case", ["get", "active"], 7, 5], "line-opacity": ["case", ["get", "active"], 0.9, 0.5] } }, names);
+    m.addLayer({ id: "routes-alt", type: "line", source: "routes", filter: ["==", ["get", "role"], "alt"], layout: { "line-join": "round" }, paint: { "line-color": Geo.ROUTE_COLORS.alt, "line-width": ["case", ["get", "active"], 4, 3], "line-opacity": ["case", ["get", "active"], 1, 0.6] } }, names);
+    m.addLayer({ id: "routes-main", type: "line", source: "routes", filter: ["!=", ["get", "role"], "alt"], layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#1e4fb4", "line-width": ["case", ["get", "active"], 4.5, 3], "line-opacity": ["case", ["get", "active"], 1, 0.55] } }, names);
+    m.addLayer({ id: "sel-casing", type: "line", source: "sel", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": 10 } }, names);
+    m.addLayer({ id: "sel", type: "line", source: "sel", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ff6a00", "line-width": 6 } }, names);
+    addNames();
   }
 
   const routeKeyOf = (r) => `${r.role}:${r.name}`;
@@ -355,6 +417,7 @@
   function refreshMapData() {
     S.map.getSource("routes")?.setData(routesGeoJson());
     S.map.getSource("sel")?.setData(selGeoJson());
+    if (G.namesFor && G.namesFor !== S.routes) addNames(); // another ride
   }
 
   // The map under the routes. Maps saved on the phone show at once; with
@@ -382,6 +445,7 @@
           S.map.setStyle(googleStyle(session), { diff: false });
           G.shown = true;
           googleAttribution(true);
+          showNames(session);
           return;
         }
       } catch (e) {
@@ -436,6 +500,7 @@
     S.shown = archives;
     G.shown = false;
     googleAttribution(false);
+    window.PlanFind?.mapChanged();
     S.styleNo = (S.styleNo || 0) + 1;
     S.map.setStyle(baseStyle(archives.length ? `ridemap://g${S.styleNo}` : null), { diff: false }); // full reload, so our layers are re-added on style.load
   }
@@ -488,7 +553,7 @@
   // Tap on the chosen route: set A / B. Tap on another route line (main or
   // alternate): switch to that route. The chosen route wins when both are close.
   function onMapClick(e) {
-    if (e.originalEvent?.target?.closest?.(".note-pin")) return; // a note's pin: just its pop-up
+    if (e.originalEvent?.target?.closest?.(".note-pin, .find-pin")) return; // a note's or a search result's pin
     const near = (idx) => {
       const sn = snap(S.routes[idx], e.lngLat.lng, e.lngLat.lat);
       if (!sn) return null;
@@ -496,6 +561,16 @@
       return { idx, sn, px: Math.hypot(px.x - e.point.x, px.y - e.point.y) };
     };
     const cur = S.routes[S.routeIdx] ? near(S.routeIdx) : null;
+    // A near miss on a POI beside the route opens the POI; A and B stay put.
+    let pin = null;
+    S.noteMarkers.forEach((mk) => {
+      const p = S.map.project(mk.getLngLat()), px = Math.hypot(p.x - e.point.x, p.y - e.point.y);
+      if (px <= PIN_PX && (!pin || px < pin.px)) pin = { mk, px };
+    });
+    if (pin && (!cur || pin.px - 11 <= cur.px)) { // 11: the pin's own radius
+      if (!pin.mk.getPopup().isOpen()) pin.mk.togglePopup();
+      return;
+    }
     if (cur && cur.px <= TAP_PX) return placePoint(cur.sn.m);
     let best = null;
     S.routes.forEach((r, idx) => {
@@ -513,6 +588,31 @@
     else if (S.b == null) S.b = m;
     else if (Math.abs(m - S.a) < Math.abs(m - S.b)) S.a = m;
     else S.b = m;
+    update();
+  }
+
+  // Undo / redo for A, B and C, and for the route they're on. Every change ends
+  // in update(), which notes it here; a drag counts once, when let go.
+  const past = { list: [], i: -1 };
+  function remember(fresh) {
+    if (S.dragging || S.sliding) return;
+    const now = { route: S.routeIdx, a: S.a, b: S.b, c: S.c };
+    if (fresh) { past.list = [now]; past.i = 0; } // a ride was opened
+    else if (JSON.stringify(now) !== JSON.stringify(past.list[past.i])) {
+      past.list = [...past.list.slice(0, past.i + 1), now].slice(-50);
+      past.i = past.list.length - 1;
+    }
+    $("btn-undo").disabled = past.i < 1;
+    $("btn-redo").disabled = past.i >= past.list.length - 1;
+  }
+  function stepBack(by) {
+    const to = past.list[past.i + by];
+    if (!to || S.dragging || S.sliding) return;
+    past.i += by;
+    const other = to.route !== S.routeIdx;
+    if (other) { S.routeIdx = to.route; S.view = null; }
+    Object.assign(S, { a: to.a, b: to.b, c: to.c });
+    if (other) renderRouteList();
     update();
   }
 
@@ -841,6 +941,8 @@
     }
     $("btn-split").setAttribute("aria-pressed", String(!!(r && S.c != null)));
     drawProfile();
+    window.PlanFind?.draw();
+    remember();
     if (S.ride && r) prefs({ [`sel:${S.ride.id}`]: { route: routeKeyOf(r), a: S.a, b: S.b, c: S.c } });
   }
 
@@ -1003,6 +1105,7 @@
       start.moved = true;
       if (start.grab) {
         // Slide that point; the others stay put.
+        S.sliding = true;
         S[start.grab] = S.profileX(e.clientX);
         update();
       } else {
@@ -1029,6 +1132,7 @@
     const end = (e) => {
       if (!pts.has(e.pointerId)) return;
       pts.delete(e.pointerId);
+      if (S.sliding) { S.sliding = false; remember(); }
       if (pinch) {
         if (pts.size === 0) { pinch = null; mapFromView(); }
         return;
@@ -1066,12 +1170,15 @@
 
   // ---------- my location (GPS works without signal) ----------
 
-  function locate(setA) {
+  // set: "a" or "c" puts that point where the rider is; without it, only shows them.
+  function locate(set) {
+    if (set === "c" && (S.a == null || S.b == null)) return toast("Set A and B first");
     if (!navigator.geolocation) return toast("Location isn't available on this device");
     toast("Finding your location…", 8000);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const { longitude: lon, latitude: lat } = pos.coords;
+        window.PlanWeather?.here(pos);
         if (!S.markers.me) {
           const el = document.createElement("div");
           el.className = "me";
@@ -1081,7 +1188,14 @@
         const r = S.routes[S.routeIdx];
         const sn = r && snap(r, lon, lat);
         S.me = sn ? { m: sn.m, route: S.routeIdx, d: sn.d } : null;
-        if (setA && sn) {
+        if (set === "c" && sn && S.a != null && S.b != null) {
+          const ends = [Math.min(S.a, S.b), Math.max(S.a, S.b)];
+          const on = snap(r, lon, lat, ends); // the pass between A and B, where the route comes by twice
+          if (!on || on.d > sn.d + 200) { drawProfile(); return toast("You're not between A and B, so C stays as it was"); }
+          S.c = Math.max(ends[0], Math.min(ends[1], on.m));
+          update();
+          toast(on.d > 1000 ? `You're ${fmtDist(on.d)} from the route; C is at the nearest point on it` : "C set to your location");
+        } else if (set === "a" && sn) {
           S.a = sn.m;
           update();
           toast(sn.d > 1000 ? `You're ${fmtDist(sn.d)} from the route; A is at the nearest point on it` : "A set to your location");
@@ -1383,7 +1497,7 @@
       await store(rideUrl(id), text);
       if (S.want !== id || S.ride?.id !== id) return;
       if (missing || drawnParts(ride) !== drawnParts(S.ride)) showRide(ride, loaded.filter(Boolean), true);
-      else S.ride = ride;
+      else { S.ride = ride; showWeather(loaded.filter(Boolean)); } // its daily plan may have changed
     } catch (e) {
       if (missing && S.want === id) toast("Some routes aren't stored on this phone yet");
     }
@@ -1402,7 +1516,7 @@
   function showRide(ride, ok, again) {
     const id = ride.id;
     S.ride = ride;
-    if (!again) { S.metaBy = {}; S.metaTried = false; }
+    if (!again) { S.metaBy = {}; S.metaTried = false; window.PlanFind?.close(); }
     loadNotes(id);
     const mains = ok.filter((x) => x.meta.role !== "alt");
     S.routes = [];
@@ -1459,10 +1573,18 @@
     }
     renderRouteList();
     update();
+    remember(true);
     if (again) viewFromMap();
     else fitSelection();
     setBasemap();
     if (navigator.onLine) refreshMaps();
+    showWeather(ok);
+  }
+
+  // Today's weather on the map (weather.js), once the ride itself is drawn.
+  function showWeather(loaded) {
+    const ride = S.ride, mains = loaded.filter((x) => x.meta.role !== "alt");
+    setTimeout(() => { if (S.ride === ride) window.PlanWeather?.show(ride, mains, { api: S.api, savedJson, fetchText, store }); }, 300);
   }
 
   // Route list: tap a name to plan on it; tick "Offline" to keep its map on
@@ -1550,6 +1672,8 @@
     if (i === S.routeIdx) { [S.a, S.b] = [flip(S.b), flip(S.a)]; S.c = flip(S.c); S.view = S.view ? [r.totalM - S.view[1], r.totalM - S.view[0]] : null; }
     const saved = S.byRoute?.[i];
     if (saved) S.byRoute[i] = { a: flip(saved.b), b: flip(saved.a), c: flip(saved.c) };
+    // Earlier steps on this route: same ground, counted from the new start.
+    past.list = past.list.map((p) => (p.route === i ? { route: i, a: flip(p.b), b: flip(p.a), c: flip(p.c) } : p));
     const dirs = { ...reversedSet() };
     if (S.routes[i].flipped) dirs[dirKey(r)] = true;
     else delete dirs[dirKey(r)];
@@ -1625,10 +1749,12 @@
     mapChoice();
     S.access = askWorker(); // the Worker address is in ../settings.js (loaded by index.html)
     initMap();
+    window.PlanFind?.init({ map: () => S.map, route: () => S.routes[S.routeIdx], google: () => G.shown && navigator.onLine, key: () => (G.setup ? "" : GOOGLE_KEY()), snap, fmtDist, toast });
     initSplit();
     profileGestures();
-    $("btn-a-here").addEventListener("click", () => locate(true));
-    $("btn-locate").addEventListener("click", () => locate(false));
+    $("btn-a-here").addEventListener("click", () => locate("a"));
+    $("btn-c-here").addEventListener("click", () => locate("c"));
+    $("btn-locate").addEventListener("click", () => locate());
     // Full-screen map (the page's own, so it works on every phone); Esc or
     // the button again returns.
     const setFull = (on) => {
@@ -1639,6 +1765,8 @@
     };
     $("btn-full").addEventListener("click", () => setFull(!document.body.classList.contains("map-full")));
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("map-full")) setFull(false); });
+    $("btn-undo").addEventListener("click", () => stepBack(-1));
+    $("btn-redo").addEventListener("click", () => stepBack(1));
     $("btn-swap").addEventListener("click", () => { [S.a, S.b] = [S.b, S.a]; update(); });
     $("btn-clear").addEventListener("click", () => { S.a = S.b = S.c = null; update(); });
     $("btn-split").addEventListener("click", () => {
@@ -1648,7 +1776,6 @@
       update();
     });
     $("btn-fit").addEventListener("click", fitSelection);
-    $("btn-whole").addEventListener("click", () => { S.view = S.fitted = null; S.holdMap = Date.now(); drawProfile(); fitPoints(S.routes[S.routeIdx]?.pts || [], true); });
     document.addEventListener("tracker:units-changed", () => { S.scale?.setUnit(Units.metric ? "metric" : "imperial"); renderRouteList(); update(); });
     // Tap the badge: switch between online and "offline view" (only saved maps).
     $("net").addEventListener("click", () => {

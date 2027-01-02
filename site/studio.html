@@ -50,9 +50,10 @@
   .wx-ic { font-size: 26px; line-height: 1; width: 32px; text-align: center; }
   .wx b { font-weight: 600; display: block; }
   .wx small { font-size: 13px; color: var(--muted); display: block; }
-  .wx-now { flex-direction: row; align-items: center; }
-  .wx-now > div { flex: 1; min-width: 0; }
-  .wx-go { flex: 0 0 auto; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--soft); cursor: pointer; }
+  .wx-now { position: relative; }
+  #wx-today { display: flex; flex-direction: column; gap: 10px; }
+  #wx-today .wx-row { min-height: 40px; padding-right: 48px; }
+  .wx-go { position: absolute; top: 10px; right: 12px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--soft); cursor: pointer; }
   .wx-go:hover, .wx-go:focus-visible { color: var(--text); border-color: #3d5660; outline: none; }
   .wx-go svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .wx-go.busy svg { animation: wx-spin 0.9s linear infinite; }
@@ -66,7 +67,7 @@
   .wx-local { width: fit-content; padding: 8px 0 4px; font-size: 13px; color: var(--soft); }
   .wx .wx-local b { display: inline; text-decoration: underline; text-underline-offset: 2px; }
   .wx .wx-local b::after { display: inline-block; white-space: pre; }
-  .wx-ends + .wx-local { padding: 4px 0; }
+  .wx .wx-ends + .wx-local { padding: 4px 0; }
   .wx-local:not([role="link"]) { display: none; }
   .wx [data-out][role="link"]:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; border-radius: 6px; }
   .sun { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; }
@@ -135,7 +136,7 @@
   .get-app a { color: #ff8a57; font-weight: 600; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
-<link rel="stylesheet" href="css/weather-card.css?v=202612312350" />
+<link rel="stylesheet" href="css/weather-card.css?v=202701021000" />
 <link rel="stylesheet" href="css/ride-glance.css?v=202612292000" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css" />
 <link rel="manifest" href="app.webmanifest" />
@@ -163,16 +164,16 @@
 <script async src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js"></script>
 <script async src="https://cdn.jsdelivr.net/npm/@protomaps/basemaps@5.7.2/dist/basemaps.js"></script>
 <script src="js/units.js?v=202612191340"></script>
-<script src="js/geo.js?v=202612142344"></script>
+<script src="js/geo.js?v=202701021000"></script>
 <script src="js/progress.js?v=202612292000"></script>
-<script src="js/ride-glance.js?v=202612312350"></script>
-<script src="js/social.js?v=202612310300"></script>
+<script src="js/ride-glance.js?v=202701021000"></script>
+<script src="js/social.js?v=202701021000"></script>
 <script src="js/thoughts.js?v=202612312350"></script>
 <script src="js/key-dates.js?v=202612312350"></script>
-<script src="js/weather-card.js?v=202612312350"></script>
-<script src="js/studio-home.js?v=202612312350"></script>
+<script src="js/weather-card.js?v=202701021000"></script>
+<script src="js/studio-home.js?v=202701021000"></script>
 <script src="js/app.js?v=202612312350"></script>
-<script src="js/qtip.js?v=202612312350"></script>
-<script src="js/feedback-button.js?v=202612312350"></script>
+<script src="js/qtip.js?v=202701021000"></script>
+<script src="js/feedback-button.js?v=202701021000"></script>
 </body>
 </html>

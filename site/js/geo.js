@@ -222,9 +222,17 @@
       .forEach((p) => (o[p.type] = p.value));
     return o;
   }
+  // Asked for every recorded point, and slow to work out: remembered per quarter
+  // of an hour (every zone's midnight falls on one).
+  const dayCache = new Map();
   function dateKey(utcMs, tz) {
-    const p = parts(utcMs, tz);
-    return `${p.year}-${p.month}-${p.day}`;
+    const key = `${tz}|${Math.floor(utcMs / 900000)}`;
+    let day = dayCache.get(key);
+    if (!day) {
+      const p = parts(utcMs, tz);
+      dayCache.set(key, (day = `${p.year}-${p.month}-${p.day}`));
+    }
+    return day;
   }
   // "6:42 PM" (12-hour, for display)
   function clock(utcMs, tz) {
@@ -355,9 +363,16 @@
       grid[k] = a.e + (b.e - a.e) * t;
     }
     grid.push(p[p.length - 1].e);
-    const med = grid.map((_, k) => {
-      const w = grid.slice(Math.max(0, k - 2), k + 3).sort((x, y) => x - y);
-      return w[w.length >> 1];
+    const w = [];
+    const med = grid.map((_, k) => { // the middle one of up to five, sorted by hand (much quicker)
+      const lo = Math.max(0, k - 2), len = Math.min(grid.length, k + 3) - lo;
+      for (let i = 0; i < len; i++) {
+        const v = grid[lo + i];
+        let j = i;
+        while (j > 0 && w[j - 1] > v) { w[j] = w[j - 1]; j--; }
+        w[j] = v;
+      }
+      return w[len >> 1];
     });
     const R = Math.round(70 / STEP) || 1;
     let sum = 0; const pre = [0];

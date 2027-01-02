@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.4.15",
+    "date": "2026-12-30",
+    "notes": [
+      "How to: a new page in the guide with short steps for everything you may want to do later, like renewing a key, changing a password, or switching your device, map or photos. Base Camp → Tools and settings.",
+      "Edit rides: a new button in Base Camp lists every ride. The daily plan is now part of a ride's settings.",
+      "Studio opens at once from what your phone saved last, then checks for news. It uses less data on a weak signal.",
+      "Weather on Studio: tap it for the full forecast, hour by hour, with a link to the local weather service for severe weather.",
+      "Messages: Base Camp shows the last five and a window with all of them, and you can undo a delete. On phones, the live map shows the newest five, and all of them full screen.",
+      "Tap the map on Ride at a glance to see your whole route. The little maps on Studio no longer have gray gaps.",
+      "Change log: what every version brought. Base Camp → Tools and settings → Update.",
+      "Stuck? Ask Evan: a button on every guide page that sends your question straight to the maker of Ride Studio.",
+      "Setting up Ride Studio for the first time is much shorter, about an hour, and works on a phone."
+    ],
+    "workerNotes": [
+      "Key reminders: save when your Cloudflare or Garmin Connect key runs out (guide → How to), and Ride Studio reminds you 30 and 5 days before. Only the date is saved, never the key."
+    ]
+  },
+  {
     "version": "1.3.14",
     "date": "2026-12-30",
     "notes": [

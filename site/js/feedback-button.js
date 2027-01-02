@@ -1,6 +1,7 @@
 /**
  * feedback-button.js — a small "Feedback" button at the bottom of every Ride
- * Studio page (rider pages; on the shared map and album only for the rider).
+ * Studio page (rider pages; on the shared map, album and rides list only for
+ * the rider, and for another rider looking in from their Friends' rides).
  *
  * Opens a short form: what kind (not working / idea / setup help), what
  * happened, and an optional screenshot (taken of this page, or a picture you
@@ -28,10 +29,12 @@
   const ss = (k) => { try { return sessionStorage.getItem(k) || ""; } catch (e) { return ""; } };
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
-  // Followers on the shared map and album don't get it; the rider does.
+  // Followers on the shared map, album and rides list don't get it. The rider
+  // does, and so do other riders who open them from Friends' rides: only a Ride
+  // Studio shows these pages in a frame, so a frame means a rider is looking.
   const followerPage = /^(index\.html)?(\?|$)|^(album|rides)\.html/.test(rel);
-  if (followerPage && ss("rs.app") !== "rider") return;
-  if (window.top !== window) return; // inside a friend's Ride Studio: theirs to show
+  const framed = window.top !== window;
+  if (framed ? !followerPage : followerPage && ss("rs.app") !== "rider") return;
 
   const PAGES = [
     [/^studio\.html/, "Ride Studio page", "Studio"],
@@ -122,8 +125,8 @@
   const WHAT = "What happened, or what would you like? Steps to see it help a lot.", REACH = "How can I reach you if I have questions? (optional)";
   let shot = null; // { blob, url }
 
-  // The guide's step, or the How to job that's open.
-  const where = () => (/^guide\//.test(rel) ? (document.querySelector(".how:not([hidden]) h1") || document.querySelector("main h1"))?.innerText.replace(/\s+/g, " ").trim() || "" : "");
+  // Friends' rides, the guide's step, or the How to job that's open.
+  const where = () => framed ? "opened from a friend's Ride Studio (Friends' rides)" : (/^guide\//.test(rel) ? (document.querySelector(".how:not([hidden]) h1") || document.querySelector("main h1"))?.innerText.replace(/\s+/g, " ").trim() || "" : "");
 
   function details() {
     return [
@@ -186,6 +189,8 @@
       d.querySelector("textarea").placeholder = help ? "Where are you stuck, and what do you see? A screenshot helps a lot." : WHAT;
       d.querySelector("[data-reach]").textContent = help ? "How can I reach you with the answer? (optional)" : REACH;
     }));
+    // Switching kinds leaves the text box selected, so the phone's keyboard stays up.
+    d.querySelector(".kinds").addEventListener("mousedown", (e) => e.preventDefault());
     const say = (t) => (d.querySelector(".msg").textContent = t);
     const setShot = (blob) => {
       if (shot) URL.revokeObjectURL(shot.url);
